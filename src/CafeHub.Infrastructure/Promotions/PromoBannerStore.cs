@@ -15,7 +15,7 @@ namespace CafeHub.Infrastructure.Promotions
     internal sealed class PromoBannerStore(
         TenantDbContext context,
         ITenantAuditWriter auditWriter,
-        TimeProvider timeProvider) : IPromoBannerStore
+        TimeProvider timeProvider) : IPromoBannerStore, IGuestPromoStore
     {
         private const string TargetType = "promo_banners";
 
@@ -234,6 +234,37 @@ namespace CafeHub.Infrastructure.Promotions
 
         public Task<int> CountActiveAsync(CancellationToken cancellationToken) =>
             context.PromoBanners.CountAsync(banner => banner.Status == PromoBannerStatus.Active, cancellationToken);
+
+        public async Task<IReadOnlyList<PromoBanner>?> ListByQrCodeAsync(
+            string qrCode, CancellationToken cancellationToken)
+        {
+            var qrResolves = await context.BranchTables.AsNoTracking()
+                .Join(
+                    context.Branches,
+                    table => table.BranchId,
+                    branch => branch.Id,
+                    (table, branch) => new { table, branch })
+                .AnyAsync(
+                    joined => joined.table.QrCode == qrCode
+                        && joined.table.Status == BranchTableStatus.Active
+                        && joined.branch.LifecycleStatus == BranchLifecycleStatus.Active,
+                    cancellationToken);
+            if (!qrResolves)
+            {
+                return null;
+            }
+
+            return await context.PromoBanners.AsNoTracking().ToListAsync(cancellationToken);
+        }
+
+        public Task<bool> IsPublicImageKeyAsync(
+            string mediaKey, DateTimeOffset now, CancellationToken cancellationToken) =>
+            context.PromoBanners.AsNoTracking().AnyAsync(
+                banner => banner.ImageMediaKey == mediaKey
+                    && banner.Status == PromoBannerStatus.Active
+                    && (banner.StartsAt == null || banner.StartsAt <= now)
+                    && (banner.EndsAt == null || banner.EndsAt > now),
+                cancellationToken);
 
         private async Task<Result<PromoBannerResponse>> SaveAsync(
             PromoBanner banner, CancellationToken cancellationToken)

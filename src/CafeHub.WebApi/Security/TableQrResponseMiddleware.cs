@@ -8,7 +8,16 @@ namespace CafeHub.WebApi.Security
             {
                 context.Response.OnStarting(() =>
                 {
-                    context.Response.Headers.CacheControl = SecurityHeaderValues.CacheControlValue;
+                    var cacheControl = context.Response.Headers.CacheControl.ToString();
+                    if (string.IsNullOrEmpty(cacheControl)
+                        || string.Equals(
+                            cacheControl,
+                            SecurityHeaderValues.CacheControlValue,
+                            StringComparison.Ordinal))
+                    {
+                        context.Response.Headers.CacheControl = SecurityHeaderValues.CacheControlValue;
+                    }
+
                     return Task.CompletedTask;
                 });
             }
