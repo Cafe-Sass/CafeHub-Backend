@@ -61,6 +61,16 @@ namespace CafeHub.Infrastructure.Audit
                     "CreatedCategoryCount",
                     "CreatedProductCount",
                 },
+                ["promo_banners"] = new(StringComparer.Ordinal)
+                {
+                    "Title",
+                    "Text",
+                    "Image",
+                    "StartsAt",
+                    "EndsAt",
+                    "SortOrder",
+                    "Status",
+                },
                 ["stations"] = new(StringComparer.Ordinal)
                 {
                     "Name",

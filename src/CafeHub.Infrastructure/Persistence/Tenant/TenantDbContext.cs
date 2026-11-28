@@ -22,6 +22,7 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
         public DbSet<ProductTag> ProductTags => Set<ProductTag>();
         public DbSet<MenuImportSession> MenuImportSessions => Set<MenuImportSession>();
         public DbSet<MenuImportDraftItem> MenuImportDraftItems => Set<MenuImportDraftItem>();
+        public DbSet<PromoBanner> PromoBanners => Set<PromoBanner>();
         public DbSet<BranchProductAvailability> BranchProductAvailability => Set<BranchProductAvailability>();
         public DbSet<BranchTable> BranchTables => Set<BranchTable>();
         public DbSet<TenantUserStation> TenantUserStations => Set<TenantUserStation>();

@@ -39,10 +39,11 @@ namespace CafeHub.Application.Identity
         public const string WifiManage = "wifi.manage";
         public const string WifiLookup = "wifi.lookup";
         public const string PrintersManage = "printers.manage";
+        public const string PromotionsManage = "promotions.manage";
         public const string SubscriptionManage = "subscription.manage";
 
         public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(
-            new[] { AttendanceManage, AttendanceQrManage, AttendanceView, BillsClose, BillsView, BranchesManage, BranchesRead, CafeProfileManage, GuestsMute, GuestsMuteAudit, InsightsView, InventoryManage, InventoryMove, InventoryReceive, InventoryView, MenuAvailability, MenuImport, MenuManage, OrdersCaptain, OrdersDecide, MissesView, OrdersView, PaymentsCashConfirm, PaymentsOnlineReview, PaymentsSettingsManage, PrintersManage, RefundsManage, RefundsView, ReportsView, RolesManage, StaffManage, StaffRead, StationsManage, SubscriptionManage, TablesManage, WifiLookup, WifiManage });
+            new[] { AttendanceManage, AttendanceQrManage, AttendanceView, BillsClose, BillsView, BranchesManage, BranchesRead, CafeProfileManage, GuestsMute, GuestsMuteAudit, InsightsView, InventoryManage, InventoryMove, InventoryReceive, InventoryView, MenuAvailability, MenuImport, MenuManage, OrdersCaptain, OrdersDecide, MissesView, OrdersView, PaymentsCashConfirm, PaymentsOnlineReview, PaymentsSettingsManage, PrintersManage, PromotionsManage, RefundsManage, RefundsView, ReportsView, RolesManage, StaffManage, StaffRead, StationsManage, SubscriptionManage, TablesManage, WifiLookup, WifiManage });
 
         public static bool IsOwnerOnly(string? code) =>
             code is RolesManage or BranchesManage or CafeProfileManage or SubscriptionManage;
