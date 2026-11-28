@@ -39,6 +39,8 @@ namespace CafeHub.UnitTests.Tenants.Persistence
             "product_station_assignments",
             "product_routing_readiness",
             "product_tags",
+            "menu_import_sessions",
+            "menu_import_draft_items",
             "branch_product_availability",
             "cafe_settings",
             "cafe_payment_settings",

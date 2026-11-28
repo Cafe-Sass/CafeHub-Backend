@@ -1430,6 +1430,157 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MenuImportDraftItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CategoryName")
+                        .HasColumnType("text")
+                        .HasColumnName("category_name");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ParentCategoryName")
+                        .HasColumnType("text")
+                        .HasColumnName("parent_category_name");
+
+                    b.Property<decimal?>("Price")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("price");
+
+                    b.Property<string>("ProductName")
+                        .HasColumnType("text")
+                        .HasColumnName("product_name");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("SizeName")
+                        .HasColumnType("text")
+                        .HasColumnName("size_name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ValidationErrors")
+                        .HasColumnType("text")
+                        .HasColumnName("validation_errors");
+
+                    b.HasKey("Id")
+                        .HasName("pk_menu_import_draft_items");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_menu_import_draft_items_session_id");
+
+                    b.ToTable("menu_import_draft_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_menu_import_draft_items_category_name_length", "category_name IS NULL OR char_length(category_name) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_parent_category_name_length", "parent_category_name IS NULL OR char_length(parent_category_name) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_price_range", "price IS NULL OR (price >= 0 AND price <= 99999999.99)");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_product_name_length", "product_name IS NULL OR char_length(product_name) BETWEEN 1 AND 96");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_size_name_length", "size_name IS NULL OR char_length(size_name) BETWEEN 1 AND 32");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_status", "status IN ('Active', 'Removed', 'Applied')");
+
+                            t.HasCheckConstraint("ck_menu_import_draft_items_validation_errors_length", "validation_errors IS NULL OR char_length(validation_errors) BETWEEN 1 AND 2000");
+                        });
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MenuImportSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("applied_at");
+
+                    b.Property<Guid?>("AppliedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("applied_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("CreatedCategoryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_category_count");
+
+                    b.Property<int>("CreatedProductCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_product_count");
+
+                    b.Property<string>("FailureCode")
+                        .HasColumnType("text")
+                        .HasColumnName("failure_code");
+
+                    b.Property<string>("MediaKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("media_key");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_menu_import_sessions");
+
+                    b.HasIndex("AppliedBy")
+                        .HasDatabaseName("ix_menu_import_sessions_applied_by");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_menu_import_sessions_created_by");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_menu_import_sessions_status_created_at");
+
+                    b.ToTable("menu_import_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_menu_import_sessions_category_count", "created_category_count >= 0");
+
+                            t.HasCheckConstraint("ck_menu_import_sessions_failure_code_length", "failure_code IS NULL OR char_length(failure_code) BETWEEN 1 AND 128");
+
+                            t.HasCheckConstraint("ck_menu_import_sessions_media_key_length", "char_length(media_key) BETWEEN 1 AND 512");
+
+                            t.HasCheckConstraint("ck_menu_import_sessions_product_count", "created_product_count >= 0");
+
+                            t.HasCheckConstraint("ck_menu_import_sessions_status", "status IN ('Uploaded', 'Extracted', 'Applied', 'Discarded', 'Failed')");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Tenants.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4541,6 +4692,32 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         .HasConstraintName("fk_menu_categories_updated_by");
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MenuImportDraftItem", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.MenuImportSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_menu_import_draft_items_session_id");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MenuImportSession", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("AppliedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_menu_import_sessions_applied_by");
+
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_menu_import_sessions_created_by");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Tenants.Order", b =>
