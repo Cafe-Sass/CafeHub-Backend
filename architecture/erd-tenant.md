@@ -1330,7 +1330,7 @@ Purpose: one received fingerprint event (FR-ATT-004, Story CFMD-459, CFMD-461). 
 - Inventory beyond the item catalog, its receipts, their movements, and their alerts — stock counts and scheduled alert evaluation (FR-INV-001 through FR-INV-007; rule 18 keeps automatic deduction out, and stock-driven menu availability stays unbuilt); the `inventory_items`, `inventory_batches`, `stock_movements`, and `inventory_alerts` schemas are defined above.
 - Reporting and analytics — read-model queries over the later operational tables (FR-ANL-001 through FR-ANL-004; revenue definitions TBD-16).
 - AI insights — insight structures and their persistence (FR-AI-001, FR-AI-002; provider decisions TBD-22).
-- Notifications — tenant-borne event delivery and its traceable attempts (FR-NOT-001, FR-NOT-002; TBD-09).
+- Notifications — tenant-borne event delivery and its traceable attempts (FR-NOT-001, FR-NOT-002; TBD-09). The attempts are recorded platform-side in `notification_attempts` (`architecture/erd-master.md`) because the same boundary also serves platform events; `inventory_alerts.notified_at` keeps the tenant-side send result, and no Tenant notification table exists.
 - Google Review — external final journey step; nothing hosted here (PRD section 9 rule 22).
 - Tax eReceipt/eInvoice integration (TBD-14) — printing is not tax compliance (rule 16).
 - Backup retention/frequency specifics (TBD-19) — per-database backups are operational work, not schema.
