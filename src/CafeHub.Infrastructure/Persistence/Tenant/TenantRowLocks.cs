@@ -55,5 +55,11 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
                     $"SELECT id FROM branches WHERE id = {id} FOR UPDATE", cancellationToken);
             }
         }
+
+        internal static Task LockPromoBannersAsync(this TenantDbContext context, CancellationToken cancellationToken) =>
+            context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock({PromoBannerLockKey})", cancellationToken);
+
+        private const long PromoBannerLockKey = 0x50726F6D6F42616E;
     }
 }
