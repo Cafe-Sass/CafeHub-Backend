@@ -6,6 +6,7 @@ using CafeHub.Application.CafeProfile;
 using CafeHub.Application.CafeProfile.Commands;
 using CafeHub.Application.CafeProfile.DTOs;
 using CafeHub.Application.CafeProfile.Queries;
+using CafeHub.Application.Identity;
 using CafeHub.WebApi.Authentication;
 using CafeHub.WebApi.Authorization;
 using CafeHub.WebApi.Controllers;
@@ -128,6 +129,52 @@ namespace CafeHub.UnitTests.CafeProfile
             var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
             Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
             Assert.Equal(CafeProfileErrors.ConcurrencyConflictCode, problem.Extensions["code"]);
+        }
+
+        [Fact]
+        public void PutLogo_IsAnOwnerManageMultipartPutOnTheLogoRoute()
+        {
+            var action = typeof(TenantCafeProfileController).GetMethod(nameof(TenantCafeProfileController.PutLogo))!;
+
+            var httpPut = action.GetCustomAttribute<HttpPutAttribute>();
+            Assert.NotNull(httpPut);
+            Assert.Equal("logo", httpPut!.Template);
+            var authorize = action.GetCustomAttribute<TenantAuthorizeAttribute>();
+            Assert.NotNull(authorize);
+            Assert.Equal(TenantPermissions.CafeProfileManage, authorize!.Policy);
+            var consumes = action.GetCustomAttribute<ConsumesAttribute>();
+            Assert.NotNull(consumes);
+            Assert.Equal("multipart/form-data", Assert.Single(consumes!.ContentTypes));
+            Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>());
+        }
+
+        [Fact]
+        public async Task PutLogo_StoresTheStreamAndReturnsTheProfile()
+        {
+            var response = new CafeProfileResponse
+            {
+                CafeName = "My Cafe",
+                LogoMediaReference = "tenants/a/logo",
+                PrimaryColor = "#ff0000",
+                SecondaryColor = null,
+                AccentColor = null,
+                ContactPhone = null,
+                ContactEmail = null,
+                ContactAddress = null,
+                Timezone = "UTC",
+                Currency = "egp",
+                ConcurrencyToken = "1",
+            };
+            var sender = new RecordingSender { Response = Result.Success(response) };
+            var controller = CreateController(sender);
+            using var stream = new MemoryStream([0x89, 0x50, 0x4E, 0x47]);
+            var file = new FormFile(stream, 0, stream.Length, "file", "logo.png");
+
+            var actionResult = await controller.PutLogo(new UpdateCafeLogoRequest(file), CancellationToken.None);
+
+            Assert.Same(response, Assert.IsType<OkObjectResult>(actionResult.Result).Value);
+            var command = Assert.IsType<UpdateCafeLogoCommand>(sender.LastRequest);
+            Assert.NotNull(command.Content);
         }
 
         [Fact]

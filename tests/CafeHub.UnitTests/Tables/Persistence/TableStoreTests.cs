@@ -260,13 +260,22 @@ namespace CafeHub.UnitTests.Tables.Persistence
                     var code = Assert.IsType<string>(Assert.Single(command.Parameters.Cast<DbParameter>()).Value);
                     var rows = new DataTable();
                     rows.Columns.Add("cafe_name", typeof(string));
+                    rows.Columns.Add("logo_media_reference", typeof(string));
+                    rows.Columns.Add("primary_color", typeof(string));
+                    rows.Columns.Add("secondary_color", typeof(string));
+                    rows.Columns.Add("accent_color", typeof(string));
+                    rows.Columns.Add("contact_phone", typeof(string));
+                    rows.Columns.Add("contact_email", typeof(string));
+                    rows.Columns.Add("contact_address", typeof(string));
                     rows.Columns.Add("branch_id", typeof(Guid));
                     rows.Columns.Add("branch_name", typeof(string));
                     rows.Columns.Add("table_id", typeof(Guid));
                     rows.Columns.Add("table_number", typeof(int));
                     if (string.Equals(committedCode, code, StringComparison.Ordinal))
                     {
-                        rows.Rows.Add("Cafe", BranchId, "Downtown", TableId, 4);
+                        rows.Rows.Add(
+                            "Cafe", null, "#ffffff", "#000000", "#ff0000", "+1-555", "cafe@example.com", "Street",
+                            BranchId, "Downtown", TableId, 4);
                     }
 
                     return rows;
@@ -286,7 +295,15 @@ namespace CafeHub.UnitTests.Tables.Persistence
             Assert.Equal(8u, result.Value.Version);
             Assert.Null(await store.ResolveGuestQrAsync(originalCode, default));
             Assert.Null(await store.ResolveGuestQrAsync(replacementCode.ToLowerInvariant(), default));
-            Assert.Equal(new GuestQrContext("Cafe", BranchId, "Downtown", TableId, 4),
+            Assert.Equal(
+                new GuestQrContext(
+                    "Cafe",
+                    BranchId,
+                    "Downtown",
+                    TableId,
+                    4,
+                    new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                        "Cafe", null, "#ffffff", "#000000", "#ff0000", "+1-555", "cafe@example.com", "Street")),
                 await store.ResolveGuestQrAsync(replacementCode, default));
             Assert.Equal(1, unitOfWork.CommitCount);
             var entry = Assert.Single(audit.PersistedEntries);

@@ -1,3 +1,5 @@
+using CafeHub.Application.CafeProfile.DTOs;
+
 namespace CafeHub.Application.Tables.DTOs
 {
     public sealed record GuestQrContext(
@@ -5,5 +7,6 @@ namespace CafeHub.Application.Tables.DTOs
         Guid BranchId,
         string BranchName,
         Guid TableId,
-        int TableNumber);
+        int TableNumber,
+        GuestBranding Branding);
 }

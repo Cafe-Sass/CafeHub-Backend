@@ -6,6 +6,7 @@ using CafeHub.Application.Identity;
 using CafeHub.WebApi.Authorization;
 using CafeHub.WebApi.Errors;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CafeHub.WebApi.Controllers
@@ -54,6 +55,22 @@ namespace CafeHub.WebApi.Controllers
                 request.ConcurrencyToken);
 
             var result = await sender.Send(command, cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                return Ok(result.Value);
+            }
+
+            return result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+        [HttpPut("logo")]
+        [TenantAuthorize(TenantPermissions.CafeProfileManage)]
+        [Consumes("multipart/form-data")]
+        public async Task<ActionResult<CafeProfileResponse>> PutLogo(
+            [FromForm] UpdateCafeLogoRequest request, CancellationToken cancellationToken)
+        {
+            using var content = request.File?.OpenReadStream();
+            var result = await sender.Send(new UpdateCafeLogoCommand(content), cancellationToken);
 
             if (result.IsSuccess)
             {

@@ -46,7 +46,14 @@ namespace CafeHub.UnitTests.Tables
             var action = typeof(TenantGuestQrController).GetMethod(nameof(TenantGuestQrController.Resolve))!;
             Assert.NotNull(action.GetCustomAttribute<AllowAnonymousAttribute>());
             Assert.Equal("{**code}", action.GetCustomAttribute<HttpGetAttribute>()?.Template);
-            var context = new GuestQrContext("Cafe", Guid.NewGuid(), "Downtown", Guid.NewGuid(), 5);
+            var context = new GuestQrContext(
+                "Cafe",
+                Guid.NewGuid(),
+                "Downtown",
+                Guid.NewGuid(),
+                5,
+                new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                    "Cafe", null, "#ffffff", "#000000", "#ff0000", "+1-555", "cafe@example.com", "Street"));
             var sender = new RecordingSender { Response = Result.Success(context) };
             var controller = new TenantGuestQrController(sender, new FixedCorrelationIdAccessor(null));
 

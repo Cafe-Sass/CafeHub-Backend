@@ -77,12 +77,22 @@ namespace CafeHub.UnitTests.Tables
         [Fact]
         public async Task Resolve_PassesTheExactCaseAndReturnsOnlyGuestContext()
         {
-            store.GuestContext = new GuestQrContext("Cafe", branchId, "Downtown", tableId, 4);
+            store.GuestContext = new GuestQrContext(
+                "Cafe",
+                branchId,
+                "Downtown",
+                tableId,
+                4,
+                new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                    "Cafe", null, "#ffffff", "#000000", "#ff0000", "+1-555", "cafe@example.com", "Street"));
 
             var result = await new ResolveGuestQrQueryHandler(store, Tenant()).Handle(new(Code), default);
 
             Assert.Same(store.GuestContext, result.Value);
             Assert.Equal(Code, Assert.Single(store.GuestQrReads));
+            Assert.Equal("Cafe", result.Value.Branding.Name);
+            Assert.Equal("#ffffff", result.Value.Branding.PrimaryColor);
+            Assert.Equal("cafe@example.com", result.Value.Branding.ContactEmail);
         }
 
         [Fact]

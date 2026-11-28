@@ -269,7 +269,10 @@ namespace CafeHub.UnitTests.Orders
             Lines = [new SubmitOrderLine(ProductId, SizeId, [AddonId], 2, 10m, [2m])],
         };
 
-        private static GuestQrContext Qr() => new("Cafe", BranchId, "Downtown", TableId, 5);
+        private static GuestQrContext Qr() => new(
+            "Cafe", BranchId, "Downtown", TableId, 5,
+            new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                "Cafe", null, null, null, null, null, null, null));
 
         private static OrderCatalog Catalog(
             ProductStatus status = ProductStatus.Active, decimal unitPrice = 10m) =>

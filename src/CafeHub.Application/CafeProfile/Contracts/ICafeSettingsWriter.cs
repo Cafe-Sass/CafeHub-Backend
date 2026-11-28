@@ -22,5 +22,10 @@ namespace CafeHub.Application.CafeProfile.Contracts
             Guid actorUserId,
             string concurrencyToken,
             CancellationToken cancellationToken);
+
+        Task<Result<CafeProfileResponse>> UpdateLogoAsync(
+            string logoMediaReference,
+            Guid actorUserId,
+            CancellationToken cancellationToken);
     }
 }

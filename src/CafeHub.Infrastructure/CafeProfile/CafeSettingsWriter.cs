@@ -97,6 +97,50 @@ namespace CafeHub.Infrastructure.CafeProfile
             return Result.Success(CafeProfileResponse.From(settings, newToken));
         }
 
+        public async Task<Result<CafeProfileResponse>> UpdateLogoAsync(
+            string logoMediaReference, Guid actorUserId, CancellationToken cancellationToken)
+        {
+            var settings = await context.CafeSettings.FirstOrDefaultAsync(cancellationToken);
+            if (settings is null)
+            {
+                return Result.Failure<CafeProfileResponse>(CafeProfileErrors.NotFound());
+            }
+
+            var previous = settings.LogoMediaReference;
+            if (!settings.ChangeLogo(logoMediaReference, timeProvider.GetUtcNow(), actorUserId))
+            {
+                var unchangedToken = context.Entry(settings).Property<uint>("xmin").CurrentValue
+                    .ToString(CultureInfo.InvariantCulture);
+                return Result.Success(CafeProfileResponse.From(settings, unchangedToken));
+            }
+
+            var auditResult = await auditWriter.WriteAsync(new TenantAuditEntry
+            {
+                Action = "cafe_profile.logo.updated.succeeded",
+                TargetType = "cafe_settings",
+                TargetId = settings.Id,
+                ActorUserId = actorUserId,
+                Changes = TenantAuditChangeSets.CafeLogoUpdate(previous, logoMediaReference),
+            }, cancellationToken);
+            if (auditResult.IsFailure)
+            {
+                return Result.Failure<CafeProfileResponse>(auditResult.Error!);
+            }
+
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Result.Failure<CafeProfileResponse>(CafeProfileErrors.ConcurrencyConflict());
+            }
+
+            var newToken = context.Entry(settings).Property<uint>("xmin").CurrentValue
+                .ToString(CultureInfo.InvariantCulture);
+            return Result.Success(CafeProfileResponse.From(settings, newToken));
+        }
+
         private static bool IsNoChange(
             CafeSettings settings,
             string cafeName,

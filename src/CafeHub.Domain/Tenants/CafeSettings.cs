@@ -146,6 +146,26 @@ namespace CafeHub.Domain.Tenants
             };
         }
 
+        public bool ChangeLogo(string? logoMediaReference, DateTimeOffset updatedAt, Guid? updatedBy)
+        {
+            if (logoMediaReference is not null && logoMediaReference.Length > 512)
+            {
+                throw new ArgumentException(
+                    "The logo media reference must not exceed 512 characters.",
+                    nameof(logoMediaReference));
+            }
+
+            if (LogoMediaReference == logoMediaReference)
+            {
+                return false;
+            }
+
+            LogoMediaReference = logoMediaReference;
+            UpdatedAt = updatedAt;
+            UpdatedBy = updatedBy;
+            return true;
+        }
+
         public void Update(
             string cafeName,
             string? logoMediaReference,
