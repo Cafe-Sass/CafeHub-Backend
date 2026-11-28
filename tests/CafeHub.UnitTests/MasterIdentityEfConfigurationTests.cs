@@ -34,6 +34,7 @@ namespace CafeHub.UnitTests
 
             var expectedTables = new[]
             {
+                "notification_attempts",
                 "onboarding_requests",
                 "plan_entitlements",
                 "plan_versions",
