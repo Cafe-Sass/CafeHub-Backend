@@ -36,7 +36,7 @@ namespace CafeHub.Application.Provisioning
         private readonly ITenantMigrationApplicator migrationApplicator;
         private readonly IMasterUnitOfWork unitOfWork;
         private readonly IPlatformAuditWriter auditWriter;
-        private readonly INotificationSender notificationSender;
+        private readonly INotificationDispatcher notificationDispatcher;
         private readonly ICurrentUser currentUser;
         private readonly TimeProvider timeProvider;
         private readonly ProvisioningRetryOptions retryOptions;
@@ -53,7 +53,7 @@ namespace CafeHub.Application.Provisioning
             ITenantMigrationApplicator migrationApplicator,
             IMasterUnitOfWork unitOfWork,
             IPlatformAuditWriter auditWriter,
-            INotificationSender notificationSender,
+            INotificationDispatcher notificationDispatcher,
             ICurrentUser currentUser,
             TimeProvider timeProvider,
             ProvisioningRetryOptions retryOptions,
@@ -69,7 +69,7 @@ namespace CafeHub.Application.Provisioning
             this.migrationApplicator = migrationApplicator;
             this.unitOfWork = unitOfWork;
             this.auditWriter = auditWriter;
-            this.notificationSender = notificationSender;
+            this.notificationDispatcher = notificationDispatcher;
             this.currentUser = currentUser;
             this.timeProvider = timeProvider;
             this.retryOptions = retryOptions;
@@ -316,7 +316,10 @@ namespace CafeHub.Application.Provisioning
 
             try
             {
-                var result = await notificationSender.SendAsync(message, cancellationToken);
+                var result = await notificationDispatcher.DispatchAsync(
+                    message,
+                    NotificationDedupeKeys.TenantReady(tenant.Id),
+                    cancellationToken);
                 if (result.IsFailure)
                 {
                     logger.LogWarning(
