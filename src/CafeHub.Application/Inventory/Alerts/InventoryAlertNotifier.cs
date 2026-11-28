@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace CafeHub.Application.Inventory.Alerts
 {
     public sealed class InventoryAlertNotifier(
-        INotificationSender sender, ILogger<InventoryAlertNotifier> logger)
+        INotificationDispatcher dispatcher, ILogger<InventoryAlertNotifier> logger)
     {
         public async Task<bool> TrySendAsync(
             InventoryAlert alert,
@@ -48,7 +48,10 @@ namespace CafeHub.Application.Inventory.Alerts
 
             try
             {
-                var result = await sender.SendAsync(message, cancellationToken);
+                var result = await dispatcher.DispatchAsync(
+                    message,
+                    NotificationDedupeKeys.InventoryAlert(alert.Id),
+                    cancellationToken);
                 if (result.IsSuccess)
                 {
                     return true;

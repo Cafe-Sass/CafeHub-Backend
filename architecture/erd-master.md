@@ -166,6 +166,16 @@ erDiagram
         timestamptz lease_expires_at
         text leased_by
     }
+    notification_attempts {
+        uuid id PK
+        text kind
+        uuid tenant_id FK
+        text dedupe_key UK
+        text state
+        int attempts
+        text last_error_code
+        timestamptz next_retry_at
+    }
     platform_audit_records {
         uuid id PK
         uuid actor_platform_admin_id FK
@@ -205,6 +215,7 @@ erDiagram
     provisioning_jobs ||--o{ provisioning_job_attempts : "attempts"
     tenants ||--o{ tenant_schema_upgrade_runs : "schema upgrades"
     platform_admins |o--o{ tenant_schema_upgrade_runs : "requested by"
+    tenants ||--o{ notification_attempts : "notification attempts"
     platform_admins |o--o{ platform_audit_records : "actor"
 ```
 
@@ -544,6 +555,27 @@ Purpose: the durable work item and execution history for upgrading one tenant da
 - `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`, `created_by uuid NULL FK platform_admins.id`, `updated_by uuid NULL FK platform_admins.id`.
 - `uq_tenant_schema_upgrade_runs_active` — a partial unique index over `(tenant_id) WHERE status IN ('Pending', 'Running')` (Proposed): at most one active run per tenant, so duplicate start requests cannot queue the same database twice. It is the final guard behind the application's skip-active rule.
 
+### notification_attempts
+
+Purpose: the durable record of one critical notification event and its delivery attempts (FR-NOT-001, FR-NOT-002; Story CFMD-491, CFMD-492). One row exists per dedupe key, so a repeated request for the same event reuses the row instead of producing a second delivery. The row records the event, its state, its attempt count, the last machine error code, and the next retry time; the retry policy keeps at most three attempts and abandons the row after the last one fails. The provider and channel stay undecided (TBD-09), so the stored in-app record is the only delivery path built. The row is delivery metadata, not a copy of the cafe's operational record: it holds the template values the boundary already validates and the recipient address that a retry must resend to, and neither is ever logged or returned by the admin listing.
+
+- `id uuid NOT NULL` — app-generated UUIDv7; `pk_notification_attempts`.
+- `kind text NOT NULL` — `ck_notification_attempts_kind CHECK (kind IN ('TenantReady', 'InventoryAlert', 'RenewalRequested'))`; the event that produced the notification and the closed set of approved events (FR-NOT-001).
+- `tenant_id uuid NOT NULL` — `fk_notification_attempts_tenant_id` to `tenants.id` (ON DELETE RESTRICT); `ix_notification_attempts_tenant_id`. The attempt belongs to a tenant so an operator can find every delivery for one cafe, while the operational row it announces stays in the Tenant database.
+- `dedupe_key text NOT NULL` — `ck_notification_attempts_dedupe_key CHECK (char_length(dedupe_key) BETWEEN 1 AND 200 AND dedupe_key !~ '[[:cntrl:]]')`; `uq_notification_attempts_dedupe_key` is unique, so the same event can never produce a second row or a second delivery (FR-NOT-002). The application builds it as `<Kind>:<subject id>` from the event's subject: `TenantReady:<tenant id>`, `RenewalRequested:<renewal request id>`, `InventoryAlert:<alert id>`.
+- `template_key text NOT NULL` — `ck_notification_attempts_template_key CHECK (char_length(template_key) BETWEEN 1 AND 128 AND template_key !~ '[[:cntrl:]]')`; the message template the boundary renders.
+- `recipient_email text NOT NULL` — `ck_notification_attempts_recipient CHECK (char_length(recipient_email) BETWEEN 3 AND 320 AND recipient_email !~ '[[:cntrl:]]')`; the address the boundary sends to and the only personal data the row holds. It is never logged and never returned by the admin listing.
+- `values jsonb NOT NULL` — the template values the boundary already accepts; the denied key names (password, hash, token, secret, key) are refused before the row is written. Following the `jsonb` rule it is never filtered, joined, or constrained.
+- `state text NOT NULL` — `ck_notification_attempts_state CHECK (state IN ('Pending', 'Sent', 'Failed', 'Abandoned'))`; `Pending` before the first send, `Sent` after the one successful send, `Failed` while a retry is scheduled, `Abandoned` after the last permitted attempt failed.
+- `attempts integer NOT NULL` — `ck_notification_attempts_attempts CHECK (attempts >= 0)`; the number of send attempts made so far, incremented on every failure and never decreased.
+- `last_error_code text NULL` — `ck_notification_attempts_error_code CHECK (last_error_code IS NULL OR (char_length(last_error_code) BETWEEN 1 AND 128 AND last_error_code !~ '[[:cntrl:]]'))`; the closed `<Module>.<Reason>` code of the last failure, never provider text.
+- `next_retry_at timestamptz NULL` — `ck_notification_attempts_next_retry CHECK ((state = 'Failed' AND next_retry_at IS NOT NULL) OR (state <> 'Failed' AND next_retry_at IS NULL))`; set only while a retry is scheduled.
+- `sent_at timestamptz NULL` — `ck_notification_attempts_sent CHECK (sent_at IS NULL OR state = 'Sent')`; the one successful send that a repeated request must not repeat.
+- `lease_expires_at timestamptz NULL`, `leased_by text NULL` — the same claim-lease shape the provisioning jobs and schema upgrade runs use, so two runners never send the same retry and a live lease must not be reclaimed.
+- `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`; no `created_by` or `updated_by`, because every writer is the system actor that raises the event.
+- `ix_notification_attempts_due` on `(state, next_retry_at)` serves the runner's due-retry claim; `ix_notification_attempts_state_created_at` on `(state, created_at)` serves the Super Admin listing filtered by state, newest first.
+- Retry policy (Proposed, pending owner confirmation): `MaxAttempts` 3 and retry delays of 1, 5, and 30 minutes, both options-based under `Notifications:Retry`. The delay after failure *n* is the *n*-th configured delay, so the default three attempts apply the 1 and 5 minute delays and the third configured delay stays available to a configuration with a higher `MaxAttempts`. The rejected alternative was four sends that use all three delays, because it contradicts the three-attempt bound.
+
 ### platform_audit_records
 
 Purpose: append-only record of sensitive platform actions (FR-PLT-005: authorized Super Admin inspection, and sensitive actions are audited; FR-AUD-001: actor, action, target, timestamp, and where applicable before/after values). Foreign keys are deliberately asymmetric: the generic subject pointer (`subject_type`, `subject_id`) has no foreign key so audit rows stay insertable regardless of later subject data changes, while `actor_platform_admin_id` keeps its real foreign key because platform admin rows are never physically deleted under the approved logical-deletion policy — the FK cannot orphan, and removing it would needlessly drop traceability.
@@ -562,7 +594,7 @@ Purpose: append-only record of sensitive platform actions (FR-PLT-005: authorize
 
 - Cafe profile, branches, tables, and QRs — Tenant database (FR-CAF-001 through FR-CAF-004).
 - Menu catalog and OCR import (Menu), orders (Ordering), bills/payments/receipts (Billing), WiFi packages and tokens (WiFi), inventory (Inventory), attendance (Attendance), printing connectors (Printing), reporting (Reporting).
-- Notifications: FR-ONB-008's readiness notification is produced by a later story and depends on the provider decision (PRD TBD-09); no notification courier table is designed here.
+- Notifications: the platform-side attempt record is modeled by `notification_attempts` above; provider and channel selection, fallbacks, and production sending stay open (PRD TBD-09), and no other notification table is designed here.
 - Customer identity: none exists by guest-only ordering (FR-IAM-004).
 - Owner/staff identity: tenant-side identity tables (FR-IAM-001) belong to `architecture/erd-tenant.md`, not here.
 - Payment-provider specifics and refund flows (PRD TBD-02, TBD-03); the final renewal/upgrade lifecycle policy stays with TBD-04 (the approval-gate structure is modeled above, the commercial policy is not).

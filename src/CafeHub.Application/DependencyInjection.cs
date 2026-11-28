@@ -3,6 +3,7 @@ using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Discovery;
 using CafeHub.Application.Insights;
 using CafeHub.Application.Inventory.Alerts;
+using CafeHub.Application.Notifications;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Pagination;
 using CafeHub.Application.Subscriptions;
@@ -24,6 +25,8 @@ namespace CafeHub.Application
             services.AddSingleton(OrdersOptionsBinder.Bind(configuration));
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
             services.AddScoped<InventoryAlertNotifier>();
+            services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+            services.AddScoped<NotificationRetryRunner>();
             services.AddScoped<BusinessInsightGenerator>();
             services.AddScoped<ProductDiscoveryGenerator>();
 

@@ -10,7 +10,7 @@ namespace CafeHub.Application.Subscriptions
     public sealed class SubscriptionRenewalCreator(
         ISubscriptionRenewalStore store,
         IOnboardingRequestStore onboardingRequests,
-        INotificationSender notifications,
+        INotificationDispatcher notifications,
         SubscriptionOptions options,
         TimeProvider timeProvider)
     {
@@ -74,7 +74,7 @@ namespace CafeHub.Application.Subscriptions
                 return;
             }
 
-            await notifications.SendAsync(
+            await notifications.DispatchAsync(
                 NotificationMessage.RenewalRequested(
                     tenantId,
                     onboardingRequest.OwnerEmail,
@@ -82,6 +82,7 @@ namespace CafeHub.Application.Subscriptions
                     request.ProposedPrice,
                     request.ProposedCurrencyCode,
                     request.ExpiresAt),
+                NotificationDedupeKeys.RenewalRequested(request.Id),
                 cancellationToken);
         }
     }

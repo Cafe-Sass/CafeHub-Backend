@@ -54,6 +54,7 @@ using CafeHub.Infrastructure.Onboarding.Payments;
 using CafeHub.Infrastructure.Orders;
 using CafeHub.Infrastructure.Persistence.Master;
 using CafeHub.Infrastructure.Persistence.Master.Identity;
+using CafeHub.Infrastructure.Persistence.Master.Notifications;
 using CafeHub.Infrastructure.Persistence.Master.Onboarding;
 using CafeHub.Infrastructure.Persistence.Master.Plans;
 using CafeHub.Infrastructure.Persistence.Master.Provisioning;
@@ -276,6 +277,10 @@ namespace CafeHub.Infrastructure
             services.AddHostedService<TenantSchemaUpgradeWorker>();
             services.AddSingleton(_ => ProvisioningRetryOptionsBinder.Bind(configuration));
             services.AddSingleton(_ => NotificationOptionsBinder.Bind(configuration));
+            services.AddSingleton(_ => NotificationRetryOptionsBinder.Bind(configuration));
+            services.AddScoped<INotificationAttemptStore, NotificationAttemptStore>();
+            services.AddSingleton(_ => NotificationRetryWorkerOptionsBinder.Bind(configuration));
+            services.AddHostedService<NotificationRetryWorker>();
             services.AddSingleton(AiOptionsBinder.Bind(configuration));
             services.AddScoped<IBusinessInsightProvider, NotConfiguredBusinessInsightProvider>();
             services.AddSingleton(DiscoveryOptionsBinder.Bind(configuration));

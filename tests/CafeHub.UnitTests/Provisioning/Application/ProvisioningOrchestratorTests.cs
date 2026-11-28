@@ -306,13 +306,14 @@ namespace CafeHub.UnitTests.Provisioning.Application
             }
         }
 
-        internal sealed class FakeNotificationSender : INotificationSender
+        internal sealed class FakeNotificationSender : INotificationDispatcher
         {
             public List<NotificationMessage> Messages { get; } = [];
             public Result? NextResult { get; set; }
             public Exception? NextException { get; set; }
 
-            public Task<Result> SendAsync(NotificationMessage message, CancellationToken cancellationToken)
+            public Task<Result> DispatchAsync(
+                NotificationMessage message, string dedupeKey, CancellationToken cancellationToken)
             {
                 if (NextException is not null)
                 {

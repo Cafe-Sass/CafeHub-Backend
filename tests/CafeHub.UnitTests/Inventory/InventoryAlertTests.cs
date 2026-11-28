@@ -365,7 +365,7 @@ namespace CafeHub.UnitTests.Inventory
             }
         }
 
-        private sealed class FakeNotificationSender : INotificationSender
+        private sealed class FakeNotificationSender : INotificationDispatcher
         {
             public bool Succeeds { get; init; } = true;
 
@@ -373,8 +373,8 @@ namespace CafeHub.UnitTests.Inventory
 
             public List<NotificationMessage> Messages { get; } = new();
 
-            public Task<Result> SendAsync(
-                NotificationMessage message, CancellationToken cancellationToken)
+            public Task<Result> DispatchAsync(
+                NotificationMessage message, string dedupeKey, CancellationToken cancellationToken)
             {
                 Messages.Add(message);
                 if (Throws)

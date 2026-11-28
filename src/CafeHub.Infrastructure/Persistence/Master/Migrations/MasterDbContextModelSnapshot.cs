@@ -102,6 +102,116 @@ namespace CafeHub.Infrastructure.Persistence.Master.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Notifications.NotificationAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("dedupe_key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<string>("LeasedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("leased_by");
+
+                    b.Property<DateTimeOffset?>("NextRetryAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("next_retry_at");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recipient_email");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("template_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notification_attempts");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_notification_attempts_dedupe_key");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_notification_attempts_tenant_id");
+
+                    b.HasIndex("State", "CreatedAt")
+                        .HasDatabaseName("ix_notification_attempts_state_created_at");
+
+                    b.HasIndex("State", "NextRetryAt")
+                        .HasDatabaseName("ix_notification_attempts_due");
+
+                    b.ToTable("notification_attempts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notification_attempts_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_notification_attempts_dedupe_key", "char_length(dedupe_key) BETWEEN 1 AND 200 AND dedupe_key !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_notification_attempts_error_code", "last_error_code IS NULL OR (char_length(last_error_code) BETWEEN 1 AND 128 AND last_error_code !~ '[[:cntrl:]]')");
+
+                            t.HasCheckConstraint("ck_notification_attempts_kind", "kind IN ('TenantReady', 'InventoryAlert', 'RenewalRequested')");
+
+                            t.HasCheckConstraint("ck_notification_attempts_next_retry", "(state = 'Failed' AND next_retry_at IS NOT NULL) OR (state <> 'Failed' AND next_retry_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_notification_attempts_recipient", "char_length(recipient_email) BETWEEN 3 AND 320 AND recipient_email !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_notification_attempts_sent", "sent_at IS NULL OR state = 'Sent'");
+
+                            t.HasCheckConstraint("ck_notification_attempts_state", "state IN ('Pending', 'Sent', 'Failed', 'Abandoned')");
+
+                            t.HasCheckConstraint("ck_notification_attempts_template_key", "char_length(template_key) BETWEEN 1 AND 128 AND template_key !~ '[[:cntrl:]]'");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Onboarding.OnboardingRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1530,6 +1640,16 @@ namespace CafeHub.Infrastructure.Persistence.Master.Migrations
                         .HasForeignKey("ReplacedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_refresh_tokens_replaced_by_id");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Notifications.NotificationAttempt", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notification_attempts_tenant_id");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Onboarding.OnboardingRequest", b =>
