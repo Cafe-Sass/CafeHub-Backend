@@ -27,6 +27,7 @@ namespace CafeHub.UnitTests.Menu
         [InlineData(nameof(TenantMenuImportsController.Create), "POST", null)]
         [InlineData(nameof(TenantMenuImportsController.List), "GET", null)]
         [InlineData(nameof(TenantMenuImportsController.Get), "GET", "{id:guid}")]
+        [InlineData(nameof(TenantMenuImportsController.Extract), "POST", "{id:guid}/extract")]
         public void RoutesDeclareTheirMethodAndMenuImportPolicy(string action, string verb, string? template)
         {
             Assert.Equal(
@@ -72,10 +73,11 @@ namespace CafeHub.UnitTests.Menu
                     && action.ControllerTypeInfo.AsType() == typeof(TenantMenuImportsController))
                 .ToDictionary(description => ((ControllerActionDescriptor)description.ActionDescriptor).ActionName);
 
-            Assert.Equal(3, actions.Count);
+            Assert.Equal(4, actions.Count);
             Verify(nameof(TenantMenuImportsController.Create), typeof(MenuImportSessionResponse), 201, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.List), typeof(OffsetPage<MenuImportSessionResponse>), 200, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.Get), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404);
+            Verify(nameof(TenantMenuImportsController.Extract), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
 
             void Verify(string action, Type successType, params int[] codes)
             {
@@ -136,6 +138,18 @@ namespace CafeHub.UnitTests.Menu
 
             Assert.Equal(404, Assert.IsType<ObjectResult>(response.Result).StatusCode);
             Assert.Equal(new GetMenuImportSessionQuery(Id), Assert.IsType<GetMenuImportSessionQuery>(sender.LastRequest));
+        }
+
+        [Fact]
+        public async Task Extract_DispatchesTheSessionCommand()
+        {
+            var sender = new RecordingSender { Response = Result.Success(Session()) };
+            var controller = CreateController(sender);
+
+            var response = await controller.Extract(Id, default);
+
+            Assert.IsType<OkObjectResult>(response.Result);
+            Assert.Equal(new ExtractMenuImportCommand(Id), Assert.IsType<ExtractMenuImportCommand>(sender.LastRequest));
         }
 
         private static MenuImportSessionResponse Session() => new(
