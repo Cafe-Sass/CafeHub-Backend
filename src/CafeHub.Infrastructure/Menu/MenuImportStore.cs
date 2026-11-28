@@ -1,5 +1,6 @@
 using System.Data;
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Menu;
 using CafeHub.Application.Menu.Contracts;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Pagination;
@@ -48,6 +49,49 @@ namespace CafeHub.Infrastructure.Menu
             var session = await context.MenuImportSessions.AsNoTracking()
                 .SingleOrDefaultAsync(session => session.Id == id, cancellationToken);
             return session is null ? null : ToResponse(session);
+        }
+
+        public async Task<MenuImportSession?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+            await context.MenuImportSessions
+                .SingleOrDefaultAsync(session => session.Id == id, cancellationToken);
+
+        public async Task<IReadOnlySet<string>> ListActiveProductNamesAsync(CancellationToken cancellationToken)
+        {
+            var names = await context.Products.AsNoTracking()
+                .Where(product => product.Status == ProductStatus.Active)
+                .Select(product => product.Name)
+                .ToListAsync(cancellationToken);
+            return names.Select(name => name.Trim().ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+        }
+
+        public Task<Result<MenuImportSessionResponse>> SaveAsync(
+            MenuImportSession session, CancellationToken cancellationToken) =>
+            SaveChangesAsync(session, cancellationToken);
+
+        public async Task<Result<MenuImportSessionResponse>> ReplaceDraftsAsync(
+            MenuImportSession session, IReadOnlyList<MenuImportDraftItem> drafts, CancellationToken cancellationToken)
+        {
+            var existing = await context.MenuImportDraftItems
+                .Where(item => item.SessionId == session.Id)
+                .ToListAsync(cancellationToken);
+            context.MenuImportDraftItems.RemoveRange(existing);
+            context.MenuImportDraftItems.AddRange(drafts);
+            return await SaveChangesAsync(session, cancellationToken);
+        }
+
+        private async Task<Result<MenuImportSessionResponse>> SaveChangesAsync(
+            MenuImportSession session, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Result.Failure<MenuImportSessionResponse>(MenuImportErrors.ConcurrencyConflict());
+            }
+
+            return Result.Success(ToResponse(session));
         }
 
         private static MenuImportSessionResponse ToResponse(MenuImportSession session) => new(
