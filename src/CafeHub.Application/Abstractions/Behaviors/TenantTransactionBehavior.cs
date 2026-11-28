@@ -26,6 +26,11 @@ namespace CafeHub.Application.Abstractions.Behaviors
 
             var unitOfWork = serviceProvider.GetRequiredService<ITenantUnitOfWork>();
 
+            if (unitOfWork.HasActiveTransaction)
+            {
+                return await next(cancellationToken);
+            }
+
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {

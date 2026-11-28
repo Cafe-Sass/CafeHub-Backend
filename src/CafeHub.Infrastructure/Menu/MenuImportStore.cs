@@ -1,16 +1,18 @@
 using System.Data;
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Audit;
 using CafeHub.Application.Menu;
 using CafeHub.Application.Menu.Contracts;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Pagination;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Audit;
 using CafeHub.Infrastructure.Persistence.Tenant;
 using Microsoft.EntityFrameworkCore;
 
 namespace CafeHub.Infrastructure.Menu
 {
-    internal sealed class MenuImportStore(TenantDbContext context) : IMenuImportStore
+    internal sealed class MenuImportStore(TenantDbContext context, ITenantAuditWriter auditWriter) : IMenuImportStore
     {
         public async Task<Result<MenuImportSessionResponse>> AddAsync(
             MenuImportSession session, CancellationToken cancellationToken)
@@ -106,6 +108,39 @@ namespace CafeHub.Infrastructure.Menu
             return Result.Success();
         }
 
+        public async Task<IReadOnlyList<MenuImportCategoryLookup>> ListActiveCategoriesAsync(
+            CancellationToken cancellationToken)
+        {
+            var rows = await context.MenuCategories.AsNoTracking()
+                .Where(category => category.Status == MenuCategoryStatus.Active)
+                .Select(category => new { category.Id, category.ParentId, category.Name })
+                .ToListAsync(cancellationToken);
+            var activeRootIds = rows.Where(row => row.ParentId is null).Select(row => row.Id).ToHashSet();
+            return rows
+                .Where(row => row.ParentId is null || activeRootIds.Contains(row.ParentId.Value))
+                .Select(row => new MenuImportCategoryLookup(row.Id, row.ParentId, row.Name))
+                .ToArray();
+        }
+
+        public async Task<Result<MenuImportSessionResponse>> SaveAppliedAsync(
+            MenuImportSession session, Guid actorId, CancellationToken cancellationToken)
+        {
+            var audit = await auditWriter.WriteAsync(new TenantAuditEntry
+            {
+                Action = "menu_imports.applied.succeeded",
+                TargetType = "menu_import_sessions",
+                TargetId = session.Id,
+                ActorUserId = actorId,
+                Changes = MenuImportAuditChanges.Applied(session),
+            }, cancellationToken);
+            if (audit.IsFailure)
+            {
+                return Result.Failure<MenuImportSessionResponse>(audit.Error!);
+            }
+
+            return await SaveChangesAsync(session, cancellationToken);
+        }
+
         private async Task<Result<MenuImportSessionResponse>> SaveChangesAsync(
             MenuImportSession session, CancellationToken cancellationToken)
         {
@@ -121,16 +156,7 @@ namespace CafeHub.Infrastructure.Menu
             return Result.Success(ToResponse(session));
         }
 
-        private static MenuImportSessionResponse ToResponse(MenuImportSession session) => new(
-            session.Id,
-            session.Status.ToString(),
-            session.FailureCode,
-            session.CreatedBy,
-            session.AppliedBy,
-            session.AppliedAt,
-            session.CreatedCategoryCount,
-            session.CreatedProductCount,
-            session.CreatedAt,
-            session.UpdatedAt);
+        private static MenuImportSessionResponse ToResponse(MenuImportSession session) =>
+            MenuImportSessionResponse.From(session);
     }
 }

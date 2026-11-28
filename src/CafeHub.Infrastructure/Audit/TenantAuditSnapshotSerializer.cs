@@ -54,6 +54,12 @@ namespace CafeHub.Infrastructure.Audit
                     "SortOrder",
                     "Status",
                 },
+                ["menu_import_sessions"] = new(StringComparer.Ordinal)
+                {
+                    "Status",
+                    "CreatedCategoryCount",
+                    "CreatedProductCount",
+                },
                 ["stations"] = new(StringComparer.Ordinal)
                 {
                     "Name",

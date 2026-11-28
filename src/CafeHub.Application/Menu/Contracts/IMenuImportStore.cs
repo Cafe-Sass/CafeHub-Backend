@@ -35,5 +35,10 @@ namespace CafeHub.Application.Menu.Contracts
             MenuImportDraftItem item, CancellationToken cancellationToken);
 
         Task<Result> RemoveDraftItemAsync(MenuImportDraftItem item, CancellationToken cancellationToken);
+
+        Task<IReadOnlyList<MenuImportCategoryLookup>> ListActiveCategoriesAsync(CancellationToken cancellationToken);
+
+        Task<Result<MenuImportSessionResponse>> SaveAppliedAsync(
+            MenuImportSession session, Guid actorId, CancellationToken cancellationToken);
     }
 }

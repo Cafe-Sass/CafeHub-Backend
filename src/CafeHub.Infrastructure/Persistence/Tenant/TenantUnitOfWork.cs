@@ -5,6 +5,8 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
 {
     internal sealed class TenantUnitOfWork(TenantDbContext context) : ITenantUnitOfWork
     {
+        public bool HasActiveTransaction => context.Database.CurrentTransaction is not null;
+
         public async Task BeginTransactionAsync(CancellationToken cancellationToken)
         {
             await context.Database.BeginTransactionAsync(cancellationToken);
