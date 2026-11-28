@@ -15,6 +15,8 @@ namespace CafeHub.Application.Promotions.Contracts
         Task<Result<PromoBannerResponse>> CreateAsync(
             PromoBanner banner, CancellationToken cancellationToken);
 
+        Task<int> CountActiveAsync(CancellationToken cancellationToken);
+
         Task<Result<PromoBannerResponse>> UpdateAsync(
             Guid id,
             string title,

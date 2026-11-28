@@ -232,7 +232,7 @@ namespace CafeHub.Infrastructure.Promotions
             return Result.Success<IReadOnlyList<PromoBannerResponse>>(responses);
         }
 
-        private Task<int> CountActiveAsync(CancellationToken cancellationToken) =>
+        public Task<int> CountActiveAsync(CancellationToken cancellationToken) =>
             context.PromoBanners.CountAsync(banner => banner.Status == PromoBannerStatus.Active, cancellationToken);
 
         private async Task<Result<PromoBannerResponse>> SaveAsync(

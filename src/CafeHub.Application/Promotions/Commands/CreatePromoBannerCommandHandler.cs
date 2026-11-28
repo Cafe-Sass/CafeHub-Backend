@@ -32,6 +32,11 @@ namespace CafeHub.Application.Promotions.Commands
                 return Result.Failure<PromoBannerResponse>(PromotionsErrors.ImageRequired());
             }
 
+            if (await store.CountActiveAsync(cancellationToken) >= PromoBanner.MaximumActiveBanners)
+            {
+                return Result.Failure<PromoBannerResponse>(PromotionsErrors.LimitReached());
+            }
+
             var upload = await mediaUploadService.UploadAsync(
                 MediaScope.ForTenant(tenantContext.GetRequired().TenantId),
                 MediaPurpose.BrandingImage,
