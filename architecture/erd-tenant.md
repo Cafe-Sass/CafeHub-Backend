@@ -2,9 +2,9 @@
 
 Entity-relationship design for the per-cafe Tenant database at the baseline scope of `CFMD-254` (owner decision, 2026-10-21): owner and staff identity, the cafe profile, branches, and tenant audit. Modules outside this scope are designed later with their own stories (see `Explicitly out of scope (later stories)` below).
 
-The Tenant model contains 49 tables, including `menu_categories` for the cafe-wide menu hierarchy, the product catalog (`products`, `product_sizes`, `product_addons`, `product_tags`), per-branch product availability (`branch_product_availability`), the cafe currency used by menu prices, the order schema (`orders`, `order_items`, `order_item_addons`, `order_number_counters`), the missed-response record (`order_response_misses`, `order_response_miss_holders`), the guest device mutes (`guest_mutes`), the per-table settlement bill (`bills`), the money record of its payments (`payments`), cafe payment refund requests and their attachments and events (`refund_requests`, `refund_request_attachments`, `refund_request_events`), the digital receipt snapshot (`receipts`, `receipt_lines`, `receipt_payments`, `receipt_number_counters`), the cafe WiFi policy with its per-branch network details, paid packages, per-branch WiFi QR, and imported voucher pool (`wifi_settings`, `branch_wifi_networks`, `wifi_packages`, `branch_wifi_qr`, `wifi_vouchers`), the per-branch printer registry with its document routes (`printers`, `print_routes`), the print job queue (`print_jobs`), the per-branch connector registrations (`print_connectors`), the cafe-wide inventory item catalog (`inventory_items`), the per-branch stock batches received against those items (`inventory_batches`), and the append-only signed stock movements applied to those batches (`stock_movements`).
+The Tenant model contains 56 tables, including `menu_categories` for the cafe-wide menu hierarchy, the product catalog (`products`, `product_sizes`, `product_addons`, `product_tags`), the reviewed menu import drafts (`menu_import_sessions`, `menu_import_draft_items`), per-branch product availability (`branch_product_availability`), the cafe currency used by menu prices, the order schema (`orders`, `order_items`, `order_item_addons`, `order_number_counters`), the missed-response record (`order_response_misses`, `order_response_miss_holders`), the guest device mutes (`guest_mutes`), the per-table settlement bill (`bills`), the money record of its payments (`payments`), cafe payment refund requests and their attachments and events (`refund_requests`, `refund_request_attachments`, `refund_request_events`), the digital receipt snapshot (`receipts`, `receipt_lines`, `receipt_payments`, `receipt_number_counters`), the cafe WiFi policy with its per-branch network details, paid packages, per-branch WiFi QR, and imported voucher pool (`wifi_settings`, `branch_wifi_networks`, `wifi_packages`, `branch_wifi_qr`, `wifi_vouchers`), the per-branch printer registry with its document routes (`printers`, `print_routes`), the print job queue (`print_jobs`), the per-branch connector registrations (`print_connectors`), the cafe-wide inventory item catalog (`inventory_items`), the per-branch stock batches received against those items (`inventory_batches`), and the append-only signed stock movements applied to those batches (`stock_movements`).
 
-Derived from the decisions recorded in `architecture/database-conventions.md`, `architecture/database-schema-decisions.md`, `architecture/architecture-decisions.md`, and `architecture/erd-master.md`, cited through PRD requirement identifiers (the PRD v1.1 text stays untracked). Every naming, type, and deletion rule here follows `architecture/database-conventions.md`: logical deletion (PRD section 9, rule 23), no tenant discriminator column (one database per cafe), UUIDv7 keys, snake_case naming, `timestamptz` UTC timestamps, and text + CHECK status labels. Items marked **Proposed** await owner confirmation. This amendment adds the product schema and the cafe currency used by menu prices; the order schema (`orders`, `order_items`, `order_item_addons`, `order_number_counters`) is added by the same amendment for Story CFMD-404; later entities and migrations consume this ERD through their own stories. The bill schema (`bills` and the nullable `orders.bill_id`) is added by the amendment for Story CFMD-425 (CFMD-426). The payment schema (`payments`) is added by the amendment for Story CFMD-425 (CFMD-427). The receipt schema (`receipts`, `receipt_lines`, `receipt_payments`, `receipt_number_counters`) is added by the amendment for Story CFMD-433 (CFMD-434). The WiFi settings schema (`wifi_settings`, `branch_wifi_networks`) is added by the amendment for Story CFMD-436 (CFMD-437). The paid WiFi package schema (`wifi_packages`) is added by the same story (CFMD-438). The branch WiFi QR (`branch_wifi_qr`) is added by the same story (CFMD-439). The WiFi voucher pool (`wifi_vouchers`) is added by Story CFMD-440 (CFMD-441). The WiFi package order lines and the WiFi-only order shape are added by the same story (CFMD-442). Voucher assignment, the released code on guest status and receipt lines (`receipt_lines.wifi_code`), and the issued lookup are added by the same story (CFMD-443). The printer registry and its document routes (`printers`, `print_routes`) are added by Story CFMD-444 (CFMD-445). The print job queue (`print_jobs`) is added by the same story (CFMD-446). The connector registrations (`print_connectors`) are added by the same story (CFMD-447). The inventory item catalog (`inventory_items`) is added by Story CFMD-448 (CFMD-449). The per-branch stock batch schema (`inventory_batches`) is added by the same story (CFMD-450). The stock movement schema (`stock_movements`) is added by Story CFMD-452 (CFMD-453). The dashboard read indexes on `orders` and `payments` are added by Story CFMD-470 (CFMD-471).
+Derived from the decisions recorded in `architecture/database-conventions.md`, `architecture/database-schema-decisions.md`, `architecture/architecture-decisions.md`, and `architecture/erd-master.md`, cited through PRD requirement identifiers (the PRD v1.1 text stays untracked). Every naming, type, and deletion rule here follows `architecture/database-conventions.md`: logical deletion (PRD section 9, rule 23), no tenant discriminator column (one database per cafe), UUIDv7 keys, snake_case naming, `timestamptz` UTC timestamps, and text + CHECK status labels. Items marked **Proposed** await owner confirmation. This amendment adds the product schema and the cafe currency used by menu prices; the order schema (`orders`, `order_items`, `order_item_addons`, `order_number_counters`) is added by the same amendment for Story CFMD-404; later entities and migrations consume this ERD through their own stories. The bill schema (`bills` and the nullable `orders.bill_id`) is added by the amendment for Story CFMD-425 (CFMD-426). The payment schema (`payments`) is added by the amendment for Story CFMD-425 (CFMD-427). The receipt schema (`receipts`, `receipt_lines`, `receipt_payments`, `receipt_number_counters`) is added by the amendment for Story CFMD-433 (CFMD-434). The WiFi settings schema (`wifi_settings`, `branch_wifi_networks`) is added by the amendment for Story CFMD-436 (CFMD-437). The paid WiFi package schema (`wifi_packages`) is added by the same story (CFMD-438). The branch WiFi QR (`branch_wifi_qr`) is added by the same story (CFMD-439). The WiFi voucher pool (`wifi_vouchers`) is added by Story CFMD-440 (CFMD-441). The WiFi package order lines and the WiFi-only order shape are added by the same story (CFMD-442). Voucher assignment, the released code on guest status and receipt lines (`receipt_lines.wifi_code`), and the issued lookup are added by the same story (CFMD-443). The printer registry and its document routes (`printers`, `print_routes`) are added by Story CFMD-444 (CFMD-445). The print job queue (`print_jobs`) is added by the same story (CFMD-446). The connector registrations (`print_connectors`) are added by the same story (CFMD-447). The inventory item catalog (`inventory_items`) is added by Story CFMD-448 (CFMD-449). The per-branch stock batch schema (`inventory_batches`) is added by the same story (CFMD-450). The stock movement schema (`stock_movements`) is added by Story CFMD-452 (CFMD-453). The dashboard read indexes on `orders` and `payments` are added by Story CFMD-470 (CFMD-471). The menu import draft schema (`menu_import_sessions`, `menu_import_draft_items`) is added by Story CFMD-483 (CFMD-484); the extraction provider contract stays TBD-22.
 
 Note: the Mermaid diagram shows the tables and relationships with key columns only; the dictionary below is the complete column list (pervasive `created_at`/`updated_at` audit boilerplate is omitted from the diagram, and is stated per table in the dictionary). Every foreign key constraint receives a `fk_<table>_<column>` name and every index a `uq_` or `ix_` name through the mapping work for each table (CFMD-74); the dictionary names the ones whose definition is not obvious.
 
@@ -103,6 +103,26 @@ erDiagram
         uuid id PK
         uuid product_id FK
         text tag
+    }
+    menu_import_sessions {
+        uuid id PK
+        text media_key
+        text status
+        uuid created_by FK
+        uuid applied_by FK
+        timestamptz applied_at
+        integer created_category_count
+        integer created_product_count
+    }
+    menu_import_draft_items {
+        uuid id PK
+        uuid session_id FK
+        text category_name
+        text parent_category_name
+        text product_name
+        text size_name
+        numeric price
+        text status
     }
     branch_product_availability {
         uuid branch_id PK, FK
@@ -411,6 +431,9 @@ erDiagram
     products ||--o{ product_sizes : "sizes"
     products ||--o{ product_addons : "add-ons"
     products ||--o{ product_tags : "tags"
+    tenant_users ||--o{ menu_import_sessions : "uploaded by"
+    tenant_users |o--o{ menu_import_sessions : "applied by"
+    menu_import_sessions ||--o{ menu_import_draft_items : "draft items"
     branches ||--o{ branch_product_availability : "availability"
     products ||--o{ branch_product_availability : "availability"
     branches ||--o{ branch_tables : "tables"
@@ -687,6 +710,36 @@ Purpose: normalized filter tags for one product, at most 10 per product (applica
 - `created_at timestamptz NOT NULL`.
 - Tag replacement uses stable IDs, preserves retained rows and logically deactivates omitted rows. The expansion adds nullable IDs without assigning identities to existing records.
 - **Proposed, pending owner confirmation**: ASCII letters are used for the allowed character set because the tag is matched exactly and exposed as a simple filter; rejected alternative: Unicode letters, which widen normalization and matching rules without an approved need.
+
+### menu_import_sessions
+
+Purpose: one reviewed menu import attempt (FR-MENU-004, FR-MENU-005). The uploaded image or PDF is stored as media; the session records the stored file reference, the lifecycle status, and the applied counts, while the extracted rows live in `menu_import_draft_items`. Nothing reaches `menu_categories` or `products` before an explicit apply. Sessions are cafe-wide and are never physically deleted.
+
+- `id uuid NOT NULL` — app-generated UUIDv7, `pk_menu_import_sessions`.
+- `media_key text NOT NULL` (CHECK length 1..512, `ck_menu_import_sessions_media_key_length`) — the opaque stored-file reference returned by the media upload service; the extraction provider receives only this reference. The uploaded bytes are not duplicated in the database.
+- `status text NOT NULL` — `ck_menu_import_sessions_status` over `('Uploaded', 'Extracted', 'Applied', 'Discarded', 'Failed')`. `Uploaded` is the creation state, `Extracted` means draft items were produced, `Applied` means the draft was committed through the menu commands, `Discarded` is terminal for the owner's review, and `Failed` records a closed extraction failure.
+- `failure_code text NULL` (CHECK length 1..128 when present, `ck_menu_import_sessions_failure_code_length`) — **Proposed, pending owner confirmation**: the closed error code of a failed extraction so the review screen can explain the state without inventing a message. The rejected alternative is to leave `Failed` reasonless, which forces the owner to retry blindly.
+- `created_by uuid NOT NULL` — `fk_menu_import_sessions_created_by` to `tenant_users.id` (ON DELETE RESTRICT); `ix_menu_import_sessions_created_by` supports the audit and the per-actor lookup.
+- `applied_by uuid NULL` — `fk_menu_import_sessions_applied_by` to `tenant_users.id` (ON DELETE RESTRICT); `ix_menu_import_sessions_applied_by` supports the audit. `applied_at timestamptz NULL` records the apply moment.
+- `created_category_count integer NOT NULL` default `0` (CHECK `created_category_count >= 0`, `ck_menu_import_sessions_category_count`) and `created_product_count integer NOT NULL` default `0` (CHECK `created_product_count >= 0`, `ck_menu_import_sessions_product_count`) — the applied counts reported to the owner and recorded in the audit entry.
+- `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`.
+- `ix_menu_import_sessions_status_created_at` on `(status, created_at)` supports the cafe-wide session list.
+- PostgreSQL `xmin` is mapped as the row version so concurrent review and apply decisions cannot silently overwrite each other.
+
+### menu_import_draft_items
+
+Purpose: the editable extracted rows of one import session (FR-MENU-004, FR-MENU-005). Each row is a plain-text product proposal with one default size and price line; nothing here is published. Draft rows are staging data and are replaced when extraction runs again, so physical replacement is the documented exception to the logical-deletion rule; applied rows remain for the session history.
+
+- `id uuid NOT NULL` — app-generated UUIDv7, `pk_menu_import_draft_items`.
+- `session_id uuid NOT NULL` — `fk_menu_import_draft_items_session_id` references `menu_import_sessions.id` (ON DELETE RESTRICT); `ix_menu_import_draft_items_session_id` supports the per-session read and the foreign key.
+- `category_name text NULL` (CHECK `category_name IS NULL OR length(category_name) BETWEEN 1 AND 64`, `ck_menu_import_draft_items_category_name_length`) — the leaf category the product belongs to; NULL carries a missing value that validation reports.
+- `parent_category_name text NULL` (CHECK `parent_category_name IS NULL OR length(parent_category_name) BETWEEN 1 AND 64`, `ck_menu_import_draft_items_parent_category_name_length`) — **Proposed, pending owner confirmation**: the optional root category when the extracted menu has two levels (FR-MENU-001). The rejected alternative is a single flat category name, which cannot create the required two-level tree at apply.
+- `product_name text NULL` (CHECK `product_name IS NULL OR length(product_name) BETWEEN 1 AND 96`, `ck_menu_import_draft_items_product_name_length`) — the product name, matching the `products.name` limit; NULL is reported as a missing name.
+- `size_name text NULL` (CHECK `size_name IS NULL OR length(size_name) BETWEEN 1 AND 32`, `ck_menu_import_draft_items_size_name_length`) — the single default size applied for the product; additional sizes are outside the import draft.
+- `price numeric(12,2) NULL` (CHECK `price IS NULL OR price >= 0 AND price <= 99999999.99`, `ck_menu_import_draft_items_price_range`) — NULL is reported as a missing price; more than two decimals or a value above the maximum is reported as an invalid price.
+- `status text NOT NULL` — `ck_menu_import_draft_items_status` over `('Active', 'Removed', 'Applied')`. `Removed` rows are kept out of apply; `Applied` rows stay as the record of what the session created.
+- `validation_errors text NULL` (CHECK length 1..2000 when present, `ck_menu_import_draft_items_validation_errors_length`) — one validation message per line, produced by the draft validation; NULL means no error.
+- `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`.
 
 ### branch_product_availability
 
@@ -1243,7 +1296,7 @@ Purpose: one received fingerprint event (FR-ATT-004, Story CFMD-459, CFMD-461). 
 
 - Per-user branch limits (FR-IAM-002 configured branch restrictions) remain out of scope; station catalogs are defined under `stations` above.
 - Cafe tables and QR codes — the `branch_tables` schema and QR column are defined above; the customer table QR journeys and reprint flows remain later work (FR-CAF-004).
-- Product images, OCR-assisted import, and promotional banners (FR-MENU-002 through FR-MENU-006); the product catalog and per-branch availability schemas are defined above.
+- Product images and promotional banners (FR-MENU-002, FR-MENU-006); the product catalog and per-branch availability schemas are defined above. The reviewed menu import draft is modeled by `menu_import_sessions` and `menu_import_draft_items` above, while the extraction provider contract remains TBD-22 and the AI team's API.
 - Ordering beyond the schema — guest status reads, captain (assisted) ordering, staff accept/reject handling, expiry of unanswered orders, and guest device mutes shipped with their own stories (FR-ORD-001 through FR-ORD-010), and the `orders`, `order_items`, `order_item_addons`, `order_number_counters`, `order_response_misses`, `order_response_miss_holders`, and `guest_mutes` schemas are defined above. Customer identity stays absent by design (FR-IAM-004; guest data minimization TBD-10); blocking by IP address is not modeled (FR-ORD-010).
 - Online payment provider settlement and refund money movement — cafe refund requests are recorded separately in `refund_requests`, `refund_request_attachments`, and `refund_request_events`; approval records the cafe's decision and does not change payments, bills, orders, or receipts. Provider settlement and chargeback behavior remains TBD-02, TBD-05, and TBD-06.
 - Paid WiFi purchases and redemption — package order lines, voucher assignment and release, issued lookup, and router/captive-portal integration (FR-WIFI-004 through FR-WIFI-006; TBD-07, TBD-08); the `wifi_settings`, `branch_wifi_networks`, `wifi_packages`, `branch_wifi_qr`, and `wifi_vouchers` schemas are defined above.
@@ -1263,6 +1316,7 @@ Purpose: one received fingerprint event (FR-ATT-004, Story CFMD-459, CFMD-461). 
 | PRD ID | Neutral title |
 |---|---|
 | TBD-20 | Audit log retention and tamper-resistance requirements |
+| TBD-22 | AI provider and extraction contract for menu imports |
 | — | Media object storage provider and cleanup policy (references only are modeled — the `cafe_settings` logo; no PRD TBD number exists; physical media deletion is the approved exception, rule 23) |
 
 `CFMD-74` consumes this ERD for entity classes and migrations. Story CFMD-323 adds the refresh-token table in a later Tenant migration. Tenant databases provisioned before that migration need it applied; the mechanism for applying migrations to existing tenant databases remains an open item.
