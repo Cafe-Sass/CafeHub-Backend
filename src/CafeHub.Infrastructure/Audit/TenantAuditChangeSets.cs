@@ -26,6 +26,15 @@ namespace CafeHub.Infrastructure.Audit
             });
         }
 
+        public static TenantAuditChanges CafeLogoUpdate(string? before, string after)
+        {
+            return TenantAuditChanges.Update(new[]
+            {
+                new TenantAuditChanges.FieldChange(
+                    "Logo", before is null ? "none" : "present", after is null ? "none" : "changed"),
+            });
+        }
+
         public static TenantAuditChanges BranchCreate(Branch branch)
         {
             ArgumentNullException.ThrowIfNull(branch);

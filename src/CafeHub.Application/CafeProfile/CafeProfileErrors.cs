@@ -24,5 +24,10 @@ namespace CafeHub.Application.CafeProfile
         {
             return Error.Conflict(ConcurrencyConflictCode, ConcurrencyConflictMessage);
         }
+
+        public static Error LogoFileRequired()
+        {
+            return ValidationError.Create([new FieldError("file", "A logo image is required.")]);
+        }
     }
 }

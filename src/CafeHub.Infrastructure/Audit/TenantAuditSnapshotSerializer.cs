@@ -26,6 +26,7 @@ namespace CafeHub.Infrastructure.Audit
                     "SecondaryColor",
                     "AccentColor",
                     "Timezone",
+                    "Logo",
                 },
                 [BranchesTarget] = new(StringComparer.Ordinal)
                 {
