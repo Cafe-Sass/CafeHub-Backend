@@ -90,6 +90,9 @@ namespace CafeHub.UnitTests.Tables
 
             Assert.Same(store.GuestContext, result.Value);
             Assert.Equal(Code, Assert.Single(store.GuestQrReads));
+            Assert.Equal("Cafe", result.Value.Branding.Name);
+            Assert.Equal("#ffffff", result.Value.Branding.PrimaryColor);
+            Assert.Equal("cafe@example.com", result.Value.Branding.ContactEmail);
         }
 
         [Fact]
