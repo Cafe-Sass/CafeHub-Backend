@@ -233,6 +233,7 @@ namespace CafeHub.UnitTests
                             {
                                 nameof(TenantGuestQrController.Resolve),
                                 nameof(TenantGuestQrController.Menu),
+                                nameof(TenantGuestQrController.Banners),
                                 nameof(TenantGuestQrController.Discovery),
                                 nameof(TenantGuestQrController.PaymentOptions),
                             });
@@ -240,9 +241,17 @@ namespace CafeHub.UnitTests
                         {
                             "t/{slug}/api/v1/guest/qr/{**code}",
                             "t/{slug}/api/v1/guest/qr/{code}/menu",
+                            "t/{slug}/api/v1/guest/qr/{code}/banners",
                             "t/{slug}/api/v1/guest/qr/{code}/discovery",
                             "t/{slug}/api/v1/guest/qr/{code}/payment-options",
                         });
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantGuestMediaController))
+                    {
+                        Assert.Equal(nameof(TenantGuestMediaController.Get), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/guest/media/{**key}",
+                            action.AttributeRouteInfo?.Template);
                     }
                     else if (action.ControllerTypeInfo.AsType() == typeof(TenantGuestOrdersController))
                     {

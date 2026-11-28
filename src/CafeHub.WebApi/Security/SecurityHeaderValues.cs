@@ -23,5 +23,7 @@ namespace CafeHub.WebApi.Security
 
         public const string CacheControlName = "Cache-Control";
         public const string CacheControlValue = "no-store";
+
+        public const string PublicImageCacheControlValue = "public, max-age=300";
     }
 }

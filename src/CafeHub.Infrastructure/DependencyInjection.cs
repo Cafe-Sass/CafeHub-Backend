@@ -173,6 +173,7 @@ namespace CafeHub.Infrastructure
             services.AddScoped<IProductStore, ProductStore>();
             services.AddScoped<IMenuImportStore, MenuImportStore>();
             services.AddScoped<IPromoBannerStore, PromoBannerStore>();
+            services.AddScoped<IGuestPromoStore, PromoBannerStore>();
             services.AddScoped<IInventoryItemStore, InventoryItemStore>();
             services.AddScoped<IInventoryBatchStore, InventoryBatchStore>();
             services.AddScoped<IStockMovementStore, StockMovementStore>();

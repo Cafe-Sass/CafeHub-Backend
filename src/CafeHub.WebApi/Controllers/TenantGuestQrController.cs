@@ -7,6 +7,7 @@ using CafeHub.Application.Discovery.Queries;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Menu.Queries;
 using CafeHub.Application.Pagination;
+using CafeHub.Application.Promotions.Queries;
 using CafeHub.Application.Tables;
 using CafeHub.Application.Tables.DTOs;
 using CafeHub.Application.Tables.Queries;
@@ -72,6 +73,32 @@ namespace CafeHub.WebApi.Controllers
             }
 
             return result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        [HttpGet("{code}/banners")]
+        [AllowAnonymous]
+        [TableQrEndpoint(IsGuest = true)]
+        [ProducesResponseType<IReadOnlyList<GuestBannerResponse>>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+        public async Task<ActionResult<IReadOnlyList<GuestBannerResponse>>> Banners(
+            [FromRoute] string slug,
+            [FromRoute] string? code,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new GetGuestBannersQuery(code), cancellationToken);
+            if (result.IsSuccess)
+            {
+                return Ok(result.Value
+                    .Select(banner => new GuestBannerResponse(
+                        banner.Title,
+                        banner.Text,
+                        $"/t/{slug}/api/v1/guest/media/{banner.ImageMediaKey}"))
+                    .ToArray());
+            }
+
+            await GuestQrProblem.WriteNotFoundAsync(HttpContext, correlationIdAccessor, cancellationToken);
+            return new EmptyResult();
         }
 
         [HttpPost("{code}/discovery")]
