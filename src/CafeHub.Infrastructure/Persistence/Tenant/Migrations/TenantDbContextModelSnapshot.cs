@@ -2884,6 +2884,94 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Tenants.PromoBanner", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("ImageMediaKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("image_media_key");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_promo_banners");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_promo_banners_created_by");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_promo_banners_updated_by");
+
+                    b.HasIndex("Status", "SortOrder", "Id")
+                        .HasDatabaseName("ix_promo_banners_status_sort_order_id");
+
+                    b.ToTable("promo_banners", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_promo_banners_image_media_key_length", "char_length(image_media_key) BETWEEN 1 AND 512");
+
+                            t.HasCheckConstraint("ck_promo_banners_sort_order", "sort_order >= 0");
+
+                            t.HasCheckConstraint("ck_promo_banners_status", "status IN ('Active', 'Inactive')");
+
+                            t.HasCheckConstraint("ck_promo_banners_text_length", "char_length(text) BETWEEN 1 AND 140");
+
+                            t.HasCheckConstraint("ck_promo_banners_title_length", "char_length(title) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_promo_banners_window", "starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Tenants.Receipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5159,6 +5247,21 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_product_tags_product_id");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.PromoBanner", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promo_banners_created_by");
+
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_promo_banners_updated_by");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Tenants.Receipt", b =>
