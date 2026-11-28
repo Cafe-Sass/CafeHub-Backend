@@ -58,5 +58,17 @@ namespace CafeHub.WebApi.Controllers
             var result = await sender.Send(new GetMenuImportSessionQuery(id), cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
         }
+
+        [HttpPost("{id:guid}/extract")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<ActionResult<MenuImportSessionResponse>> Extract(
+            [FromRoute] Guid id, CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new ExtractMenuImportCommand(id), cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
     }
 }

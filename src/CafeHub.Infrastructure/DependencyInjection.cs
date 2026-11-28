@@ -12,6 +12,7 @@ using CafeHub.Application.Identity;
 using CafeHub.Application.Insights;
 using CafeHub.Application.Inventory.Contracts;
 using CafeHub.Application.Menu.Contracts;
+using CafeHub.Application.Menu.Extraction;
 using CafeHub.Application.Notifications;
 using CafeHub.Application.Onboarding;
 using CafeHub.Application.Onboarding.Contracts;
@@ -275,6 +276,17 @@ namespace CafeHub.Infrastructure
             services.AddScoped<IBusinessInsightProvider, NotConfiguredBusinessInsightProvider>();
             services.AddSingleton(DiscoveryOptionsBinder.Bind(configuration));
             services.AddScoped<IProductDiscoveryProvider, NotConfiguredProductDiscoveryProvider>();
+            var menuImportOptions = MenuImportOptionsBinder.Bind(configuration);
+            services.AddSingleton(menuImportOptions);
+            if (string.Equals(
+                menuImportOptions.Provider, MenuImportProviders.Fake, StringComparison.OrdinalIgnoreCase))
+            {
+                services.AddScoped<IMenuExtractionProvider, FakeMenuExtractionProvider>();
+            }
+            else
+            {
+                services.AddScoped<IMenuExtractionProvider, NotConfiguredMenuExtractionProvider>();
+            }
             services.AddSingleton<INotificationSender, LoggingNotificationSender>();
             services.AddScoped<ISlugAvailability, SlugAvailability>();
             services.AddSingleton<IDuplicateRegistrationDetector, DuplicateRegistrationDetector>();
