@@ -77,6 +77,24 @@ namespace CafeHub.UnitTests
         }
 
         [Fact]
+        public async Task Handle_TenantMarkedCommand_JoinsAnActiveTransaction_WithoutBeginningOrCommitting()
+        {
+            var unitOfWork = new RecordingTenantUnitOfWork { HasActiveTransaction = true };
+            using var services = new ServiceCollection()
+                .AddSingleton<ITenantUnitOfWork>(unitOfWork)
+                .BuildServiceProvider();
+            var behavior = new TenantTransactionBehavior<TestTenantMarkedCommand, Result>(services);
+            RequestHandlerDelegate<Result> next = (_) => Task.FromResult(Result.Success());
+
+            var result = await behavior.Handle(new TestTenantMarkedCommand(), next, CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(0, unitOfWork.BeginCount);
+            Assert.Equal(0, unitOfWork.CommitCount);
+            Assert.Equal(0, unitOfWork.RollbackCount);
+        }
+
+        [Fact]
         public async Task Handle_TenantMarkedCommand_FailedResult_RollbackOnce_NoCommit()
         {
             var expectedError = Error.Failure("Audit.SnapshotTooLarge", "The audit snapshot could not be represented.");
@@ -210,6 +228,7 @@ namespace CafeHub.UnitTests
 
     public sealed class RecordingTenantUnitOfWork : RecordingUnitOfWork, ITenantUnitOfWork
     {
+        public bool HasActiveTransaction { get; set; }
     }
 
     public sealed record TestMasterMarkedCommand : ICommand, IMasterTransactionalCommand

@@ -5,6 +5,7 @@ namespace CafeHub.Application.Menu
     public static class MenuImportErrors
     {
         public const string NotFoundCode = "MenuImports.NotFound";
+        public const string ItemNotFoundCode = "MenuImports.ItemNotFound";
         public const string ProviderNotConfiguredCode = "MenuImports.ProviderNotConfigured";
         public const string ExtractionFailedCode = "MenuImports.ExtractionFailed";
         public const string DraftInvalidCode = "MenuImports.DraftInvalid";
@@ -16,6 +17,9 @@ namespace CafeHub.Application.Menu
 
         public static Error NotFound() =>
             Error.NotFound(NotFoundCode, "The menu import session was not found.");
+
+        public static Error ItemNotFound() =>
+            Error.NotFound(ItemNotFoundCode, "The import draft item was not found.");
 
         public static Error ProviderNotConfigured() =>
             Error.Conflict(ProviderNotConfiguredCode, "Menu extraction is not configured.");

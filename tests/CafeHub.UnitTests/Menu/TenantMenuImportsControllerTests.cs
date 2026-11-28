@@ -28,6 +28,11 @@ namespace CafeHub.UnitTests.Menu
         [InlineData(nameof(TenantMenuImportsController.List), "GET", null)]
         [InlineData(nameof(TenantMenuImportsController.Get), "GET", "{id:guid}")]
         [InlineData(nameof(TenantMenuImportsController.Extract), "POST", "{id:guid}/extract")]
+        [InlineData(nameof(TenantMenuImportsController.GetItems), "GET", "{id:guid}/items")]
+        [InlineData(nameof(TenantMenuImportsController.UpdateItem), "PUT", "{id:guid}/items/{itemId:guid}")]
+        [InlineData(nameof(TenantMenuImportsController.RemoveItem), "DELETE", "{id:guid}/items/{itemId:guid}")]
+        [InlineData(nameof(TenantMenuImportsController.Discard), "POST", "{id:guid}/discard")]
+        [InlineData(nameof(TenantMenuImportsController.Apply), "POST", "{id:guid}/apply")]
         public void RoutesDeclareTheirMethodAndMenuImportPolicy(string action, string verb, string? template)
         {
             Assert.Equal(
@@ -73,11 +78,20 @@ namespace CafeHub.UnitTests.Menu
                     && action.ControllerTypeInfo.AsType() == typeof(TenantMenuImportsController))
                 .ToDictionary(description => ((ControllerActionDescriptor)description.ActionDescriptor).ActionName);
 
-            Assert.Equal(4, actions.Count);
+            Assert.Equal(9, actions.Count);
             Verify(nameof(TenantMenuImportsController.Create), typeof(MenuImportSessionResponse), 201, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.List), typeof(OffsetPage<MenuImportSessionResponse>), 200, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.Get), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.Extract), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
+            Verify(nameof(TenantMenuImportsController.GetItems), typeof(IReadOnlyList<MenuImportDraftItemResponse>), 200, 400, 401, 403, 404);
+            Verify(nameof(TenantMenuImportsController.UpdateItem), typeof(MenuImportDraftItemResponse), 200, 400, 401, 403, 404, 409);
+            Verify(nameof(TenantMenuImportsController.Discard), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
+            Verify(nameof(TenantMenuImportsController.Apply), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
+
+            var removeResponses = actions[nameof(TenantMenuImportsController.RemoveItem)]
+                .SupportedResponseTypes.OrderBy(response => response.StatusCode).ToArray();
+            Assert.Equal([204, 400, 401, 403, 404, 409], removeResponses.Select(response => response.StatusCode));
+            Assert.Equal(typeof(void), removeResponses[0].Type);
 
             void Verify(string action, Type successType, params int[] codes)
             {
@@ -150,6 +164,47 @@ namespace CafeHub.UnitTests.Menu
 
             Assert.IsType<OkObjectResult>(response.Result);
             Assert.Equal(new ExtractMenuImportCommand(Id), Assert.IsType<ExtractMenuImportCommand>(sender.LastRequest));
+        }
+
+        [Fact]
+        public async Task ReviewActions_DispatchTheirCommands()
+        {
+            var item = new MenuImportDraftItemResponse(
+                Guid.NewGuid(), "Drinks", null, "Latte", "Regular", 4m, "Active", []);
+            var sender = new RecordingSender { Response = Result.Success(item) };
+            var controller = CreateController(sender);
+
+            var update = await controller.UpdateItem(
+                Id, item.Id, new UpdateMenuImportDraftItemRequest("Drinks", null, "Latte", "Regular", 4m), default);
+            var updateCommand = Assert.IsType<UpdateMenuImportDraftItemCommand>(sender.LastRequest);
+            Assert.Equal(item.Id, updateCommand.ItemId);
+            Assert.Equal("Latte", updateCommand.ProductName);
+            Assert.IsType<OkObjectResult>(update.Result);
+
+            sender.Response = Result.Success(Session());
+            var discard = await controller.Discard(Id, default);
+            Assert.IsType<DiscardMenuImportCommand>(sender.LastRequest);
+            Assert.IsType<OkObjectResult>(discard.Result);
+
+            sender.Response = Result.Success();
+            var remove = await controller.RemoveItem(Id, item.Id, default);
+            var removeCommand = Assert.IsType<RemoveMenuImportDraftItemCommand>(sender.LastRequest);
+            Assert.Equal(item.Id, removeCommand.ItemId);
+            Assert.IsType<NoContentResult>(remove);
+        }
+
+        [Fact]
+        public async Task Apply_DispatchesTheKeyAndReturnsTheSession()
+        {
+            var sender = new RecordingSender { Response = Result.Success(Session()) };
+            var controller = CreateController(sender);
+
+            var response = await controller.Apply(Id, "apply-key-123", default);
+
+            Assert.IsType<OkObjectResult>(response.Result);
+            var command = Assert.IsType<ApplyMenuImportCommand>(sender.LastRequest);
+            Assert.Equal(Id, command.SessionId);
+            Assert.Equal("apply-key-123", command.IdempotencyKey);
         }
 
         private static MenuImportSessionResponse Session() => new(

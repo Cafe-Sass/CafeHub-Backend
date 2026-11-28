@@ -70,5 +70,81 @@ namespace CafeHub.WebApi.Controllers
             var result = await sender.Send(new ExtractMenuImportCommand(id), cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
         }
+
+        [HttpGet("{id:guid}/items")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType<IReadOnlyList<MenuImportDraftItemResponse>>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        public async Task<ActionResult<IReadOnlyList<MenuImportDraftItemResponse>>> GetItems(
+            [FromRoute] Guid id, CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new GetMenuImportDraftItemsQuery(id), cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        [HttpPut("{id:guid}/items/{itemId:guid}")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType<MenuImportDraftItemResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<ActionResult<MenuImportDraftItemResponse>> UpdateItem(
+            [FromRoute] Guid id,
+            [FromRoute] Guid itemId,
+            [FromBody] UpdateMenuImportDraftItemRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(
+                new UpdateMenuImportDraftItemCommand(
+                    id,
+                    itemId,
+                    request.CategoryName,
+                    request.ParentCategoryName,
+                    request.ProductName,
+                    request.SizeName,
+                    request.Price),
+                cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        [HttpDelete("{id:guid}/items/{itemId:guid}")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> RemoveItem(
+            [FromRoute] Guid id, [FromRoute] Guid itemId, CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new RemoveMenuImportDraftItemCommand(id, itemId), cancellationToken);
+            return result.IsSuccess
+                ? NoContent()
+                : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        [HttpPost("{id:guid}/discard")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<ActionResult<MenuImportSessionResponse>> Discard(
+            [FromRoute] Guid id, CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new DiscardMenuImportCommand(id), cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        [HttpPost("{id:guid}/apply")]
+        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<ActionResult<MenuImportSessionResponse>> Apply(
+            [FromRoute] Guid id,
+            [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(
+                new ApplyMenuImportCommand(id) { IdempotencyKey = idempotencyKey }, cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
     }
 }
