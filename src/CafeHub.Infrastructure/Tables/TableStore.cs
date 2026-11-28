@@ -1,6 +1,7 @@
 using System.Globalization;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
+using CafeHub.Application.CafeProfile.DTOs;
 using CafeHub.Application.Tables;
 using CafeHub.Application.Tables.Contracts;
 using CafeHub.Application.Tables.DTOs;
@@ -425,15 +426,48 @@ namespace CafeHub.Infrastructure.Tables
                 : Result.Failure<TableQrData>(saveError);
         }
 
-        public Task<GuestQrContext?> ResolveGuestQrAsync(string code, CancellationToken cancellationToken) =>
-            (from table in context.BranchTables.AsNoTracking()
-             join branch in context.Branches on table.BranchId equals branch.Id
-             from settings in context.CafeSettings
-             where table.QrCode == code
-                 && table.Status == BranchTableStatus.Active
-                 && branch.LifecycleStatus == BranchLifecycleStatus.Active
-             select new GuestQrContext(settings.CafeName, branch.Id, branch.Name, table.Id, table.Number))
-            .SingleOrDefaultAsync(cancellationToken);
+        public async Task<GuestQrContext?> ResolveGuestQrAsync(string code, CancellationToken cancellationToken)
+        {
+            var row = await (from table in context.BranchTables.AsNoTracking()
+                             join branch in context.Branches on table.BranchId equals branch.Id
+                             from settings in context.CafeSettings
+                             where table.QrCode == code
+                                 && table.Status == BranchTableStatus.Active
+                                 && branch.LifecycleStatus == BranchLifecycleStatus.Active
+                             select new
+                             {
+                                 settings.CafeName,
+                                 settings.LogoMediaReference,
+                                 settings.PrimaryColor,
+                                 settings.SecondaryColor,
+                                 settings.AccentColor,
+                                 settings.ContactPhone,
+                                 settings.ContactEmail,
+                                 settings.ContactAddress,
+                                 BranchId = branch.Id,
+                                 BranchName = branch.Name,
+                                 TableId = table.Id,
+                                 TableNumber = table.Number,
+                             }).SingleOrDefaultAsync(cancellationToken);
+
+            return row is null
+                ? null
+                : new GuestQrContext(
+                    row.CafeName,
+                    row.BranchId,
+                    row.BranchName,
+                    row.TableId,
+                    row.TableNumber,
+                    new GuestBranding(
+                        row.CafeName,
+                        row.LogoMediaReference,
+                        row.PrimaryColor,
+                        row.SecondaryColor,
+                        row.AccentColor,
+                        row.ContactPhone,
+                        row.ContactEmail,
+                        row.ContactAddress));
+        }
 
         private static IQueryable<TableQrData> ProjectQrData(IQueryable<BranchTable> tables) =>
             tables.Select(table => new TableQrData(

@@ -145,7 +145,10 @@ namespace CafeHub.UnitTests.Discovery
             new(provider, store, NullLogger<ProductDiscoveryGenerator>.Instance);
 
         private static GuestQrContext Context() =>
-            new("Cafe", BranchId, "Downtown", Guid.NewGuid(), 5);
+            new(
+                "Cafe", BranchId, "Downtown", Guid.NewGuid(), 5,
+                new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                    "Cafe", null, null, null, null, null, null, null));
 
         private sealed class FakeProvider : IProductDiscoveryProvider
         {

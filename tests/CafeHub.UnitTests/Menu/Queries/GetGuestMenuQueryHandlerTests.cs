@@ -123,7 +123,10 @@ namespace CafeHub.UnitTests.Menu.Queries
             new(sender, store, new PaginationOptions { DefaultPageSize = 20, MaxPageSize = 100 });
 
         private static GuestQrContext Context() =>
-            new("Cafe", BranchId, "Downtown", Guid.NewGuid(), 5);
+            new(
+                "Cafe", BranchId, "Downtown", Guid.NewGuid(), 5,
+                new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                    "Cafe", null, null, null, null, null, null, null));
 
         private sealed class FakeGuestMenuStore : IGuestMenuStore
         {

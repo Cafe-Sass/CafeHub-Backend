@@ -259,7 +259,14 @@ namespace CafeHub.UnitTests.Wifi
 
             public SubmitOrderCommandHandler TableHandler() =>
                 new(
-                    new FakeSender(new GuestQrContext("Cafe", BranchId, "Downtown", TableId, 5)),
+                    new FakeSender(new GuestQrContext(
+                        "Cafe",
+                        BranchId,
+                        "Downtown",
+                        TableId,
+                        5,
+                        new CafeHub.Application.CafeProfile.DTOs.GuestBranding(
+                            "Cafe", null, "#ffffff", "#000000", "#ff0000", "+1-555", "cafe@example.com", "Street"))),
                     Orders,
                     Allocator,
                     References,
