@@ -24,5 +24,16 @@ namespace CafeHub.Application.Menu.Contracts
 
         Task<Result<MenuImportSessionResponse>> ReplaceDraftsAsync(
             MenuImportSession session, IReadOnlyList<MenuImportDraftItem> drafts, CancellationToken cancellationToken);
+
+        Task<IReadOnlyList<MenuImportDraftItem>> ListDraftItemsAsync(
+            Guid sessionId, CancellationToken cancellationToken);
+
+        Task<MenuImportDraftItem?> FindDraftItemAsync(
+            Guid sessionId, Guid itemId, CancellationToken cancellationToken);
+
+        Task<Result<MenuImportDraftItemResponse>> SaveDraftItemAsync(
+            MenuImportDraftItem item, CancellationToken cancellationToken);
+
+        Task<Result> RemoveDraftItemAsync(MenuImportDraftItem item, CancellationToken cancellationToken);
     }
 }

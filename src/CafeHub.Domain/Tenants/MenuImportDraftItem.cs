@@ -53,15 +53,12 @@ namespace CafeHub.Domain.Tenants
                 throw new ArgumentException("The draft item session is required.", nameof(sessionId));
             }
 
-            if (price is < 0 or > ProductSize.MaximumPrice)
+            if (price is { } value && !ProductSize.IsValidPrice(value))
             {
                 throw new ArgumentOutOfRangeException(nameof(price), "The draft price is out of range.");
             }
 
-            if (validationErrors is { Length: 0 } || validationErrors is { Length: > MaximumValidationErrorsLength })
-            {
-                throw new ArgumentException("The validation errors text is invalid.", nameof(validationErrors));
-            }
+            ValidateErrors(validationErrors);
 
             return new MenuImportDraftItem
             {
@@ -77,6 +74,74 @@ namespace CafeHub.Domain.Tenants
                 CreatedAt = now,
                 UpdatedAt = now,
             };
+        }
+
+        public bool Update(
+            string? categoryName,
+            string? parentCategoryName,
+            string? productName,
+            string? sizeName,
+            decimal? price,
+            string? validationErrors,
+            DateTimeOffset now)
+        {
+            if (Status != MenuImportDraftItemStatus.Active)
+            {
+                throw new InvalidOperationException("Only an active draft item can be edited.");
+            }
+
+            if (price is { } value && !ProductSize.IsValidPrice(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(price), "The draft price is out of range.");
+            }
+
+            ValidateErrors(validationErrors);
+
+            CategoryName = NormalizeName(categoryName, MaximumCategoryNameLength, nameof(categoryName));
+            ParentCategoryName = NormalizeName(parentCategoryName, MaximumCategoryNameLength, nameof(parentCategoryName));
+            ProductName = NormalizeName(productName, Product.MaximumNameLength, nameof(productName));
+            SizeName = NormalizeName(sizeName, MaximumSizeNameLength, nameof(sizeName));
+            Price = price;
+            ValidationErrors = validationErrors;
+            UpdatedAt = now;
+            return true;
+        }
+
+        public bool Remove(DateTimeOffset now)
+        {
+            if (Status == MenuImportDraftItemStatus.Removed)
+            {
+                return false;
+            }
+
+            if (Status != MenuImportDraftItemStatus.Active)
+            {
+                throw new InvalidOperationException("Only an active draft item can be removed.");
+            }
+
+            Status = MenuImportDraftItemStatus.Removed;
+            UpdatedAt = now;
+            return true;
+        }
+
+        public bool MarkApplied(DateTimeOffset now)
+        {
+            if (Status != MenuImportDraftItemStatus.Active)
+            {
+                throw new InvalidOperationException("Only an active draft item can be applied.");
+            }
+
+            Status = MenuImportDraftItemStatus.Applied;
+            UpdatedAt = now;
+            return true;
+        }
+
+        private static void ValidateErrors(string? validationErrors)
+        {
+            if (validationErrors is { Length: 0 } || validationErrors is { Length: > MaximumValidationErrorsLength })
+            {
+                throw new ArgumentException("The validation errors text is invalid.", nameof(validationErrors));
+            }
         }
 
         private static string? NormalizeName(string? value, int maximumLength, string parameterName)

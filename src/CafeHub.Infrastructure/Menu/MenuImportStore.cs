@@ -79,6 +79,33 @@ namespace CafeHub.Infrastructure.Menu
             return await SaveChangesAsync(session, cancellationToken);
         }
 
+        public async Task<IReadOnlyList<MenuImportDraftItem>> ListDraftItemsAsync(
+            Guid sessionId, CancellationToken cancellationToken) =>
+            await context.MenuImportDraftItems.AsNoTracking()
+                .Where(item => item.SessionId == sessionId && item.Status == MenuImportDraftItemStatus.Active)
+                .OrderBy(item => item.CreatedAt)
+                .ThenBy(item => item.Id)
+                .ToListAsync(cancellationToken);
+
+        public Task<MenuImportDraftItem?> FindDraftItemAsync(
+            Guid sessionId, Guid itemId, CancellationToken cancellationToken) =>
+            context.MenuImportDraftItems.SingleOrDefaultAsync(
+                item => item.SessionId == sessionId && item.Id == itemId, cancellationToken);
+
+        public async Task<Result<MenuImportDraftItemResponse>> SaveDraftItemAsync(
+            MenuImportDraftItem item, CancellationToken cancellationToken)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return Result.Success(MenuImportDraftItemResponse.From(item));
+        }
+
+        public async Task<Result> RemoveDraftItemAsync(
+            MenuImportDraftItem item, CancellationToken cancellationToken)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        }
+
         private async Task<Result<MenuImportSessionResponse>> SaveChangesAsync(
             MenuImportSession session, CancellationToken cancellationToken)
         {
