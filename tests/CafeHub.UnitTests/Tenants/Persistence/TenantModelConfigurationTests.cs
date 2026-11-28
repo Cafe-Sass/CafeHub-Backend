@@ -41,6 +41,7 @@ namespace CafeHub.UnitTests.Tenants.Persistence
             "product_tags",
             "menu_import_sessions",
             "menu_import_draft_items",
+            "promo_banners",
             "branch_product_availability",
             "cafe_settings",
             "cafe_payment_settings",
