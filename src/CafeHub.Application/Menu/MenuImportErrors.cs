@@ -9,6 +9,7 @@ namespace CafeHub.Application.Menu
         public const string ExtractionFailedCode = "MenuImports.ExtractionFailed";
         public const string DraftInvalidCode = "MenuImports.DraftInvalid";
         public const string NotReviewableCode = "MenuImports.NotReviewable";
+        public const string ConcurrencyConflictCode = "MenuImports.ConcurrencyConflict";
 
         public static Error FileRequired() =>
             ValidationError.Create([new("file", "A menu image or PDF is required.")]);
@@ -27,5 +28,8 @@ namespace CafeHub.Application.Menu
 
         public static Error NotReviewable() =>
             Error.Conflict(NotReviewableCode, "The import session is no longer reviewable.");
+
+        public static Error ConcurrencyConflict() =>
+            Error.Conflict(ConcurrencyConflictCode, "The import session was modified. Refresh and try again.");
     }
 }

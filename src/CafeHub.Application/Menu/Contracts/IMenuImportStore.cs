@@ -14,5 +14,15 @@ namespace CafeHub.Application.Menu.Contracts
             int page, int pageSize, bool includeTotalCount, CancellationToken cancellationToken);
 
         Task<MenuImportSessionResponse?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+        Task<MenuImportSession?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+        Task<IReadOnlySet<string>> ListActiveProductNamesAsync(CancellationToken cancellationToken);
+
+        Task<Result<MenuImportSessionResponse>> SaveAsync(
+            MenuImportSession session, CancellationToken cancellationToken);
+
+        Task<Result<MenuImportSessionResponse>> ReplaceDraftsAsync(
+            MenuImportSession session, IReadOnlyList<MenuImportDraftItem> drafts, CancellationToken cancellationToken);
     }
 }
