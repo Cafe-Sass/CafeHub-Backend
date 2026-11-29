@@ -37,6 +37,9 @@ namespace CafeHub.Application
             services.AddScoped<ISeedStep, SeedCafeFoundationStep>();
             services.AddScoped<ISeedStep, SeedStationsAndTablesStep>();
             services.AddScoped<ISeedStep, SeedCafeSettingsStep>();
+            services.AddScoped<ISeedStep, SeedMenuStep>();
+            services.AddScoped<ISeedStep, SeedInventoryStep>();
+            services.AddScoped<ISeedStep, SeedBannersStep>();
             services.AddScoped<InventoryAlertNotifier>();
             services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
             services.AddScoped<NotificationRetryRunner>();

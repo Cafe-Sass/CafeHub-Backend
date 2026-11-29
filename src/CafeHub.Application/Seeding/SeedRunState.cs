@@ -50,6 +50,10 @@ namespace CafeHub.Application.Seeding
 
         public List<SeedBranchState> Branches { get; } = [];
 
+        public List<SeedProductState> Products { get; } = [];
+
+        public SeedHistoryState History { get; } = new();
+
         public List<string> WifiVoucherExamples { get; } = [];
 
         public string? WifiQrPath { get; set; }
@@ -79,4 +83,33 @@ namespace CafeHub.Application.Seeding
 
         public List<SeedTableSummary> Tables { get; } = [];
     }
+
+    public sealed record SeedProductState(
+        Guid Id,
+        string Name,
+        Guid DefaultSizeId,
+        decimal DefaultPrice,
+        string? StationName);
+
+    public sealed class SeedHistoryState
+    {
+        public string? GuestOrderReference { get; set; }
+
+        public string? GuestBillReference { get; set; }
+
+        public List<SeedHistoryPayment> ConfirmedPayments { get; } = [];
+
+        public List<SeedHistoryOrderRef> RejectedOrders { get; } = [];
+
+        public List<Guid> OpenBillIds { get; } = [];
+    }
+
+    public sealed record SeedHistoryPayment(
+        Guid PaymentId,
+        Guid BillId,
+        string BillReference,
+        decimal Amount,
+        DateTimeOffset At);
+
+    public sealed record SeedHistoryOrderRef(Guid Id, DateTimeOffset At);
 }
