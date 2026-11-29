@@ -233,7 +233,8 @@ namespace CafeHub.WebApi
             }
 
             services.AddHttpContextAccessor();
-            services.AddScoped<ICurrentTenantUser, HttpContextCurrentTenantUser>();
+            services.AddScoped<HttpContextCurrentTenantUser>();
+            services.AddScoped<ICurrentTenantUser, SeedAwareCurrentTenantUser>();
             services.AddScoped<IAuthorizationHandler, TenantBoundAuthorizationHandler>();
             services.AddScoped<IAuthorizationHandler, TenantPermissionAuthorizationHandler>();
             services.AddScoped<IAuthorizationHandler, TenantAnyPermissionAuthorizationHandler>();

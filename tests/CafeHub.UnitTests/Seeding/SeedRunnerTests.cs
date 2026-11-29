@@ -57,12 +57,12 @@ namespace CafeHub.UnitTests.Seeding
             var first = await runner.RunAsync("Development", ConnectionString, CancellationToken.None);
             var second = await runner.RunAsync("Development", ConnectionString, CancellationToken.None);
 
-            Assert.Equal(SeedStepStatus.Created, Assert.Single(first.Value.Steps).Status);
-            var secondReport = Assert.Single(second.Value.Steps);
+            Assert.Equal(SeedStepStatus.Created, Assert.Single(first.Value.Summary.Steps).Status);
+            var secondReport = Assert.Single(second.Value.Summary.Steps);
             Assert.Equal(SeedStepStatus.Exists, secondReport.Status);
             Assert.Null(secondReport.Reason);
             Assert.Equal(1, creations);
-            Assert.Same(second.Value, summaries.Last);
+            Assert.Same(second.Value.Summary, summaries.Last);
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace CafeHub.UnitTests.Seeding
             Assert.Contains("failing", result.Error.Message, StringComparison.Ordinal);
             Assert.Contains("the demo state is unusable", result.Error.Message, StringComparison.Ordinal);
             Assert.Equal(0, later.Executions);
-            Assert.Same(baseline.Value, summaries.Last);
+            Assert.Same(baseline.Value.Summary, summaries.Last);
         }
 
         [Fact]
@@ -101,11 +101,11 @@ namespace CafeHub.UnitTests.Seeding
             var result = await runner.RunAsync("Development", ConnectionString, CancellationToken.None);
 
             Assert.True(result.IsSuccess);
-            Assert.Same(result.Value, summaries.Last);
-            Assert.Equal(new[] { "created", "skipped" }, result.Value.Steps.Select(report => report.Name));
-            Assert.Equal(SeedStepStatus.Skipped, result.Value.Steps[1].Status);
-            Assert.Equal("no printer is registered", result.Value.Steps[1].Reason);
-            Assert.True(result.Value.CompletedAt >= result.Value.StartedAt);
+            Assert.Same(result.Value.Summary, summaries.Last);
+            Assert.Equal(new[] { "created", "skipped" }, result.Value.Summary.Steps.Select(report => report.Name));
+            Assert.Equal(SeedStepStatus.Skipped, result.Value.Summary.Steps[1].Status);
+            Assert.Equal("no printer is registered", result.Value.Summary.Steps[1].Reason);
+            Assert.True(result.Value.Summary.CompletedAt >= result.Value.Summary.StartedAt);
         }
 
         [Fact]

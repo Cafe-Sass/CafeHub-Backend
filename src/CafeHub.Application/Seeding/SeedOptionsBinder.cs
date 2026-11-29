@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 
 namespace CafeHub.Application.Seeding
@@ -27,6 +28,24 @@ namespace CafeHub.Application.Seeding
             if (!string.IsNullOrWhiteSpace(rawProfile))
             {
                 options.Profile = rawProfile.Trim();
+            }
+
+            var rawTimeout = section?[SeedConfigurationKeys.ProvisioningTimeoutSecondsKey];
+            if (!string.IsNullOrWhiteSpace(rawTimeout))
+            {
+                if (int.TryParse(
+                    rawTimeout,
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var provisioningTimeoutSeconds))
+                {
+                    options.ProvisioningTimeoutSeconds = provisioningTimeoutSeconds;
+                }
+                else
+                {
+                    problems.Add(
+                        $"{SeedConfigurationKeys.ProvisioningTimeoutSecondsPath} is not a valid 32-bit integer.");
+                }
             }
 
             var hostsSection = section?.GetSection(SeedConfigurationKeys.AllowedDatabaseHostsKey);

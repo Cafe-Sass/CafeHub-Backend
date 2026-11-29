@@ -162,7 +162,9 @@ namespace CafeHub.UnitTests.Seeding
             var runResult = await controller.Run(CancellationToken.None);
 
             var ok = Assert.IsType<OkObjectResult>(runResult.Result);
-            var summary = Assert.IsType<SeedSummary>(ok.Value);
+            var response = Assert.IsType<SeedRunResponse>(ok.Value);
+            var summary = response.Summary;
+            Assert.Equal(ValidPassword, response.DemoPassword);
             Assert.Equal(SeedStepStatus.Created, Assert.Single(summary.Steps).Status);
 
             var summaryResult = controller.GetSummary();
