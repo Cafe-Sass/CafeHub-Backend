@@ -36,8 +36,8 @@ The scenarios are the release gate list of section 14 of the product requirement
 | 24 | AI insights are structured and grounded in defined inputs, with manual fallback for online-payment evidence | Not Run | Needs a running host. The configured providers are `None`, so only the deterministic fallbacks are reachable. | — |
 | 25 | Arabic RTL and English LTR core journeys are usable on the agreed devices and viewports | Not Run | Client rendering is outside this backend repository and no device matrix was supplied. | — |
 | 26 | Health checks, structured logs, metrics, and the alerts needed for release operations are configured | Not Run | `/health/live` and `/health/ready` are mapped, but no host was started, so readiness against PostgreSQL is unproven. | `src/CafeHub.WebApi/Program.cs` (health mapping) |
-| 27a | The automated unit test suite passes | Passed | Full suite run on this branch, exit code 0: 3942 passed, 0 failed, 11 skipped, 3953 total. | `dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --no-build --configuration Release`, 2026-11-29 |
-| 27b | Required CI checks pass | Not Run | CI was not monitored or polled, as the release-hardening prompt requires; the owner inspects the required checks. | PR for CFMD-496 / CFMD-495 |
+| 27a | The automated unit test suite passes | Passed | Local full suite on this branch after merging `development` (which includes the PR #192 metrics fix): exit code 0, 3942 passed, 0 failed, 11 skipped, 3953 total. This is a local result, not a CI result. | `dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --no-build --configuration Release`, 2026-11-29 |
+| 27b | Required CI checks pass | Not Run | CI was not monitored or polled. The last observed run on the pre-correction head `07cba15` failed six metrics tests; PR #192 fixed that defect and is merged, but no run on the corrected head has been inspected. The owner must verify the required checks. | `CI / build-and-test`, run 46278585384 (historical, not evidence for the corrected head) |
 | 27c | No unresolved critical or high security or data-isolation defect remains without explicit risk acceptance | Not Run | The security workflow results and the manual isolation check are owner-supplied and are not in this environment; the isolation risk acceptance itself is recorded as OI-011. | — |
 | 28 | Backup, restoration, recovery, supported-browser/device, and performance criteria have approved values or an explicit release decision | Not Run | No approved values were supplied; the targets are still open in the TBD register (TBD-17, TBD-19). | — |
 
@@ -67,7 +67,7 @@ These are the hand-run checks carried over from the CFMD-353 report. None was re
 
 | Check | Status | Date | Result | Ran by |
 |---|---|---|---|---|
-| Endpoint coverage: every controller route template appears in the endpoint table | Passed | 2026-11-29 | 208 route templates extracted from the controllers; 210 documented rows; the only difference is the tenant auth route documented as a single prefix row that the extractor expands into three. No endpoint is missing. | Agent |
+| Endpoint coverage: every controller route template appears in the endpoint table | Passed | 2026-11-29 | 208 controller actions extracted from the controllers, including the three tenant-auth actions whose class route is the `TenantRouteConstants.ApiV1` constant. The table has 210 rows because it also documents the two health endpoints mapped in `Program.cs` (`/health/live`, `/health/ready`). Every controller action is documented. | Agent |
 | Configuration coverage: every key in the configuration template appears in the configuration reference | Passed | 2026-11-29 | No key present in `src/CafeHub.WebApi/appsettings.template.json` is absent from `architecture/api-and-configuration-reference.md`. | Agent |
 | Relative links and duplicate headings in the four delivery documents | Passed | 2026-11-29 | No broken relative link and no duplicate heading in `architecture/api-and-configuration-reference.md`, `architecture/run-guide.md`, `architecture/verification-report.md`, `architecture/open-items-register.md`. | Agent |
 
@@ -77,6 +77,13 @@ These are the hand-run checks carried over from the CFMD-353 report. None was re
 |---|---|---|---|---|
 | `dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --no-build --configuration Release` | Passed | 2026-11-29 | Failed 0, Passed 3942, Skipped 11, Total 3953; exit code 0 | Agent |
 | Test inventory against the pre-CFMD-495 baseline | Passed | 2026-11-29 | 3926 baseline test names, all still present; 3950 names listed now; the 24 additions come from CFMD-495 (PR #190) | Agent |
+
+### Continuous integration history
+
+| Run | Head | Result | Interpretation |
+|---|---|---|---|
+| `CI / build-and-test`, run 46278585384 | `07cba15` (before the metrics test fix) | Failed: six cases of `ApplicationMetricsTests.EachCounterIsALongCounterWithItsDocumentedUnit`; the format and build steps passed | An order-dependent test-initialization defect, not a CFMD-496 change. PR #192 fixed it and is merged into `development`; the historical failure does not show whether the corrected head passes. |
+| `CI / build-and-test` on the corrected head | this correction commit | Not Run | CI was not monitored or polled. The owner must inspect the required checks. |
 
 ## Build and format results (automated, executed)
 
@@ -91,5 +98,5 @@ These are the hand-run checks carried over from the CFMD-353 report. None was re
 
 - The CFMD-353 report recorded a unit-suite figure from 2026-11-03; that figure is superseded by the 2026-11-29 run above and is not used as evidence for this story.
 - Every release gate scenario that needs PostgreSQL, a running host, a device matrix, or physical printer hardware is recorded as **Not Run** with that reason rather than being inferred from unit tests. Where unit tests do prove a narrower application-level guarantee, the row names the test class so the claim can be checked.
-- CI was not monitored or polled for any pull request in this story; CI results are unverified, and the owner inspects the required checks before merging.
+- CI was not monitored or polled for any pull request in this story. The historical run on `07cba15` failed on the metrics test defect fixed by PR #192; no run on the corrected head was inspected, so CI stays unverified until the owner checks it.
 - The documentation checks are offline: they compare the documents with the code and the configuration template in this repository, and they do not prove that a reader at a browser renders them identically.
