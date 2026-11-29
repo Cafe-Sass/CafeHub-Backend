@@ -6,6 +6,7 @@ using CafeHub.Application.Inventory.Alerts;
 using CafeHub.Application.Notifications;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Pagination;
+using CafeHub.Application.Seeding;
 using CafeHub.Application.Subscriptions;
 using FluentValidation;
 using MediatR;
@@ -24,6 +25,9 @@ namespace CafeHub.Application
             services.AddSingleton(PaginationOptionsBinder.Bind(configuration));
             services.AddSingleton(OrdersOptionsBinder.Bind(configuration));
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
+            services.AddSingleton(SeedOptionsBinder.Bind(configuration));
+            services.AddSingleton<SeedSummaryStore>();
+            services.AddScoped<SeedRunner>();
             services.AddScoped<InventoryAlertNotifier>();
             services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
             services.AddScoped<NotificationRetryRunner>();

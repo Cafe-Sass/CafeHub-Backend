@@ -10,6 +10,8 @@ All endpoint rows and all configuration rows are traceable to a file and line in
 | POST | `api/v1/admin/auth/refresh` | Anonymous | Admin token refresh | AdminAuthController.cs:41 |
 | POST | `api/v1/admin/auth/logout` | Anonymous | Admin logout | AdminAuthController.cs:55 |
 | GET | `api/v1/admin/me` | `SuperAdmin` (`[Authorize(Policy = PlatformAuthorizationPolicies.SuperAdmin)]`) | Current admin profile | AdminController.cs:25 |
+| POST | `api/v1/admin/dev/seed` | `SuperAdmin` | Run the development seed pipeline and return its summary; 404 while `Seed:Enabled` is false. | AdminDevSeedController.cs:40 |
+| GET | `api/v1/admin/dev/seed/summary` | `SuperAdmin` | Return the last completed development seed summary; 404 while seeding is disabled or no run has completed. | AdminDevSeedController.cs:67 |
 | GET | `api/v1/admin/plans` | `SuperAdmin` | List plans (paginated) | AdminPlansController.cs:60 |
 | GET | `api/v1/admin/plans/{planId:guid}` | `SuperAdmin` | Get one plan | AdminPlansController.cs:76 |
 | POST | `api/v1/admin/plans` | `SuperAdmin` | Create a plan | AdminPlansController.cs:27 |
@@ -397,9 +399,22 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `Pagination` | `MaxPageSize` | Maximum page size | `100` | No |
 | `PlatformSeed` | `SuperAdminEmail` | Super admin seed email | (unset) | Yes |
 | `PlatformSeed` | `SuperAdminPassword` | Super admin seed password | (unset) | Yes |
+| `Seed` | `Enabled` | Enable the development seed endpoints and run. Refused in `Production`. | `false` | No |
+| `Seed` | `AllowedDatabaseHosts` | Master database hosts the seed may target. The `Host` of `ConnectionStrings:Master` must match one entry; a list must contain at least one host when seeding is enabled. | localhost, 127.0.0.1, postgres, host.docker.internal | No |
+| `Seed` | `DemoPassword` | Password for every seeded demo account. Required when seeding is enabled and must satisfy the standard password policy; returned only in the run's own response and never logged. | (unset) | Yes |
+| `Seed` | `Profile` | Seed volume profile. Only `Small` is accepted. | `Small` | No |
 | `Payments` | `Provider` | Payment provider | `Mock` | No |
 | `Payments:Mock` | `Outcome` | Mock payment outcome | `Succeed` | No |
 | `Payments:Mock` | `AllowOutsideDevelopment` | Allow mock outside Development | `false` | No |
+
+### Development seed
+
+The development seed runs only through `POST api/v1/admin/dev/seed` under the `SuperAdmin` policy and is refused unless
+all three guards pass: `Seed:Enabled` is true, the host environment is not `Production`, and the `Host` parsed from
+`ConnectionStrings:Master` is listed in `Seed:AllowedDatabaseHosts`. The host is parsed and compared, never logged and
+never returned. `Seed:DemoPassword` is required when the seed is enabled and must satisfy the standard password policy;
+demo passwords appear only in the run's own response. The seed logs step names and counts only. Both seed endpoints
+return 404 while `Seed:Enabled` is false.
 
 ### Worker, retry, and lockout options
 

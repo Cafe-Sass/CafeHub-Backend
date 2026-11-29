@@ -27,6 +27,7 @@ using CafeHub.Application.Promotions.Contracts;
 using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using CafeHub.Application.Refunds.Contracts;
+using CafeHub.Application.Seeding;
 using CafeHub.Application.Staff.Contracts;
 using CafeHub.Application.Stations.Contracts;
 using CafeHub.Application.Subscriptions;
@@ -114,7 +115,8 @@ namespace CafeHub.Infrastructure
             services.AddScoped<ITenantUnitOfWork, TenantUnitOfWork>();
 
             services.AddSingleton(_ => JwtOptionsBinder.Bind(configuration));
-            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<SeedClock>();
+            services.AddSingleton<TimeProvider>(provider => provider.GetRequiredService<SeedClock>());
             services.AddSingleton<IApplicationMetrics, ApplicationMetrics>();
             services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
 
