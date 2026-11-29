@@ -322,6 +322,22 @@ Secret keys (shown by name only; values are placeholders, never committed): `Con
 - Endpoint table: grep of `src/CafeHub.WebApi/Controllers/*.cs` for `[Route]`, `[HttpGet]`, `[HttpPost]`, `[HttpPut]`, `[TenantAuthorize]`, `[Authorize]`, `[AllowAnonymous]`; route templates and policy names read directly from each action and controller. Health endpoints are mapped in `src/CafeHub.WebApi/Program.cs` via `MapHealthChecks` and verified by unit tests in `tests/CafeHub.UnitTests`.
 - Configuration table: `src/CafeHub.WebApi/appsettings.template.json` (all keys and defaults) cross-checked against options binder classes in `src/CafeHub.Infrastructure` and `src/CafeHub.Application` (e.g. `JwtOptionsBinder`, `PaginationOptionsBinder`, `PaginationConfigurationKeys`, `GlobalRateLimitOptionsBinder`, `AuthRateLimitOptionsBinder`, `CorsOptionsBinder`, `RequestLimitsOptionsBinder`, `TransportSecurityOptionsBinder`, `PlatformSeedOptionsBinder`, `PaymentOptionsBinder`, `NotificationOptionsBinder`, `MediaOptionsBinder`).
 
+## Operational metrics
+
+Operational metrics use `System.Diagnostics.Metrics` from the shared framework. No package, exporter, scrape endpoint, dashboard, or alert rule is added; collecting and exporting the meter is an operations decision. All instruments belong to the single meter named `CafeHub` and are emitted from the application layer through `CafeHub.Application.Abstractions.Metrics.IApplicationMetrics`, implemented by `src/CafeHub.Infrastructure/Metrics/ApplicationMetrics.cs`. The instruments are always registered; no configuration key controls them.
+
+| Instrument | Type | Unit | Tags | Emitted when | Source (file) |
+|---|---|---|---|---|---|
+| `cafehub.orders.submitted` | Counter (long) | `{order}` | none | An order is persisted (guest, captain-assisted, or WiFi order) | SubmitOrderCommandHandler.cs |
+| `cafehub.orders.expired` | Counter (long) | `{order}` | none | A lazy expiry pass closes pending orders; the value is the number of orders closed | ExpireStaleOrdersCommandHandler.cs |
+| `cafehub.payments.confirmed` | Counter (long) | `{payment}` | none | An online payment moves from pending review to Confirmed | ConfirmPaymentCommandHandler.cs |
+| `cafehub.print_jobs.failed` | Counter (long) | `{job}` | `kind` = `PrinterOffline`, `PaperOut`, `PayloadRejected`, `Unknown` | A connector reports a print job failed and the report is accepted | PrintJobCommandHandlers.cs |
+| `cafehub.notifications.failed` | Counter (long) | `{attempt}` | `kind` = `TenantReady`, `InventoryAlert`, `RenewalRequested` | The dispatcher or the retry runner records an attempt as Failed or Abandoned | NotificationDispatcher.cs, NotificationRetryRunner.cs |
+| `cafehub.tenant_upgrades.completed` | Counter (long) | `{run}` | `outcome` = `succeeded`, `failed` | A tenant schema upgrade run commits its final state | TenantSchemaUpgradeService.cs |
+| `cafehub.orders.decision.duration` | Histogram (double) | `ms` | `outcome` = `accepted`, `rejected` | Staff accept or reject a pending order; the value is the time since submission | AcceptOrderCommandHandler.cs, RejectOrderCommandHandler.cs |
+
+Tag values come only from the closed sets listed above. No instrument carries a tenant identifier or slug, an order, payment, print job, notification, user, or run identifier, a recipient address, a guest name, or any other personal data; any further attribution belongs to the exporter's own resource attributes, which operations decides. Unit tests in `tests/CafeHub.UnitTests/Metrics` read the instruments through a `MeterListener` and assert both the tag keys and their closed value sets.
+
 ## Task 47 branch assignment and catalog changes
 
 `GET` and `PUT /t/{slug}/api/v1/branches/{branchId}/menu/products/{productId}/station-assignment`
