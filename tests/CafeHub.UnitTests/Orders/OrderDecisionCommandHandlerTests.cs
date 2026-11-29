@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CafeHub.Application.Abstractions.Messaging;
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Billing.Contracts;
@@ -12,6 +13,8 @@ using CafeHub.Application.Stations.Contracts;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 using MediatR;
 
 namespace CafeHub.UnitTests.Orders
@@ -351,6 +354,38 @@ namespace CafeHub.UnitTests.Orders
             Assert.DoesNotContain("device", json, StringComparison.OrdinalIgnoreCase);
         }
 
+        [Fact]
+        public async Task Accept_RecordsTheDecisionTimeFromSubmission()
+        {
+            using var collector = new MetricCollector("cafehub.orders.decision.duration");
+            var order = PendingOrder();
+            var store = new FakeOrderDecisionStore(order);
+
+            var result = await CreateAcceptHandler(store, StaffUser(BranchId), new RecordingAuditWriter(), Now)
+                .Handle(new AcceptOrderCommand(order.Id), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var measurement = collector.Single("cafehub.orders.decision.duration");
+            Assert.Equal(TimeSpan.FromMinutes(5).TotalMilliseconds, measurement.Value);
+            Assert.Equal("accepted", measurement.Tags["outcome"]);
+        }
+
+        [Fact]
+        public async Task Reject_RecordsTheDecisionTimeFromSubmission()
+        {
+            using var collector = new MetricCollector("cafehub.orders.decision.duration");
+            var order = PendingOrder();
+            var store = new FakeOrderDecisionStore(order);
+
+            var result = await CreateRejectHandler(store, StaffUser(BranchId), new RecordingAuditWriter(), Now)
+                .Handle(new RejectOrderCommand(order.Id, "Out of oat milk"), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var measurement = collector.Single("cafehub.orders.decision.duration");
+            Assert.Equal(TimeSpan.FromMinutes(5).TotalMilliseconds, measurement.Value);
+            Assert.Equal("rejected", measurement.Tags["outcome"]);
+        }
+
         private static AcceptOrderCommandHandler CreateAcceptHandler(
             FakeOrderDecisionStore store,
             FakeTenantUser user,
@@ -359,8 +394,9 @@ namespace CafeHub.UnitTests.Orders
             FakeStationScope? stations = null,
             FakeSender? sender = null,
             IBillStore? bills = null,
-            IPrintJobQueue? printJobs = null) =>
-            new(sender ?? new FakeSender(), store, bills ?? new FakeBillStore(), new FakeWifiVoucherStore(), user, stations ?? new FakeStationScope(null), new FixedClock(now), audit, printJobs ?? new FakePrintJobQueue());
+            IPrintJobQueue? printJobs = null,
+            IApplicationMetrics? metrics = null) =>
+            new(sender ?? new FakeSender(), store, bills ?? new FakeBillStore(), new FakeWifiVoucherStore(), user, stations ?? new FakeStationScope(null), new FixedClock(now), audit, printJobs ?? new FakePrintJobQueue(), metrics ?? new ApplicationMetrics());
 
         private static RejectOrderCommandHandler CreateRejectHandler(
             FakeOrderDecisionStore store,
@@ -368,8 +404,9 @@ namespace CafeHub.UnitTests.Orders
             RecordingAuditWriter audit,
             DateTimeOffset now,
             FakeStationScope? stations = null,
-            FakeSender? sender = null) =>
-            new(sender ?? new FakeSender(), store, user, stations ?? new FakeStationScope(null), new FixedClock(now), audit);
+            FakeSender? sender = null,
+            IApplicationMetrics? metrics = null) =>
+            new(sender ?? new FakeSender(), store, user, stations ?? new FakeStationScope(null), new FixedClock(now), audit, metrics ?? new ApplicationMetrics());
 
         private static FakeSender ExpireOnSend(Order order, DateTimeOffset now) =>
             new(request =>

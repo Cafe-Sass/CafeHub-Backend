@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Billing;
@@ -11,7 +12,9 @@ using CafeHub.Application.Pagination;
 using CafeHub.Application.Tenancy;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Audit;
+using CafeHub.Infrastructure.Metrics;
 using CafeHub.UnitTests.Media;
+using CafeHub.UnitTests.Metrics;
 using FluentValidation.TestHelper;
 
 namespace CafeHub.UnitTests.Billing
@@ -50,6 +53,23 @@ namespace CafeHub.UnitTests.Billing
             Assert.Equal(8.00m, payment.ClaimedAmount);
             Assert.Equal(UserId, payment.ConfirmedByUserId);
             Assert.Equal(Now, payment.ConfirmedAt);
+        }
+
+        [Fact]
+        public async Task Confirm_EmitsTheConfirmedPaymentCounter()
+        {
+            using var collector = new MetricCollector("cafehub.payments.confirmed");
+            var store = new FakePaymentStore();
+            store.SeedOpenBillWithAcceptedOrders(AcceptedOrder(10.00m));
+            var payment = store.SeedPendingProof(8.00m);
+
+            var result = await ConfirmHandler(store)
+                .Handle(new ConfirmPaymentCommand { PaymentId = payment.Id }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var measurement = collector.Single("cafehub.payments.confirmed");
+            Assert.Equal(1, measurement.Value);
+            Assert.Empty(measurement.Tags);
         }
 
         [Fact]
@@ -355,8 +375,9 @@ namespace CafeHub.UnitTests.Billing
         private static ConfirmPaymentCommandHandler ConfirmHandler(
             FakePaymentStore store,
             FakeBillStore? bills = null,
-            FakeReceiptIssuer? receipts = null) =>
-            new(store, bills ?? new FakeBillStore(), receipts ?? new FakeReceiptIssuer(), StaffUser(), new FixedClock(Now));
+            FakeReceiptIssuer? receipts = null,
+            IApplicationMetrics? metrics = null) =>
+            new(store, bills ?? new FakeBillStore(), receipts ?? new FakeReceiptIssuer(), StaffUser(), new FixedClock(Now), metrics ?? new ApplicationMetrics());
 
         private static RejectPaymentCommandHandler RejectHandler(
             FakePaymentStore store,

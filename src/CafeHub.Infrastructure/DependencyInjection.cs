@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Attendance;
 using CafeHub.Application.Attendance.Contracts;
@@ -48,6 +49,7 @@ using CafeHub.Infrastructure.Identity;
 using CafeHub.Infrastructure.Insights;
 using CafeHub.Infrastructure.Inventory;
 using CafeHub.Infrastructure.Menu;
+using CafeHub.Infrastructure.Metrics;
 using CafeHub.Infrastructure.Notifications;
 using CafeHub.Infrastructure.Onboarding;
 using CafeHub.Infrastructure.Onboarding.Payments;
@@ -113,6 +115,7 @@ namespace CafeHub.Infrastructure
 
             services.AddSingleton(_ => JwtOptionsBinder.Bind(configuration));
             services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<IApplicationMetrics, ApplicationMetrics>();
             services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
 
             services.AddSingleton(_ => RefreshTokenOptionsBinder.Bind(configuration));

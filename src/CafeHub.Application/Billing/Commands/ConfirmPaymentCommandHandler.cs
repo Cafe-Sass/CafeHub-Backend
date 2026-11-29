@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Messaging;
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Billing.DTOs;
@@ -12,7 +13,8 @@ namespace CafeHub.Application.Billing.Commands
         IBillStore billStore,
         IReceiptIssuer receiptIssuer,
         ICurrentTenantUser currentUser,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IApplicationMetrics metrics)
         : ICommandHandler<ConfirmPaymentCommand, ConfirmPaymentResult>
     {
         public async Task<Result<ConfirmPaymentResult>> Handle(
@@ -69,6 +71,8 @@ namespace CafeHub.Application.Billing.Commands
             {
                 return Result.Failure<ConfirmPaymentResult>(saved.Error!);
             }
+
+            metrics.PaymentConfirmed();
 
             var paid = paidBefore + payment.Amount;
             var closed = await BillCompletion.TryCompleteAsync(

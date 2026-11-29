@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Messaging;
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Identity;
 using CafeHub.Application.Printing.Contracts;
@@ -39,17 +40,27 @@ namespace CafeHub.Application.Printing.Commands
             store.ReportSucceededAsync(command.JobId, command.BranchId, cancellationToken);
     }
 
-    public sealed class ReportPrintJobFailedCommandHandler(IPrintJobOperationsStore store)
+    public sealed class ReportPrintJobFailedCommandHandler(
+        IPrintJobOperationsStore store,
+        IApplicationMetrics metrics)
         : ICommandHandler<ReportPrintJobFailedCommand, PrintJobResponse>
     {
-        public Task<Result<PrintJobResponse>> Handle(
+        public async Task<Result<PrintJobResponse>> Handle(
             ReportPrintJobFailedCommand command,
-            CancellationToken cancellationToken) =>
-            store.ReportFailedAsync(
+            CancellationToken cancellationToken)
+        {
+            var result = await store.ReportFailedAsync(
                 command.JobId,
                 command.BranchId,
                 command.FailureCode!,
                 cancellationToken);
+            if (result.IsSuccess)
+            {
+                metrics.PrintJobFailed(command.FailureCode!);
+            }
+
+            return result;
+        }
     }
 
     public sealed class CancelPrintJobCommandHandler(

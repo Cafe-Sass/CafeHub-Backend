@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
@@ -24,6 +25,7 @@ namespace CafeHub.Application.Upgrades
         private readonly IMasterUnitOfWork unitOfWork;
         private readonly IPlatformAuditWriter auditWriter;
         private readonly TimeProvider timeProvider;
+        private readonly IApplicationMetrics metrics;
         private readonly ILogger<TenantSchemaUpgradeService> logger;
 
         public TenantSchemaUpgradeService(
@@ -35,6 +37,7 @@ namespace CafeHub.Application.Upgrades
             IMasterUnitOfWork unitOfWork,
             IPlatformAuditWriter auditWriter,
             TimeProvider timeProvider,
+            IApplicationMetrics metrics,
             ILogger<TenantSchemaUpgradeService> logger)
         {
             this.runStore = runStore;
@@ -45,6 +48,7 @@ namespace CafeHub.Application.Upgrades
             this.unitOfWork = unitOfWork;
             this.auditWriter = auditWriter;
             this.timeProvider = timeProvider;
+            this.metrics = metrics;
             this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
@@ -177,6 +181,7 @@ namespace CafeHub.Application.Upgrades
                 });
 
                 await unitOfWork.CommitTransactionAsync(cancellationToken);
+                metrics.TenantUpgradeCompleted("succeeded");
             }
             catch
             {
@@ -209,6 +214,7 @@ namespace CafeHub.Application.Upgrades
                 });
 
                 await unitOfWork.CommitTransactionAsync(cancellationToken);
+                metrics.TenantUpgradeCompleted("failed");
             }
             catch
             {

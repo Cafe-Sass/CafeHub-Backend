@@ -11,6 +11,7 @@ using CafeHub.Application.Tables.Queries;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Metrics;
 using CafeHub.WebApi.Authorization;
 using CafeHub.WebApi.Controllers;
 using MediatR;
@@ -211,7 +212,7 @@ namespace CafeHub.UnitTests.Orders
         private SubmitAssistedOrderCommandHandler CreateHandler(ICurrentTenantUser? user = null)
         {
             sender.Inner = new SubmitOrderCommandHandler(
-                sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit);
+                sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
             return new SubmitAssistedOrderCommandHandler(sender, tables, user ?? captain);
         }
 

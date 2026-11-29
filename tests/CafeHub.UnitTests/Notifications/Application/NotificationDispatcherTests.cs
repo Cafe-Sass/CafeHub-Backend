@@ -1,5 +1,7 @@
 using CafeHub.Application.Notifications;
 using CafeHub.Domain.Notifications;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CafeHub.UnitTests.Notifications.Application
@@ -87,6 +89,23 @@ namespace CafeHub.UnitTests.Notifications.Application
         }
 
         [Fact]
+        public async Task Dispatch_WhenTheSendFailsEmitsTheNotificationFailureCounter()
+        {
+            using var collector = new MetricCollector("cafehub.notifications.failed");
+            var store = new InMemoryNotificationAttemptStore();
+            var sender = new ScriptedNotificationSender();
+            sender.FailNext();
+            var dispatcher = CreateDispatcher(store, sender, new NotificationRetryOptions(), Now);
+
+            await dispatcher.DispatchAsync(
+                Message(), NotificationDedupeKeys.TenantReady(TenantId), CancellationToken.None);
+
+            var measurement = collector.Single("cafehub.notifications.failed");
+            Assert.Equal(1, measurement.Value);
+            Assert.Equal("TenantReady", measurement.Tags["kind"]);
+        }
+
+        [Fact]
         public async Task Dispatch_AbandonsAfterTheLastPermittedAttempt()
         {
             var store = new InMemoryNotificationAttemptStore();
@@ -148,7 +167,8 @@ namespace CafeHub.UnitTests.Notifications.Application
                 sender,
                 options,
                 new MutableTimeProvider(now),
-                NullLogger<NotificationDispatcher>.Instance);
+                NullLogger<NotificationDispatcher>.Instance,
+                new ApplicationMetrics());
         }
 
         private static NotificationMessage Message()

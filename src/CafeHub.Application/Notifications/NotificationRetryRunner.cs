@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Domain.Notifications;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +9,8 @@ namespace CafeHub.Application.Notifications
         INotificationSender sender,
         NotificationRetryOptions retryOptions,
         TimeProvider timeProvider,
-        ILogger<NotificationRetryRunner> logger)
+        ILogger<NotificationRetryRunner> logger,
+        IApplicationMetrics metrics)
     {
         public async Task RunOnceAsync(
             string workerId,
@@ -84,6 +86,7 @@ namespace CafeHub.Application.Notifications
             }
 
             await store.UpdateAsync(attempt, cancellationToken);
+            metrics.NotificationFailed(attempt.Kind);
             logger.LogWarning(
                 "Notification retry {AttemptId} for tenant {TenantId} moved to {State} after error code {ErrorCode}.",
                 attempt.Id,

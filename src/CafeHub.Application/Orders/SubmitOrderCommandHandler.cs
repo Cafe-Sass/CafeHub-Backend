@@ -1,5 +1,6 @@
 using System.Globalization;
 using CafeHub.Application.Abstractions.Messaging;
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Billing.Contracts;
@@ -25,7 +26,8 @@ namespace CafeHub.Application.Orders
         IWifiVoucherStore wifiVouchers,
         OrdersOptions options,
         TimeProvider timeProvider,
-        ITenantAuditWriter auditWriter)
+        ITenantAuditWriter auditWriter,
+        IApplicationMetrics metrics)
         : ICommandHandler<SubmitOrderCommand, SubmitOrderResult>
     {
         private const int MaximumReferenceAttempts = 2;
@@ -106,6 +108,8 @@ namespace CafeHub.Application.Orders
                 var added = await store.AddAsync(order, cancellationToken);
                 if (added.IsSuccess)
                 {
+                    metrics.OrderSubmitted();
+
                     if (order.Status == OrderStatus.Accepted)
                     {
                         var issued = await wifiVouchers.IssueForOrderAsync(order, placedByUserId, cancellationToken);

@@ -9,6 +9,8 @@ using CafeHub.Application.Tables.DTOs;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 
 namespace CafeHub.UnitTests.Orders
 {
@@ -255,8 +257,21 @@ namespace CafeHub.UnitTests.Orders
             Assert.Empty(audit.Entries);
         }
 
+        [Fact]
+        public async Task ASuccessfulSubmissionEmitsTheOrdersSubmittedCounter()
+        {
+            using var collector = new MetricCollector("cafehub.orders.submitted");
+
+            var result = await CreateHandler().Handle(Valid(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var measurement = collector.Single("cafehub.orders.submitted");
+            Assert.Equal(1, measurement.Value);
+            Assert.Empty(measurement.Tags);
+        }
+
         private SubmitOrderCommandHandler CreateHandler() =>
-            new(sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit);
+            new(sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
 
         private static SubmitOrderCommand Valid() => new()
         {

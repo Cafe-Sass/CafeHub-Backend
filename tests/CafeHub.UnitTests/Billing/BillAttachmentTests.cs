@@ -12,6 +12,7 @@ using CafeHub.Application.Stations.Contracts;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Metrics;
 using MediatR;
 
 namespace CafeHub.UnitTests.Billing
@@ -132,7 +133,7 @@ namespace CafeHub.UnitTests.Billing
             var bills = new FakeBillStore();
             var audit = new RecordingAuditWriter();
             var handler = new RejectOrderCommandHandler(
-                new FakeSender(), new FakeDecisionStore(order, bills), StaffUser(), new FakeStationScope(null), new FixedClock(Now), audit);
+                new FakeSender(), new FakeDecisionStore(order, bills), StaffUser(), new FakeStationScope(null), new FixedClock(Now), audit, new ApplicationMetrics());
 
             var result = await handler.Handle(new RejectOrderCommand(order.Id, "Out of oat milk"), default);
 
@@ -149,7 +150,7 @@ namespace CafeHub.UnitTests.Billing
             RecordingAuditWriter audit)
         {
             bills.Audit = audit;
-            return new(new FakeSender(), store, bills, new FakeWifiVoucherStore(), user, new FakeStationScope(null), new FixedClock(Now), audit, new FakePrintJobQueue());
+            return new(new FakeSender(), store, bills, new FakeWifiVoucherStore(), user, new FakeStationScope(null), new FixedClock(Now), audit, new FakePrintJobQueue(), new ApplicationMetrics());
         }
 
         private static FakeTenantUser StaffUser() =>

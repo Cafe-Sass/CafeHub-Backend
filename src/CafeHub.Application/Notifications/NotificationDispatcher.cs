@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Domain.Notifications;
 using Microsoft.Extensions.Logging;
@@ -9,7 +10,8 @@ namespace CafeHub.Application.Notifications
         INotificationSender sender,
         NotificationRetryOptions retryOptions,
         TimeProvider timeProvider,
-        ILogger<NotificationDispatcher> logger) : INotificationDispatcher
+        ILogger<NotificationDispatcher> logger,
+        IApplicationMetrics metrics) : INotificationDispatcher
     {
         public async Task<Result> DispatchAsync(
             NotificationMessage message,
@@ -99,6 +101,7 @@ namespace CafeHub.Application.Notifications
         {
             var code = string.IsNullOrWhiteSpace(errorCode) ? NotificationErrors.SendFailedCode : errorCode;
             var delay = retryOptions.GetDelayAfter(attempt.Attempts + 1);
+            metrics.NotificationFailed(attempt.Kind);
 
             if (delay is null)
             {
