@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using System.Runtime.CompilerServices;
 using CafeHub.Infrastructure.Metrics;
 
 namespace CafeHub.UnitTests.Metrics
@@ -48,6 +49,7 @@ namespace CafeHub.UnitTests.Metrics
         public void EachCounterIsALongCounterWithItsDocumentedUnit(string name, string unit)
         {
             using var collector = new MetricCollector();
+            RuntimeHelpers.RunClassConstructor(typeof(ApplicationMetrics).TypeHandle);
             _ = new ApplicationMetrics();
 
             var instrument = Assert.Single(collector.Instruments, candidate => candidate.Name == name);
