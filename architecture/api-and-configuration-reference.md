@@ -156,6 +156,64 @@ All endpoint rows and all configuration rows are traceable to a file and line in
 | GET | `t/{slug}/api/v1/dashboard/leakage` | `reports.view` | Read the revenue-leakage signals: rejected and expired orders, bills closed with money still owed, rejected payment proofs, and the Sales-minus-Collected gap over closed bills, for the cafe-local `from`/`to` range with the optional `branchId`; each signal carries its definition, count, value, and up to 50 contributing records per page. | TenantDashboardController.cs |
 | GET | `t/{slug}/api/v1/dashboard/{metric}` | `reports.view` | Read one dashboard metric (`sales`, `collected`, `orders`, `averageOrderValue`, `paymentSplit`, `bestSellers`, `peakHours`, `wifiAttachRate`, `nearExpiryItems`) with its definition; an unknown key returns `404 Dashboard.UnknownMetric`. | TenantDashboardController.cs |
 | GET | `t/{slug}/api/v1/insights` | `insights.view` | Read up to 10 insight cards with their `source`, evidence, recommendation, confidence, and generation time for the cafe-local `from`/`to` range with the optional `branchId`; an empty range returns no cards with a reason. | TenantInsightsController.cs |
+| GET | `api/v1/admin/notifications` | `SuperAdmin` | Page notification delivery attempts with `kind`, `status`, `tenantId`, and pagination filters, newest first; no recipient address or payload is returned. | AdminNotificationsController.cs:26 |
+| POST | `api/v1/admin/tenants/{tenantId:guid}/schema-upgrades` | `SuperAdmin` | Queue one tenant schema upgrade run for a tenant whose database is behind the current schema, and return the run state. | AdminSchemaUpgradesController.cs:27 |
+| PUT | `t/{slug}/api/v1/cafe-profile/logo` | `cafe-profile.manage` | Replace the cafe logo from a multipart `image` (JPEG, PNG, or WebP) through the media service and return the updated profile with its new `logoMediaReference`. | TenantCafeProfileController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/menu/availability/products` | `menu.availability` | Page a branch's product availability overrides with `status` and search filters; a product without a row for the branch follows the cafe default. | TenantBranchProductAvailabilityController.cs |
+| PUT | `t/{slug}/api/v1/branches/{branchId:guid}/menu/availability/products/{productId:guid}` | `menu.availability` | Set or clear one product's availability in one branch using `concurrencyToken`; ownership of the branch and the product is checked first and a foreign pair returns the uniform 404. | TenantBranchProductAvailabilityController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/menu/products/{productId:guid}/station-assignment` | `menu.manage` | Read the product's station routing in one branch with its branch-scoped `concurrencyToken` and its routing state (`Assigned`, `Unassigned`, `StationInactive`, or `BranchInactive`). | TenantProductStationAssignmentsController.cs |
+| PUT | `t/{slug}/api/v1/branches/{branchId:guid}/menu/products/{productId:guid}/station-assignment` | `menu.manage` | Replace the product's station routing in one branch with an explicit nullable `stationId` and the branch-scoped `concurrencyToken`; routing readiness is required and an unready catalog returns `409 Products.RoutingNotReady`. | TenantProductStationAssignmentsController.cs |
+| GET | `t/{slug}/api/v1/bills/{billId:guid}/receipt` | `bills.view` | Read the bill's digital receipt within the caller's branch scope; a bill without a receipt returns the uniform 404. | TenantBillsController.cs |
+| GET | `t/{slug}/api/v1/receipts/{receiptId:guid}` | `bills.view` | Read one receipt by id within the caller's branch scope; a foreign or missing receipt is the same uniform 404. | TenantReceiptsController.cs |
+| GET | `t/{slug}/api/v1/guest/receipts/{billReference}` | Anonymous, Global rate limit | Read the receipt of a fully paid bill for the guest holding its reference; an unpaid bill, an unknown reference, and a malformed reference all return the same `404 GuestQr.NotFound`. | TenantGuestReceiptsController.cs |
+| GET | `t/{slug}/api/v1/payment-settings` | `payments.settings.manage` | Read the cafe online payment option with its `concurrencyToken`. | TenantPaymentSettingsController.cs |
+| PUT | `t/{slug}/api/v1/payment-settings` | `payments.settings.manage` | Replace `onlineEnabled`, `methodLabel`, `paymentLink`, `paymentAddress`, and `displayName` using `concurrencyToken`; a stale token returns `409 PaymentSettings.ConcurrencyConflict`. | TenantPaymentSettingsController.cs |
+| GET | `t/{slug}/api/v1/payments` | `payments.online.review` | Page one branch's payments newest first with the id tie-breaker, filtered by `status` and `billId`; staff are fixed to their branch and the owner passes `branchId`. | TenantPaymentsController.cs |
+| GET | `t/{slug}/api/v1/payments/{paymentId:guid}/proof` | `payments.online.review` | Stream the stored payment proof with its detected image type, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store` within the caller's branch scope. | TenantPaymentsController.cs |
+| POST | `t/{slug}/api/v1/payments/{paymentId:guid}/confirm` | `payments.online.review` | Confirm a pending online payment; the bill closes in the same transaction when nothing remains, and repeating a decision is idempotent. | TenantPaymentsController.cs |
+| POST | `t/{slug}/api/v1/payments/{paymentId:guid}/reject` | `payments.online.review` | Reject a pending online payment with a mandatory reason; the bill is untouched and the decision is audited without the proof or note. | TenantPaymentsController.cs |
+| POST | `t/{slug}/api/v1/guest/bills/{billReference}/payment-proofs` | Anonymous, Global rate limit, `Idempotency-Key` required | Submit one payment screenshot as multipart `image` with `claimedAmount` and an optional `note`; the amount must not exceed the remaining amount and at most three proofs may await review per bill. | TenantGuestBillsController.cs |
+| GET | `t/{slug}/api/v1/guest/qr/{code}/payment-options` | Anonymous, Global rate limit | Read the cafe's online payment option (enabled flag, label, link, address, display name) for the QR's cafe; an unusable code returns `404 GuestQr.NotFound`. | TenantGuestQrController.cs |
+| GET | `t/{slug}/api/v1/wifi/settings` | `wifi.manage` | Read the cafe WiFi policy (`Free` or `Paid`), its `concurrencyToken`, and the branch networks visible in the caller's scope. | TenantWifiController.cs |
+| PUT | `t/{slug}/api/v1/wifi/settings` | `wifi.manage` | Replace the cafe WiFi policy using `concurrencyToken`; a stale token returns `409 Wifi.ConcurrencyConflict`. | TenantWifiController.cs |
+| GET | `t/{slug}/api/v1/wifi/issued` | `wifi.issued.read` | Page the vouchers issued to accepted orders with their package, code, and state (`Issued` or `AwaitingVoucher`), newest first. | TenantWifiController.cs |
+| GET | `t/{slug}/api/v1/wifi/packages` | `wifi.manage` | Page the cafe's WiFi packages by `status` and sort order then id. | TenantWifiPackagesController.cs |
+| GET | `t/{slug}/api/v1/wifi/packages/{packageId:guid}` | `wifi.manage` | Read one WiFi package with its `concurrencyToken`. | TenantWifiPackagesController.cs |
+| POST | `t/{slug}/api/v1/wifi/packages` | `wifi.manage` | Create a WiFi package with `name`, `durationMinutes`, optional `speedMbps`, `dataMode` and `quotaMb`, `price`, and `sortOrder`; packages require the `Paid` policy and a name clash returns `409 Wifi.PackageNameConflict`. | TenantWifiPackagesController.cs |
+| PUT | `t/{slug}/api/v1/wifi/packages/{packageId:guid}` | `wifi.manage` | Replace a WiFi package using `concurrencyToken`. | TenantWifiPackagesController.cs |
+| POST | `t/{slug}/api/v1/wifi/packages/{packageId:guid}/deactivate` | `wifi.manage` | Deactivate a WiFi package using `concurrencyToken` (row kept). | TenantWifiPackagesController.cs |
+| POST | `t/{slug}/api/v1/wifi/packages/{packageId:guid}/reactivate` | `wifi.manage` | Reactivate a WiFi package using `concurrencyToken`. | TenantWifiPackagesController.cs |
+| POST | `t/{slug}/api/v1/wifi/packages/{packageId:guid}/vouchers/import` | `wifi.manage` | Import voucher codes for a package and return the accepted, duplicated, and rejected counts; codes are stored as opaque values and never logged. | TenantWifiVouchersController.cs |
+| GET | `t/{slug}/api/v1/wifi/packages/{packageId:guid}/vouchers/summary` | `wifi.manage` | Read the package voucher counts per state (`Available`, `Issued`, `Void`) for the register. | TenantWifiVouchersController.cs |
+| POST | `t/{slug}/api/v1/wifi/packages/{packageId:guid}/vouchers/void` | `wifi.manage` | Void one `Available` voucher code; an issued or unknown code returns the uniform 404. | TenantWifiVouchersController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/wifi/qr` | `wifi.manage` | Read, creating on first use, the branch WiFi QR link with its path and full URL built from `Public:AppBaseUrl`. | TenantBranchWifiController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/wifi/qr/regenerate` | `wifi.manage` | Replace the branch WiFi QR code using its `concurrencyToken` and return the replacement link. | TenantBranchWifiController.cs |
+| PUT | `t/{slug}/api/v1/branches/{branchId:guid}/wifi/network` | `wifi.manage` | Set the branch SSID, security, and password shown to guests; the password is never returned, logged, or audited. | TenantBranchWifiController.cs |
+| POST | `t/{slug}/api/v1/guest/wifi/{code}/orders` | Anonymous, Global rate limit, `Idempotency-Key` required | Buy a paid WiFi package from the branch WiFi QR page with the same order contract as a guest order, priced from the active package catalog. | TenantGuestWifiController.cs |
+| GET | `t/{slug}/api/v1/guest/wifi/{code}` | Anonymous, Global rate limit | Read the branch WiFi page for the QR code: policy, available packages, and the branch network without its password unless the policy exposes it; an unusable code returns `404 GuestQr.NotFound`. | TenantGuestWifiController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/printers` | `printers.manage` | List the branch's printers with name, optional station, connection kind, status, and profile. | TenantPrintersController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/printers` | `printers.manage` | Register a printer in an active branch of the caller's scope. | TenantPrintersController.cs |
+| PUT | `t/{slug}/api/v1/branches/{branchId:guid}/printers/{printerId:guid}` | `printers.manage` | Update a printer's name, station, connection, and profile using `concurrencyToken`. | TenantPrintersController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/printers/{printerId:guid}/deactivate` | `printers.manage` | Deactivate a printer; queued jobs keep their reference and stop being claimed. | TenantPrintersController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/printers/{printerId:guid}/reactivate` | `printers.manage` | Reactivate a printer using `concurrencyToken`. | TenantPrintersController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/print-routes` | `printers.manage` | List the branch's document routes (`OrderTicket` and `Receipt`) with their target printer and line width. | TenantPrintRoutesController.cs |
+| PUT | `t/{slug}/api/v1/branches/{branchId:guid}/print-routes` | `printers.manage` | Set one document route for the branch to a printer of the same branch and return the stored route. | TenantPrintRoutesController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/print-jobs` | `printers.manage` | List the newest jobs first, filtered by `status`, `printerId`, and `documentType`; an unknown filter returns `400 Printers.InvalidJobFilter`. | TenantPrintJobsController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/print-jobs/{jobId:guid}/cancel` | `printers.manage` | Cancel one job of the branch; a job that was already printed returns `409 Printers.JobNotCancellable`. | TenantPrintJobsController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/print-jobs/{jobId:guid}/requeue` | `printers.manage` | Requeue a failed job; any other state returns `409 Printers.JobNotRequeuable`. | TenantPrintJobsController.cs |
+| GET | `t/{slug}/api/v1/branches/{branchId:guid}/print-connectors` | `printers.manage` | List the branch's connectors with name, status, and last-seen time; the key is never returned. | TenantPrintConnectorsController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/print-connectors` | `printers.manage` | Register a connector and return its key exactly once; only the SHA-256 hash is stored, and the key is never listed, logged, or audited. | TenantPrintConnectorsController.cs |
+| POST | `t/{slug}/api/v1/branches/{branchId:guid}/print-connectors/{connectorId:guid}/revoke` | `printers.manage` | Revoke a connector so its key stops working; repeating the revoke is a no-op. | TenantPrintConnectorsController.cs |
+| POST | `t/{slug}/api/v1/connector/print/claim` | Device key (`X-Connector-Key`) | Claim the next queued job for the connector's branch, mark it `Claimed` with the attempt count, and return its payload; an empty queue returns 204. | TenantPrintConnectorController.cs |
+| POST | `t/{slug}/api/v1/connector/print/jobs/{jobId:guid}/succeeded` | Device key (`X-Connector-Key`) | Report a job as printed; repeating the report for the same job is a no-op. | TenantPrintConnectorController.cs |
+| POST | `t/{slug}/api/v1/connector/print/jobs/{jobId:guid}/failed` | Device key (`X-Connector-Key`) | Report a job failure with one closed kind (`PrinterOffline`, `PaperOut`, `PayloadRejected`, `Unknown`) and requeue or abandon it by attempt count. | TenantPrintConnectorController.cs |
+| GET | `t/{slug}/api/v1/promotions/banners` | `promotions.manage` | Page the cafe's promotional banners with `status` and search filters, ordered by `sortOrder` then id. | TenantPromoBannersController.cs |
+| GET | `t/{slug}/api/v1/promotions/banners/{id:guid}` | `promotions.manage` | Read one banner with its window, image reference, and `concurrencyToken`. | TenantPromoBannersController.cs |
+| POST | `t/{slug}/api/v1/promotions/banners` | `promotions.manage` | Create a banner from multipart fields with an `image` file, `title`, `text`, and its start and end window; the image goes through the media service with the branding purpose. | TenantPromoBannersController.cs |
+| PUT | `t/{slug}/api/v1/promotions/banners/{id:guid}` | `promotions.manage` | Update a banner's text, window, and optional replacement image using `concurrencyToken`. | TenantPromoBannersController.cs |
+| PUT | `t/{slug}/api/v1/promotions/banners/order` | `promotions.manage` | Replace the banner `sortOrder` sequence for the cafe and return the reordered banners. | TenantPromoBannersController.cs |
+| POST | `t/{slug}/api/v1/promotions/banners/{id:guid}/deactivate` | `promotions.manage` | Deactivate a banner so the guest endpoint stops serving it; the row is kept. | TenantPromoBannersController.cs |
+| POST | `t/{slug}/api/v1/promotions/banners/{id:guid}/reactivate` | `promotions.manage` | Reactivate a banner using `concurrencyToken`; an inactive image reference is revalidated. | TenantPromoBannersController.cs |
 | GET | `health/live` | Anonymous | Liveness probe; no dependency checks | Health check middleware (Program.cs:62) |
 | GET | `health/ready` | Anonymous | Readiness probe; Master database connectivity | Health check middleware (Program.cs:68) |
 
@@ -237,6 +295,37 @@ Guest product discovery answers a free-text description (FR-AI-002, FR-AI-003) f
 
 The menu import draft is an explicit, reviewed path from an uploaded image or PDF to the menu (FR-MENU-004, FR-MENU-005). Every endpoint requires `menu.import`; sessions are cafe-wide. Upload stores the original file through the media service, extraction is the only producer of draft rows, and review edits and removals touch drafts only. `POST .../apply` re-validates every active draft before writing: a missing category, product, size, or price, an out-of-range or over-precision price, a duplicate against an active product, and a duplicate product name inside the draft all return `409 MenuImports.DraftInvalid` and create nothing. A valid apply creates missing root and child categories and each product with one default size by sending the existing `CreateMenuCategoryCommand` and `CreateProductCommand`, so their validation and audit remain in force; the whole apply is one tenant transaction and the session update is audited with the actor, session id, and created counts. `POST .../apply` requires a valid `Idempotency-Key`; re-applying an `Applied` session returns its stored result without creating anything. Draft items carry no product kind, so the apply uses `Food` as the neutral default (Proposed, pending owner confirmation) until the extraction contract supplies a kind. Extracted text and prices come only from the provider; the provider is `Ai:MenuImport:Provider` (`None` by default, `Fake` for development).
 
+### Options added since the last delivery
+
+Defaults are the values in `src/CafeHub.WebApi/appsettings.template.json`; validation is enforced at startup by the binder named in the infrastructure project, so an invalid value stops the host instead of degrading at runtime.
+
+| Section | Key | Default | Validation | Owning task |
+|---|---|---|---|---|
+| `Media` | `RootPath` | (unset) | Required absolute directory outside the content root and outside any `wwwroot`; startup fails when it is missing or unsafe. | CFMD-423 (PR #137) |
+| `Media` | `MaxBytes` | `5242880` | 1024 to 20971520; uploads above the limit return `413`. | CFMD-423 (PR #137) |
+| `Payments` | `Provider` | `Mock` | Only `Mock` is accepted until a gateway is chosen. | CFMD-294 (PR #55) |
+| `Payments:Mock` | `Outcome` | `Succeed` | `Succeed` or `Fail`, applied deterministically per request. | CFMD-294 (PR #55) |
+| `Payments:Mock` | `AllowOutsideDevelopment` | `false` | Startup refuses the mock provider outside Development unless this is `true`. | CFMD-294 (PR #55) |
+| `Ai:Insights` | `Provider` | `None` | Only `None`, which uses the deterministic rule-based cards; any other value fails startup until the AI service is published (TBD-22). | CFMD-478 (PR #178) |
+| `Ai:Discovery` | `Provider` | `None` | Only `None`, which always falls back to the guest menu keyword search; any other value fails startup (TBD-22). | CFMD-481 (PR #180) |
+| `Ai:MenuImport` | `Provider` | `None` | `None` (not-configured boundary) or `Fake` (deterministic local extraction); any other value fails startup (TBD-22). | CFMD-485 (PR #183) |
+
+### Surfaces documented in this delivery
+
+Promotional banners are staff-managed under `t/{slug}/api/v1/promotions/banners` and require `promotions.manage`; they are cafe-wide, not branch-scoped. The image is uploaded as multipart `image` through the media service with the branding purpose, and only JPEG, PNG, and WebP are accepted. `title` and `text` are trimmed text, the window is `startsAt`/`endsAt` with `endsAt` after `startsAt`, and `PUT .../order` replaces the whole `sortOrder` sequence in one request. Deactivate keeps the row and takes it out of the guest banner response, and reactivate revalidates the stored image. A missing banner is the uniform `404 Promotions.BannerNotFound`, a stale `concurrencyToken` is `409 Promotions.ConcurrencyConflict`, a limit on active banners is `409 Promotions.BannerLimitReached`, and neither the image bytes nor the media key are returned.
+
+Branch product availability is a per-branch override under `t/{slug}/api/v1/branches/{branchId:guid}/menu/availability/products` and requires `menu.availability`. A product without a row for the branch follows the cafe default, an explicit override hides or shows it only in that branch, and the write takes the branch-scoped `concurrencyToken`. The branch and the product are both resolved inside the cafe first, so a foreign or unknown pair returns the same 404. Availability never changes station routing: an unavailable product keeps its route, and the ordering policy combines availability with route eligibility.
+
+Admin notification delivery attempts are readable at `GET api/v1/admin/notifications` with the `SuperAdmin` policy. The page filters by `kind` (`TenantReady`, `InventoryAlert`, `RenewalRequested`), `status`, and `tenantId`, newest first with the id tie-breaker, and returns the attempt state, its attempt count, and its last error kind only: the recipient address and the payload are never returned, logged, or audited.
+
+A tenant schema upgrade is queued with `POST api/v1/admin/tenants/{tenantId:guid}/schema-upgrades` under the `SuperAdmin` policy. Queuing is guarded per tenant: a run already in progress returns `409 TenantSchemaUpgrade.ActiveRunExists`, a tenant already on the current schema returns `409 TenantSchemaUpgrade.AlreadyCurrent`, and an unknown or unusable tenant returns `409 TenantSchemaUpgrade.TenantNotFound` or `409 TenantSchemaUpgrade.TenantNotReady`. The response carries the run state and the target version, and the upgrade mechanism for already-provisioned tenant databases stays open in `architecture/open-items-register.md`.
+
+The issued WiFi register is `GET t/{slug}/api/v1/wifi/issued` with the `wifi.issued.read` policy: it pages the vouchers attached to accepted orders with their package, code, and state, so an exhausted pool shows the affected lines as `AwaitingVoucher` instead of failing the order. The code is business data for the counter staff and is not a secret at that point, but it is never logged or audited.
+
+The cafe logo is replaced with `PUT t/{slug}/api/v1/cafe-profile/logo` under `cafe-profile.manage`: multipart `image` (JPEG, PNG, or WebP), stored through the media service with the branding purpose, and the response is the updated profile with the new `logoMediaReference`. The previous reference is not deleted by the request, and the guest resolver exposes only the public profile fields.
+
+A guest receipt is `GET t/{slug}/api/v1/guest/receipts/{billReference}`: anonymous, globally rate limited, and answerable only for a fully paid bill whose reference the guest already holds. It returns the receipt number, the bill reference, the paid total, the lines, and the payments without any staff identity, and an unpaid, unknown, or malformed reference is the same `404 GuestQr.NotFound`, so a reference is never confirmed or denied.
+
 ### Policy names
 
 | Policy | Defined in | Meaning |
@@ -308,6 +397,38 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `Payments` | `Provider` | Payment provider | `Mock` | No |
 | `Payments:Mock` | `Outcome` | Mock payment outcome | `Succeed` | No |
 | `Payments:Mock` | `AllowOutsideDevelopment` | Allow mock outside Development | `false` | No |
+
+### Worker, retry, and lockout options
+
+These options are bound by their own options classes with in-code defaults; they are not listed in `src/CafeHub.WebApi/appsettings.template.json`, so an operator sets them only when the default must change. Every binder validates its section at startup and stops the host on an invalid value.
+
+| Section | Key | Meaning | Default | Validation | Owning task |
+|---|---|---|---|---|---|
+| `Identity:Lockout` | `MaxFailedAccessAttempts` | Failed admin password attempts before the account locks | `5` | 3 to 20 | CFMD-276 (PR #44) |
+| `Identity:Lockout` | `LockoutMinutes` | Lockout duration in minutes | `15` | 1 to 1440 | CFMD-276 (PR #44) |
+| `Notifications` | `Provider` | Notification delivery implementation; the log provider records attempts only and sends no message | `Log` | Only `Log`; any other value stops startup | CFMD-492 (PR #188) |
+| `Notifications:Retry` | `MaxAttempts` | Delivery attempts before an attempt is abandoned | `3` | 1 to 10 | CFMD-492 (PR #188) |
+| `Notifications:Retry` | `RetryDelaySeconds` | Delays between attempts, one per retry | `[60, 300, 1800]` | At least one delay, one per retry, each 1 to 86400, strictly growing | CFMD-492 (PR #188) |
+| `Notifications:Worker` | `Enabled` | Run the notification retry worker in this host | `false` | Boolean | CFMD-492 (PR #188) |
+| `Notifications:Worker` | `PollIntervalSeconds` | Claim interval for due attempts | `5` | 1 to 300 | CFMD-492 (PR #188) |
+| `Notifications:Worker` | `LeaseSeconds` | Attempt lease before another worker may retry it | `300` | 30 to 3600 and greater than the poll interval | CFMD-492 (PR #188) |
+| `Notifications:Worker` | `WorkerId` | Worker identity recorded on a claimed attempt | `<machine>-<guid>` | Non-empty; generated when unset | CFMD-492 (PR #188) |
+| `Provisioning` | `AdminConnectionString` | Administrator connection used to create a tenant database and its roles | (unset) | Required; secret | CFMD-309 (PR #66) |
+| `Provisioning` | `CredentialMasterKey` | Base64 32-byte key that protects stored tenant credentials | (unset) | Required; secret | CFMD-309 (PR #66) |
+| `Provisioning:SchemaInitializer` | `AdminConnectionString` | Administrator connection used to apply the tenant schema during provisioning | (unset) | Required; secret | CFMD-309 (PR #66) |
+| `Provisioning:Retry` | `MaxAttempts` | Provisioning attempts before a request is failed | `5` | 1 to 20 | CFMD-312 (PR #69) |
+| `Provisioning:Retry` | `BaseSeconds` | First retry delay | `30` | 1 to 3600 | CFMD-312 (PR #69) |
+| `Provisioning:Retry` | `MaxSeconds` | Retry delay ceiling | `900` | Not below `BaseSeconds` | CFMD-312 (PR #69) |
+| `Provisioning:Worker` | `Enabled` | Run the provisioning worker in this host | `false` | Boolean | CFMD-309 (PR #66) |
+| `Provisioning:Worker` | `PollIntervalSeconds` | Claim interval for queued provisioning jobs | `5` | 1 to 300 | CFMD-309 (PR #66) |
+| `Provisioning:Worker` | `LeaseSeconds` | Job lease before another worker may claim it | `300` | 30 to 3600 and greater than the poll interval | CFMD-309 (PR #66) |
+| `Provisioning:Worker` | `WorkerId` | Worker identity recorded on a claimed job | `<machine>-<guid>` | Non-empty; generated when unset | CFMD-309 (PR #66) |
+| `Upgrades:Worker` | `Enabled` | Run the tenant schema upgrade worker in this host | `false` | Boolean | CFMD-367 (PR #105) |
+| `Upgrades:Worker` | `PollIntervalSeconds` | Claim interval for queued upgrade runs | `5` | 1 to 300 | CFMD-367 (PR #105) |
+| `Upgrades:Worker` | `LeaseSeconds` | Run lease before another worker may take it over | `300` | 30 to 3600 and greater than the poll interval | CFMD-367 (PR #105) |
+| `Upgrades:Worker` | `WorkerId` | Worker identity recorded on a claimed run | `<machine>-<guid>` | Non-empty; generated when unset | CFMD-367 (PR #105) |
+
+With `Notifications:Worker:Enabled`, `Provisioning:Worker:Enabled`, and `Upgrades:Worker:Enabled` all defaulting to `false`, a plain `dotnet run` serves requests only; a background worker is opted into per host. Run each worker in at most one host per environment unless the lease-based claim is the intended scaling mechanism.
 
 ### Media storage
 
