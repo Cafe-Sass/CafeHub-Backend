@@ -1,6 +1,6 @@
 using CafeHub.Application.Abstractions.Results;
-using CafeHub.Application.Identity;
 using CafeHub.Application.Idempotency;
+using CafeHub.Application.Identity;
 using CafeHub.Application.Inventory;
 using CafeHub.Application.Inventory.Commands;
 using CafeHub.Application.Inventory.Contracts;

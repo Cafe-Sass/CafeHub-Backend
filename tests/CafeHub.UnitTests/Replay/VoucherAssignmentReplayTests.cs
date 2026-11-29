@@ -39,7 +39,7 @@ namespace CafeHub.UnitTests.Replay
             Assert.True(first.IsSuccess, first.Error?.Code);
             Assert.True(second.IsFailure);
             Assert.Equal(1, vouchers.IssueCalls);
-            Assert.Equal(1, vouchers.Assigned.Count);
+            Assert.Single(vouchers.Assigned);
             Assert.Equal(1, store.Commits);
         }
 
