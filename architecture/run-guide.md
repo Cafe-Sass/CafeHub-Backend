@@ -83,7 +83,7 @@ The operator commands and the manual tenant-isolation script live in `database/p
 
 ## Migrations
 
-Migration conventions, contexts, commands, and the design-time connection contract are in `architecture/database-schema-decisions.md`. The repository holds 15 Master migrations and 46 Tenant migrations, and every one has its SQL script in `database/scripts`.
+Migration conventions, contexts, commands, and the design-time connection contract are in `architecture/database-schema-decisions.md`. The repository holds 14 Master migrations and 45 Tenant migrations. `database/scripts` contains 51 SQL files: a matching script for 48 of those migrations and three check or backfill scripts (`CheckMenuCategoriesCollation`, `CheckTask47ProductRemediation`, `NormalizeTenantUserEmail.Backfill`). The other 11 migrations have no separate script and are applied only through their EF Core migration; a new migration still gets a matching script under `database/scripts` as described below.
 
 Apply the Master schema to the Master database:
 
@@ -159,7 +159,7 @@ Operational metrics use `System.Diagnostics.Metrics` on the single meter `CafeHu
 ## What is not covered
 
 - The real data-access isolation boundary is verified by hand; no integration or database-backed tests exist in the repository.
-- No payment provider is chosen; the mock provider is used locally (`Payments.Provider: "Mock"`).
+- No payment provider is chosen; the mock provider is used locally (`Payments:Provider` = `Mock`).
 - No notification provider is chosen: `Notifications:Provider` accepts only `Log`, which records attempts and sends nothing.
 - No AI provider is chosen: `Ai:Insights`, `Ai:Discovery`, and `Ai:MenuImport` accept only the deterministic local values, and the hosted AI service stays a TBD.
 - The print connector and the fingerprint device are external clients; this repository serves their routes but does not run them, so printing and device attendance can only be exercised end to end with one of those clients.
