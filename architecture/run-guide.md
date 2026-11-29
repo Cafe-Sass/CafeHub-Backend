@@ -79,11 +79,21 @@ The `dotnet test` flags after `--no-build` produce a TRX report exactly as CI do
 
 PostgreSQL setup commands are described in `database/postgresql-commands.md` (database conventions reference). The `TenantDesignTime` connection string is required only for EF Core design-time tooling (migrations) and is never used at runtime.
 
-> The repository does not contain a `database/postgresql-commands.md` file at the time of this writing; follow the conventions in `architecture/database-conventions.md` and `architecture/database-schema-decisions.md` instead.
+The operator commands and the manual tenant-isolation script live in `database/postgresql-commands.md`; naming and review conventions live in `architecture/database-conventions.md` and `architecture/database-schema-decisions.md`.
 
 ## Migrations
 
-Migration conventions, contexts, commands, and the design-time connection contract are in `architecture/database-schema-decisions.md`. No migration exists yet by design; the first approved entity starts the first migration. Migrations for already-provisioned tenant databases have no mechanism yet (see open items in `architecture/open-items-register.md`).
+Migration conventions, contexts, commands, and the design-time connection contract are in `architecture/database-schema-decisions.md`. The repository holds 14 Master migrations and 45 Tenant migrations. `database/scripts` contains 51 SQL files: a matching script for 48 of those migrations and three check or backfill scripts (`CheckMenuCategoriesCollation`, `CheckTask47ProductRemediation`, `NormalizeTenantUserEmail.Backfill`). The other 11 migrations have no separate script and are applied only through their EF Core migration; a new migration still gets a matching script under `database/scripts` as described below.
+
+Apply the Master schema to the Master database:
+
+```bash
+dotnet ef database update --context MasterDbContext --project src/CafeHub.Infrastructure --startup-project src/CafeHub.WebApi
+```
+
+A tenant database is created and brought to the current schema by the provisioning worker, which applies the Tenant migrations to the new database. An existing tenant database is brought forward by a queued upgrade run instead of a manual command: `POST api/v1/admin/tenants/{tenantId:guid}/schema-upgrades` queues the run and the `Upgrades:Worker` hosted service applies it (see `architecture/api-and-configuration-reference.md` for the responses and the worker options). The upgrade run is leased, recorded in the Master database, and emits `cafehub.tenant_upgrades.completed`, so two runs for one tenant cannot overlap.
+
+To add a migration, use `dotnet ef migrations add <Name> --context MasterDbContext` or `--context TenantDbContext` with the project and startup project above, then add the matching script under `database/scripts`. A new Tenant table or column needs its ERD amendment in the same change.
 
 ## Run the API
 
@@ -120,10 +130,38 @@ The real order of operations, from platform setup to a working tenant cafe:
 
 Use placeholder values only; no real emails, passwords, or keys. Cross-tenant attempts (token of cafe A on cafe B) return NotFound by database isolation.
 
+## Journey: tenant operations after the cafe exists
+
+These steps continue from the branch in the journey above and use only routes in `architecture/api-and-configuration-reference.md`. Each step names the permission the caller needs, so the same journey can be run twice: once as the owner and once as a staff member holding only the listed grant.
+
+1. Tables and QR: `POST t/{slug}/api/v1/branches/{branchId}/tables` (or `bulk-add`), then `GET .../tables/{tableId}/qr` and `GET .../tables/qr-sheet` to collect the sticker URLs. `Public:AppBaseUrl` must already be the origin the guests will scan.
+2. Menu: categories under `t/{slug}/api/v1/menu/categories`, products under `t/{slug}/api/v1/menu/products`, then per-branch availability under `.../branches/{branchId}/menu/availability/products` and station routing under `.../menu/products/{productId}/station-assignment` (`menu.manage`, `menu.availability`).
+3. Menu import from a photo or PDF: `POST t/{slug}/api/v1/menu/imports` (multipart `file`), `POST .../{id}/extract`, review with `GET .../{id}/items`, `PUT`/`DELETE` on one item, then `POST .../{id}/apply` with an `Idempotency-Key` (`menu.import`). Extraction needs `Ai:MenuImport:Provider` set to `Fake` locally; the default `None` returns `409 MenuImports.ProviderNotConfigured`.
+4. Inventory: items under `t/{slug}/api/v1/inventory`, a receipt under `POST .../inventory/branches/{branchId}/batches` with an `Idempotency-Key`, a consume or waste under `POST .../branches/{branchId}/inventory/movements` with an `Idempotency-Key`, then `GET .../inventory/stock` and `GET .../inventory/alerts`.
+5. Guest order: scan a table QR, submit `POST t/{slug}/api/v1/guest/orders` with an `Idempotency-Key`, poll `GET t/{slug}/api/v1/guest/orders/{publicReference}`, then accept or reject as staff with `POST t/{slug}/api/v1/orders/{orderId}/accept` or `/reject` (`orders.decide`). The assisted path is `POST t/{slug}/api/v1/orders/assisted` (`orders.captain`).
+6. Bill, cash, and receipt: `GET t/{slug}/api/v1/bills`, `POST .../bills/{billId}/payments/cash` with an `Idempotency-Key` (`payments.cash.confirm`) until the remaining amount is zero, then `GET .../bills/{billId}/receipt` and `GET t/{slug}/api/v1/receipts/{receiptId}` (`bills.view`). The guest reads its own copy at `GET t/{slug}/api/v1/guest/receipts/{billReference}`.
+7. Online payment option: `PUT t/{slug}/api/v1/payment-settings` with the cafe link (`payments.settings.manage`), then a guest submits `POST t/{slug}/api/v1/guest/bills/{billReference}/payment-proofs` and staff confirm or reject with `POST t/{slug}/api/v1/payments/{paymentId}/confirm` or `/reject` (`payments.online.review`). The proof image is streamed from `GET .../payments/{paymentId}/proof`.
+8. WiFi: `PUT t/{slug}/api/v1/wifi/settings` to `Paid`, `POST t/{slug}/api/v1/wifi/packages`, `POST .../vouchers/import` with codes, then `GET .../branches/{branchId}/wifi/qr` for the page and `PUT .../branches/{branchId}/wifi/network` for the SSID (`wifi.manage`). An accepted order with a package line claims one voucher, and `GET t/{slug}/api/v1/wifi/issued` (`wifi.issued.read`) shows the issued codes.
+9. Printing: register a printer (`POST .../branches/{branchId}/printers`), set the document routes (`PUT .../branches/{branchId}/print-routes`), register a connector (`POST .../branches/{branchId}/print-connectors`) and keep the returned key once. The external connector then calls `POST t/{slug}/api/v1/connector/print/claim` and reports `.../jobs/{jobId}/succeeded` or `/failed` with `X-Connector-Key`. Staff can cancel or requeue from `GET t/{slug}/api/v1/branches/{branchId}/print-jobs`.
+10. Attendance: `PUT t/{slug}/api/v1/attendance/settings` to `Qr` (`attendance.manage`), `POST .../attendance/branches/{branchId}/qr` to print the token, then a staff member scans with `POST t/{slug}/api/v1/attendance/scan` (`TenantUser`). Device mode registers a fingerprint device, maps its codes, and receives events at `POST t/{slug}/api/v1/connector/attendance/events` with the device key; unmatched events are reviewed through `.../attendance/unmatched` and reprocessed.
+11. Promotions: `POST t/{slug}/api/v1/promotions/banners` with a multipart `image`, then `PUT .../banners/order` to fix the order (`promotions.manage`). The guest sees them at `GET t/{slug}/api/v1/guest/qr/{code}/banners`.
+12. Refunds: a guest submits `POST t/{slug}/api/v1/guest/bills/{billReference}/refund-requests` and reads `GET t/{slug}/api/v1/guest/refund-requests/{publicReference}`; staff assign and decide through `t/{slug}/api/v1/refund-requests` (`refunds.view`, `refunds.manage`).
+13. Reporting: `GET t/{slug}/api/v1/dashboard`, `/dashboard/leakage`, `/dashboard/{metric}`, and `GET t/{slug}/api/v1/insights` with `from`, `to`, and an optional `branchId` (`reports.view`, `insights.view`).
+14. Subscription: `GET t/{slug}/api/v1/subscription` and `/subscription/history`, approve or decline a pending renewal, and set `PUT .../subscription/next-plan` (`subscription.manage`). A platform administrator reads any tenant's state at `GET api/v1/admin/tenants/{tenantId}/subscription`.
+15. Platform operations: notification attempts are readable at `GET api/v1/admin/notifications`, and a tenant schema upgrade is queued with `POST api/v1/admin/tenants/{tenantId}/schema-upgrades` (`SuperAdmin`); the upgrade is applied by the `Upgrades:Worker` host.
+
+## Health, metrics, and logs
+
+`GET health/live` answers without touching a dependency and `GET health/ready` checks the Master database. Both are anonymous and are the only routes outside `api/v1`.
+
+Operational metrics use `System.Diagnostics.Metrics` on the single meter `CafeHub` and are listed with their tags in `architecture/api-and-configuration-reference.md`. Nothing scrapes them from this host: an OpenTelemetry exporter, a scraper, or the hosting platform's collector is an operations decision. Requests carry `X-Correlation-Id` back to the caller; no secret, token, hash, password, guest name, or device id is written to a log or a metric tag.
+
 ## What is not covered
 
 - The real data-access isolation boundary is verified by hand; no integration or database-backed tests exist in the repository.
-- No payment provider is chosen; the mock provider is used locally (`Payments.Provider: "Mock"`).
-- No notification provider is chosen.
-- Migration mechanism for already-provisioned tenant databases does not exist yet.
+- No payment provider is chosen; the mock provider is used locally (`Payments:Provider` = `Mock`).
+- No notification provider is chosen: `Notifications:Provider` accepts only `Log`, which records attempts and sends nothing.
+- No AI provider is chosen: `Ai:Insights`, `Ai:Discovery`, and `Ai:MenuImport` accept only the deterministic local values, and the hosted AI service stays a TBD.
+- The print connector and the fingerprint device are external clients; this repository serves their routes but does not run them, so printing and device attendance can only be exercised end to end with one of those clients.
+- No metric exporter, dashboard, or alert rule is added; the `CafeHub` meter is collected by whatever the environment already runs.
 - CORS origins and provisioning secrets that each environment must set are open configuration decisions.
