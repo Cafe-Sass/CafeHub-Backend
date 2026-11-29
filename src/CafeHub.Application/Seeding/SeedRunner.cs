@@ -8,6 +8,7 @@ namespace CafeHub.Application.Seeding
         SeedOptions options,
         SeedClock clock,
         SeedSummaryStore summaries,
+        SeedRunState state,
         ILogger<SeedRunner> logger)
     {
         public async Task<Result<SeedSummary>> RunAsync(
@@ -20,6 +21,8 @@ namespace CafeHub.Application.Seeding
             {
                 return Result.Failure<SeedSummary>(guard.Error!);
             }
+
+            state.Reset();
 
             var startedAt = clock.GetUtcNow();
             using var scope = clock.BeginScope(startedAt);

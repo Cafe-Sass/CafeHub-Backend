@@ -9,6 +9,8 @@ namespace CafeHub.Application.Seeding
         public const string DatabaseHostNotAllowedCode = "Seed.DatabaseHostNotAllowed";
         public const string StepFailedCode = "Seed.StepFailed";
         public const string SummaryNotAvailableCode = "Seed.SummaryNotAvailable";
+        public const string RequestStateConflictCode = "Seed.RequestStateConflict";
+        public const string InvalidStateCode = "Seed.InvalidState";
 
         public static Error Disabled()
         {
@@ -37,6 +39,18 @@ namespace CafeHub.Application.Seeding
         public static Error SummaryNotAvailable()
         {
             return Error.NotFound(SummaryNotAvailableCode, "No development seed run has completed yet.");
+        }
+
+        public static Error RequestStateConflict(string email, object state)
+        {
+            return Error.Conflict(
+                RequestStateConflictCode,
+                $"The demo onboarding request for '{email}' is in state {state} and cannot reach the demo target state without deleting data.");
+        }
+
+        public static Error InvalidState(string message)
+        {
+            return Error.Failure(InvalidStateCode, message);
         }
     }
 }

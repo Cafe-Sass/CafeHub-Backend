@@ -32,6 +32,7 @@ namespace CafeHub.UnitTests.Seeding
                 options ?? CreateOptions(),
                 clock ?? new SeedClock(),
                 summaries ?? new SeedSummaryStore(),
+                new SeedRunState(),
                 logger ?? NullLogger<SeedRunner>.Instance);
         }
 

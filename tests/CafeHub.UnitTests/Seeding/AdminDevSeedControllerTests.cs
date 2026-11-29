@@ -53,6 +53,7 @@ namespace CafeHub.UnitTests.Seeding
                 options,
                 new SeedClock(),
                 summaries,
+                new SeedRunState(),
                 NullLogger<SeedRunner>.Instance);
 
             return new AdminDevSeedController(
