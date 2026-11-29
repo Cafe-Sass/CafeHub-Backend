@@ -1,5 +1,7 @@
 using CafeHub.Application.Notifications;
 using CafeHub.Domain.Notifications;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CafeHub.UnitTests.Notifications.Application
@@ -9,6 +11,8 @@ namespace CafeHub.UnitTests.Notifications.Application
         private static readonly Guid TenantId = Guid.CreateVersion7();
         private static readonly DateTimeOffset Now = new(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
 
+        private readonly ApplicationMetrics metrics = new();
+
         [Fact]
         public async Task Runner_WhenTheSenderFailsThenSucceedsRecordsOneSuccess()
         {
@@ -17,9 +21,9 @@ namespace CafeHub.UnitTests.Notifications.Application
             var clock = new MutableTimeProvider(Now);
             var options = new NotificationRetryOptions();
             var dispatcher = new NotificationDispatcher(
-                store, sender, options, clock, NullLogger<NotificationDispatcher>.Instance);
+                store, sender, options, clock, NullLogger<NotificationDispatcher>.Instance, metrics);
             var runner = new NotificationRetryRunner(
-                store, sender, options, clock, NullLogger<NotificationRetryRunner>.Instance);
+                store, sender, options, clock, NullLogger<NotificationRetryRunner>.Instance, metrics);
 
             sender.FailNext();
             await dispatcher.DispatchAsync(
@@ -47,9 +51,9 @@ namespace CafeHub.UnitTests.Notifications.Application
             var clock = new MutableTimeProvider(Now);
             var options = new NotificationRetryOptions();
             var dispatcher = new NotificationDispatcher(
-                store, sender, options, clock, NullLogger<NotificationDispatcher>.Instance);
+                store, sender, options, clock, NullLogger<NotificationDispatcher>.Instance, metrics);
             var runner = new NotificationRetryRunner(
-                store, sender, options, clock, NullLogger<NotificationRetryRunner>.Instance);
+                store, sender, options, clock, NullLogger<NotificationRetryRunner>.Instance, metrics);
 
             sender.FailNext();
             await dispatcher.DispatchAsync(
@@ -74,6 +78,31 @@ namespace CafeHub.UnitTests.Notifications.Application
         }
 
         [Fact]
+        public async Task Runner_WhenARetryFailsEmitsTheNotificationFailureCounter()
+        {
+            using var collector = new MetricCollector("cafehub.notifications.failed");
+            var store = new InMemoryNotificationAttemptStore();
+            var sender = new ScriptedNotificationSender();
+            var clock = new MutableTimeProvider(Now);
+            var options = new NotificationRetryOptions();
+            var dispatcher = new NotificationDispatcher(
+                store, sender, options, clock, NullLogger<NotificationDispatcher>.Instance, metrics);
+            var runner = new NotificationRetryRunner(
+                store, sender, options, clock, NullLogger<NotificationRetryRunner>.Instance, metrics);
+
+            sender.FailNext();
+            await dispatcher.DispatchAsync(
+                Message(), NotificationDedupeKeys.TenantReady(TenantId), CancellationToken.None);
+            clock.Advance(TimeSpan.FromMinutes(1));
+            sender.FailNext();
+            await runner.RunOnceAsync("worker-1", TimeSpan.FromMinutes(5), CancellationToken.None);
+
+            var measurements = collector.All("cafehub.notifications.failed");
+            Assert.Equal(2, measurements.Count);
+            Assert.All(measurements, measurement => Assert.Equal("TenantReady", measurement.Tags["kind"]));
+        }
+
+        [Fact]
         public async Task Runner_WithNoDueAttemptDoesNothing()
         {
             var store = new InMemoryNotificationAttemptStore();
@@ -84,7 +113,8 @@ namespace CafeHub.UnitTests.Notifications.Application
                 sender,
                 new NotificationRetryOptions(),
                 clock,
-                NullLogger<NotificationRetryRunner>.Instance);
+                NullLogger<NotificationRetryRunner>.Instance,
+                metrics);
 
             var attempt = NotificationAttempt.Create(
                 Guid.CreateVersion7(),

@@ -11,6 +11,7 @@ using CafeHub.Application.Tables.Queries;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Metrics;
 using CafeHub.Infrastructure.Persistence.Tenant;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -276,7 +277,8 @@ namespace CafeHub.UnitTests.Wifi
                     Vouchers,
                     new OrdersOptions(),
                     new FixedClock(),
-                    new FakeAuditWriter());
+                    new FakeAuditWriter(),
+                    new ApplicationMetrics());
         }
 
         private sealed class FakeSender(GuestQrContext context) : ISender

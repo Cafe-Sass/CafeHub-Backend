@@ -7,6 +7,8 @@ using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Contracts;
 using CafeHub.Domain.Tenants;
 using CafeHub.Domain.Tenants.Credentials;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Upgrades.Application
@@ -228,6 +230,7 @@ namespace CafeHub.UnitTests.Upgrades.Application
                 _unitOfWork,
                 _auditWriter,
                 new FixedTimeProvider(),
+                new ApplicationMetrics(),
                 _logger);
         }
 
@@ -583,6 +586,41 @@ namespace CafeHub.UnitTests.Upgrades.Application
                 CancellationToken.None);
 
             Assert.Equal(TenantSchemaUpgradeFailureCodes.Unexpected, _runStore.Run.FailureCode);
+        }
+
+        [Fact]
+        public async Task RunAsync_EmitsTheSucceededUpgradeOutcome()
+        {
+            using var collector = new MetricCollector("cafehub.tenant_upgrades.completed");
+            _tenantStore.Tenant = CreateTenant();
+            _runStore.Run = CreateRunningRun(_tenantStore.Tenant.Id);
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+
+            await CreateService().RunAsync(
+                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
+                CancellationToken.None);
+
+            var measurement = collector.Single("cafehub.tenant_upgrades.completed");
+            Assert.Equal(1, measurement.Value);
+            Assert.Equal("succeeded", measurement.Tags["outcome"]);
+        }
+
+        [Fact]
+        public async Task RunAsync_EmitsTheFailedUpgradeOutcome()
+        {
+            using var collector = new MetricCollector("cafehub.tenant_upgrades.completed");
+            _tenantStore.Tenant = CreateTenant();
+            _runStore.Run = CreateRunningRun(_tenantStore.Tenant.Id);
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+            _upgrader.UpgradeResult = Result.Failure<string?>(TenantSchemaUpgradeErrors.MigrationFailed());
+
+            await CreateService().RunAsync(
+                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
+                CancellationToken.None);
+
+            var measurement = collector.Single("cafehub.tenant_upgrades.completed");
+            Assert.Equal(1, measurement.Value);
+            Assert.Equal("failed", measurement.Tags["outcome"]);
         }
 
         [Fact]

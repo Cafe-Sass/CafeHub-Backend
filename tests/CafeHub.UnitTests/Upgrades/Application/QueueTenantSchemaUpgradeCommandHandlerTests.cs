@@ -10,6 +10,7 @@ using CafeHub.Application.Upgrades.Contracts;
 using CafeHub.Application.Upgrades.DTOs;
 using CafeHub.Domain.Tenants;
 using CafeHub.Domain.Tenants.Credentials;
+using CafeHub.Infrastructure.Metrics;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Upgrades.Application
@@ -183,6 +184,7 @@ namespace CafeHub.UnitTests.Upgrades.Application
                 _unitOfWork,
                 _auditWriter,
                 _timeProvider,
+                new ApplicationMetrics(),
                 new FakeLogger<TenantSchemaUpgradeService>());
         }
 

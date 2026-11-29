@@ -1,5 +1,7 @@
 using CafeHub.Application.Orders.Commands;
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Infrastructure.Metrics;
+using CafeHub.UnitTests.Metrics;
 
 namespace CafeHub.UnitTests.Orders
 {
@@ -48,8 +50,21 @@ namespace CafeHub.UnitTests.Orders
             Assert.Empty(result.Value);
         }
 
+        [Fact]
+        public async Task ExpiringOrdersEmitsTheNumberOfOrdersClosed()
+        {
+            using var collector = new MetricCollector("cafehub.orders.expired");
+            var store = new FakeOrderExpiryStore([OrderId, Guid.CreateVersion7()]);
+
+            await CreateHandler(store).Handle(new ExpireStaleOrdersCommand(BranchId, null), default);
+
+            var measurement = collector.Single("cafehub.orders.expired");
+            Assert.Equal(2, measurement.Value);
+            Assert.Empty(measurement.Tags);
+        }
+
         private static ExpireStaleOrdersCommandHandler CreateHandler(FakeOrderExpiryStore store) =>
-            new(store, new FixedClock(Now));
+            new(store, new FixedClock(Now), new ApplicationMetrics());
 
         private sealed class FixedClock(DateTimeOffset now) : TimeProvider
         {
