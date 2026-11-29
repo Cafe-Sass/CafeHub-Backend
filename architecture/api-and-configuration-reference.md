@@ -297,7 +297,7 @@ The menu import draft is an explicit, reviewed path from an uploaded image or PD
 
 ### Options added since the last delivery
 
-Defaults are the values in `src/CafeHub.WebApi/appsettings.template.json`; validation is enforced at startup by the binder named in the infrastructure project, so an invalid value stops the host instead of degrading at runtime.
+Defaults are the value in `src/CafeHub.WebApi/appsettings.template.json` where the key is present, otherwise the in-code default of the options class; validation is enforced at startup by the options binder, so an invalid value stops the host instead of degrading at runtime.
 
 | Section | Key | Default | Validation | Owning task |
 |---|---|---|---|---|
@@ -309,6 +309,9 @@ Defaults are the values in `src/CafeHub.WebApi/appsettings.template.json`; valid
 | `Ai:Insights` | `Provider` | `None` | Only `None`, which uses the deterministic rule-based cards; any other value fails startup until the AI service is published (TBD-22). | CFMD-478 (PR #178) |
 | `Ai:Discovery` | `Provider` | `None` | Only `None`, which always falls back to the guest menu keyword search; any other value fails startup (TBD-22). | CFMD-481 (PR #180) |
 | `Ai:MenuImport` | `Provider` | `None` | `None` (not-configured boundary) or `Fake` (deterministic local extraction); any other value fails startup (TBD-22). | CFMD-485 (PR #183) |
+| `Subscription` | `GraceDays` | `3` | Zero or greater; a non-integer value stops startup. | CFMD-463 (PR #167) |
+| `Subscription` | `SuspendedRetentionDays` | `90` | Zero or greater; a non-integer value stops startup. | CFMD-463 (PR #167) |
+| `Subscription` | `RenewalRequestLifetimeDays` | `7` | At least 1; a non-integer value stops startup. | CFMD-464 (PR #168) |
 
 ### Surfaces documented in this delivery
 
