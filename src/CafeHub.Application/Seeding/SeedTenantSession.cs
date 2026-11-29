@@ -27,5 +27,6 @@ namespace CafeHub.Application.Seeding
         Guid TenantId,
         Guid UserId,
         IReadOnlyCollection<string> Roles,
-        Guid? BranchId);
+        Guid? BranchId,
+        bool IsStaff = false);
 }
