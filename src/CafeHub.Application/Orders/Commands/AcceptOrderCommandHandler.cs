@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Messaging;
+using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Billing.Contracts;
@@ -22,7 +23,8 @@ namespace CafeHub.Application.Orders.Commands
         IStationScope stationScope,
         TimeProvider timeProvider,
         ITenantAuditWriter auditWriter,
-        IPrintJobQueue printJobs)
+        IPrintJobQueue printJobs,
+        IApplicationMetrics metrics)
         : ICommandHandler<AcceptOrderCommand, OrderDecisionResult>
     {
         private const string TargetType = "orders";
@@ -109,6 +111,8 @@ namespace CafeHub.Application.Orders.Commands
             {
                 return Result.Failure<OrderDecisionResult>(auditResult.Error!);
             }
+
+            metrics.OrderDecisionRecorded("accepted", now - order.SubmittedAt);
 
             return Result.Success(new OrderDecisionResult(
                 order.Id,
