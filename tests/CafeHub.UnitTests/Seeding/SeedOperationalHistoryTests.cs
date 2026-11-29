@@ -1,0 +1,98 @@
+using CafeHub.Application.Seeding;
+using CafeHub.Domain.Tenants;
+
+namespace CafeHub.UnitTests.Seeding
+{
+    public sealed class SeedOperationalHistoryTests
+    {
+        [Fact]
+        public async Task TheHistoryStep_CreatesEveryOrderStatusAndReconcilesClosedBills()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+
+            var result = await step.ExecuteAsync(CancellationToken.None);
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+            Assert.Equal(SeedStepStatus.Created, result.Value.Status);
+            Assert.Contains(nameof(OrderStatus.Accepted), fake.OrderStatuses);
+            Assert.Contains(nameof(OrderStatus.Rejected), fake.OrderStatuses);
+            Assert.Contains(nameof(OrderStatus.Expired), fake.OrderStatuses);
+
+            var closed = fake.AllBills
+                .Where(bill => bill.Status == nameof(BillStatus.Closed))
+                .ToArray();
+            Assert.NotEmpty(closed);
+            Assert.All(closed, bill => Assert.Equal(bill.Total, bill.Paid));
+            Assert.Equal(closed.Length, fake.ReceiptsCreated);
+
+            Assert.All(state.Cafes, cafe =>
+            {
+                Assert.NotEmpty(cafe.History.ConfirmedPayments);
+                Assert.False(string.IsNullOrWhiteSpace(cafe.History.GuestOrderReference));
+                Assert.False(string.IsNullOrWhiteSpace(cafe.History.GuestBillReference));
+            });
+        }
+
+        [Fact]
+        public async Task ASecondHistoryRun_CreatesNothingAndKeepsTheSameCounts()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+
+            var first = await step.ExecuteAsync(CancellationToken.None);
+            Assert.True(first.IsSuccess, first.Error?.Message);
+            var counts = (fake.OrdersCreated, fake.BillsCreated, fake.PaymentsCreated, fake.ReceiptsCreated);
+
+            var second = await step.ExecuteAsync(CancellationToken.None);
+
+            Assert.True(second.IsSuccess, second.Error?.Message);
+            Assert.Equal(SeedStepStatus.Exists, second.Value.Status);
+            Assert.Equal(
+                counts,
+                (fake.OrdersCreated, fake.BillsCreated, fake.PaymentsCreated, fake.ReceiptsCreated));
+        }
+
+        [Fact]
+        public async Task AnUnreachableOperationsState_IsReportedAsSkippedWithItsReason()
+        {
+            var clock = new SeedClock();
+            var state = new SeedRunState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOperationsHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+
+            var result = await step.ExecuteAsync(CancellationToken.None);
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+            Assert.Equal(SeedStepStatus.Skipped, result.Value.Status);
+            Assert.False(string.IsNullOrWhiteSpace(result.Value.Reason));
+            Assert.Contains("print connector", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("barista", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static SeedRunState CreateState()
+        {
+            var state = new SeedRunState();
+
+            foreach (var cafe in SeedDemoData.Cafes)
+            {
+                var cafeState = state.GetOrAddCafe(cafe.Slug, cafe.Name);
+                foreach (var name in new[] { "Latte", "Iced Latte", "Club Sandwich", "Cheesecake" })
+                {
+                    cafeState.Products.Add(new SeedProductState(
+                        Guid.NewGuid(),
+                        name,
+                        Guid.NewGuid(),
+                        70m,
+                        name == "Club Sandwich" ? "Kitchen" : "Bar"));
+                }
+            }
+
+            return state;
+        }
+    }
+}
