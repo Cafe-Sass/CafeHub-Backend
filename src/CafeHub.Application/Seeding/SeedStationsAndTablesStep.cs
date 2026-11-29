@@ -115,7 +115,8 @@ namespace CafeHub.Application.Seeding
                 foreach (var table in qrCodes.Value.OrderBy(item => item.Number))
                 {
                     var path = $"/t/{cafe.Slug}/q/{table.Code}";
-                    branchState.Tables.Add(new SeedTableSummary(table.Number, path, BuildUrl(path)));
+                    var (tablePath, tableUrl) = SeedUrls.Build(configuration, path);
+                    branchState.Tables.Add(new SeedTableSummary(table.Number, tablePath, tableUrl));
                 }
             }
 
@@ -158,15 +159,6 @@ namespace CafeHub.Application.Seeding
             }
 
             return Result.Success(changed);
-        }
-
-        private string BuildUrl(string path)
-        {
-            var baseUrl = configuration[SeedConfigurationKeys.PublicAppBaseUrlKey];
-
-            return Uri.TryCreate(baseUrl, UriKind.Absolute, out var origin)
-                ? new Uri(origin, path).AbsoluteUri
-                : path;
         }
     }
 }

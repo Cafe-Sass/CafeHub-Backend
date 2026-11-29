@@ -52,6 +52,10 @@ namespace CafeHub.Application.Seeding
 
         public List<string> WifiVoucherExamples { get; } = [];
 
+        public string? WifiQrPath { get; set; }
+
+        public string? WifiQrUrl { get; set; }
+
         public SeedBranchState GetOrAddBranch(string branchName, Guid branchId)
         {
             var branch = Branches.FirstOrDefault(

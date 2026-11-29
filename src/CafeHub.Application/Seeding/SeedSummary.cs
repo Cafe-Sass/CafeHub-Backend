@@ -13,6 +13,8 @@ namespace CafeHub.Application.Seeding
         string Name,
         IReadOnlyList<SeedAccountSummary> Accounts,
         IReadOnlyList<SeedBranchSummary> Branches,
+        string? WifiQrPath,
+        string? WifiQrUrl,
         IReadOnlyList<string> WifiVoucherExamples);
 
     public sealed record SeedAccountSummary(string Email, string Role);

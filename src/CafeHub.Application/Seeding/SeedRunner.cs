@@ -60,6 +60,8 @@ namespace CafeHub.Application.Seeding
                         cafe.Branches
                             .Select(branch => new SeedBranchSummary(branch.Name, branch.Tables.ToArray()))
                             .ToArray(),
+                        cafe.WifiQrPath,
+                        cafe.WifiQrUrl,
                         cafe.WifiVoucherExamples.ToArray()))
                     .ToArray());
             summaries.Record(summary);
