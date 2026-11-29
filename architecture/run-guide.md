@@ -107,6 +107,19 @@ It starts and listens (launch profile `http` binds `http://localhost:5088`). Loc
 
 The provisioning worker creates tenant databases and provisions cafes from approved onboarding requests. Run it from the host (it is a hosted service registered in `CafeHub.Infrastructure`). Run it twice with no duplicates to verify idempotency (see the final verification report for the observed result).
 
+## Development seed
+
+The development seed is opt-in, local only, and refuses to run in `Production` or against a database host that is not in the allow-list. Enable it with user secrets (no value is committed):
+
+```bash
+dotnet user-secrets set "Seed:Enabled" "true" --project src/CafeHub.WebApi
+dotnet user-secrets set "Seed:DemoPassword" "<demo-password>" --project src/CafeHub.WebApi
+```
+
+`Seed:DemoPassword` must satisfy the standard password policy and is returned only in the seed run's own response, never written to a log. `Seed:AllowedDatabaseHosts` defaults to `localhost`, `127.0.0.1`, `postgres`, and `host.docker.internal`; the `Host` of `ConnectionStrings:Master` must match one entry. `Seed:Profile` accepts only `Small`.
+
+Start the API, sign in as the Super Admin, and run `POST api/v1/admin/dev/seed`. The response is the run summary; `GET api/v1/admin/dev/seed/summary` returns the last completed run. Both endpoints return 404 while seeding is disabled, and neither returns a password except in the run response. Logs contain step names and counts only.
+
 ## Journey: admin login to a working cafe
 
 The real order of operations, from platform setup to a working tenant cafe:
