@@ -118,7 +118,13 @@ dotnet user-secrets set "Seed:DemoPassword" "<demo-password>" --project src/Cafe
 
 `Seed:DemoPassword` must satisfy the standard password policy and is returned only in the seed run's own response, never written to a log. `Seed:AllowedDatabaseHosts` defaults to `localhost`, `127.0.0.1`, `postgres`, and `host.docker.internal`; the `Host` of `ConnectionStrings:Master` must match one entry. `Seed:Profile` accepts only `Small`.
 
-Start the API, sign in as the Super Admin, and run `POST api/v1/admin/dev/seed`. The response is the run summary; `GET api/v1/admin/dev/seed/summary` returns the last completed run. Both endpoints return 404 while seeding is disabled, and neither returns a password except in the run response. Logs contain step names and counts only.
+Start the API, sign in as the Super Admin, and run `POST api/v1/admin/dev/seed`. The response is the run summary
+(`SeedRunResponse`: summary, demo password, and creation-only keys); `GET api/v1/admin/dev/seed/summary` returns the last
+completed run without secrets. Both endpoints return 404 while seeding is disabled. Logs contain step names and counts
+only. The run also needs `Provisioning:Worker:Enabled=true` and `Ai:MenuImport:Provider=Fake`, waits up to
+`Seed:ProvisioningTimeoutSeconds` per cafe, and fills menu, inventory, banners, and 14 days of operational history. The
+accounts, flows, compose notes, and volume reset are in `docs/seed-guide.md`; ready-made requests are in
+`docs/seed-requests.http`.
 
 ## Journey: admin login to a working cafe
 

@@ -1,0 +1,191 @@
+@host = http://localhost:5088
+@adminEmail = <super-admin-email>
+@adminPassword = <super-admin-password>
+@adminToken = <paste-the-admin-access-token>
+@slug = demo-nagma
+@tenantToken = <paste-the-owner-access-token>
+@tableCode = <paste-a-table-code-from-the-summary-qrPath>
+@branchId = <paste-a-branch-id-from-the-branch-list>
+@orderId = <paste-an-order-id-from-the-staff-feed>
+@billId = <paste-a-bill-id-from-the-bill-list>
+@billReference = <paste-a-guest-bill-reference-from-the-summary>
+@paymentId = <paste-a-confirmed-payment-id>
+
+### Admin login
+POST {{host}}/api/v1/admin/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Run the development seed
+POST {{host}}/api/v1/admin/dev/seed
+Authorization: Bearer {{adminToken}}
+
+### Read the last seed summary
+GET {{host}}/api/v1/admin/dev/seed/summary
+Authorization: Bearer {{adminToken}}
+
+### Tenant owner login
+POST {{host}}/t/{{slug}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "owner@{{slug}}.test",
+  "password": "<Seed:DemoPassword>"
+}
+
+### Guest menu for a table QR
+GET {{host}}/t/{{slug}}/api/v1/guest/qr/{{tableCode}}/menu
+
+### Guest order
+POST {{host}}/t/{{slug}}/api/v1/guest/orders
+Content-Type: application/json
+Idempotency-Key: seed-guide-order-1
+X-Guest-Device: seed-guide-device-1
+
+{
+  "code": "{{tableCode}}",
+  "serviceType": "DineIn",
+  "guestDisplayName": "Guide Guest",
+  "lines": [
+    {
+      "productId": "<paste-a-product-id>",
+      "sizeId": "<paste-a-size-id>",
+      "addonIds": [],
+      "quantity": 1,
+      "expectedUnitPrice": 70.00,
+      "expectedAddonPrices": []
+    }
+  ]
+}
+
+### Guest order status
+GET {{host}}/t/{{slug}}/api/v1/guest/orders/<paste-public-reference>
+
+### Staff order feed
+GET {{host}}/t/{{slug}}/api/v1/orders?branchId={{branchId}}&pageSize=20
+Authorization: Bearer {{tenantToken}}
+
+### Accept an order
+POST {{host}}/t/{{slug}}/api/v1/orders/{{orderId}}/accept
+Authorization: Bearer {{tenantToken}}
+
+### Reject an order
+POST {{host}}/t/{{slug}}/api/v1/orders/{{orderId}}/reject
+Authorization: Bearer {{tenantToken}}
+Content-Type: application/json
+
+{
+  "reason": "The item is unavailable."
+}
+
+### Bills
+GET {{host}}/t/{{slug}}/api/v1/bills?branchId={{branchId}}&pageSize=20
+Authorization: Bearer {{tenantToken}}
+
+### Cash payment
+POST {{host}}/t/{{slug}}/api/v1/bills/{{billId}}/payments/cash
+Authorization: Bearer {{tenantToken}}
+Content-Type: application/json
+Idempotency-Key: seed-guide-cash-1
+
+{
+  "amount": 70.00,
+  "orderId": null
+}
+
+### Close a bill
+POST {{host}}/t/{{slug}}/api/v1/bills/{{billId}}/close
+Authorization: Bearer {{tenantToken}}
+Content-Type: application/json
+
+{
+  "reason": "Paid in full."
+}
+
+### Guest InstaPay proof
+POST {{host}}/t/{{slug}}/api/v1/guest/bills/{{billReference}}/payment-proofs
+Content-Type: multipart/form-data; boundary=SeedBoundary
+Idempotency-Key: seed-guide-proof-1
+
+--SeedBoundary
+Content-Disposition: form-data; name="ClaimedAmount"
+
+70.00
+--SeedBoundary
+Content-Disposition: form-data; name="Note"
+
+Seed guide proof
+--SeedBoundary
+Content-Disposition: form-data; name="Image"; filename="proof.png"
+Content-Type: image/png
+
+< ./proof.png
+--SeedBoundary--
+
+### Confirm an InstaPay proof
+POST {{host}}/t/{{slug}}/api/v1/payments/{{paymentId}}/confirm
+Authorization: Bearer {{tenantToken}}
+Content-Type: application/json
+
+{
+  "amount": 70.00
+}
+
+### Reject an InstaPay proof
+POST {{host}}/t/{{slug}}/api/v1/payments/{{paymentId}}/reject
+Authorization: Bearer {{tenantToken}}
+Content-Type: application/json
+
+{
+  "reason": "The proof does not match the bill."
+}
+
+### Guest refund request
+POST {{host}}/t/{{slug}}/api/v1/guest/bills/{{billReference}}/refund-requests
+Content-Type: multipart/form-data; boundary=SeedBoundary
+Idempotency-Key: seed-guide-refund-1
+
+--SeedBoundary
+Content-Disposition: form-data; name="PaymentId"
+
+{{paymentId}}
+--SeedBoundary
+Content-Disposition: form-data; name="ClaimedAmount"
+
+70.00
+--SeedBoundary
+Content-Disposition: form-data; name="Reason"
+
+Wrong item
+--SeedBoundary
+Content-Disposition: form-data; name="Details"
+
+The guide sample refund.
+--SeedBoundary
+Content-Disposition: form-data; name="GuestDisplayName"
+
+Guide Guest
+--SeedBoundary--
+
+### Refund request queue
+GET {{host}}/t/{{slug}}/api/v1/refund-requests?branchId={{branchId}}&pageSize=20
+Authorization: Bearer {{tenantToken}}
+
+### WiFi guest page
+GET {{host}}/t/{{slug}}/api/v1/guest/wifi/<paste-the-wifi-code-from-the-summary>
+
+### Attendance history
+GET {{host}}/t/{{slug}}/api/v1/attendance?branchId={{branchId}}&pageSize=20
+Authorization: Bearer {{tenantToken}}
+
+### Print jobs
+GET {{host}}/t/{{slug}}/api/v1/branches/{{branchId}}/print-jobs
+Authorization: Bearer {{tenantToken}}
+
+### Dashboard
+GET {{host}}/t/{{slug}}/api/v1/dashboard?branchId={{branchId}}
+Authorization: Bearer {{tenantToken}}
