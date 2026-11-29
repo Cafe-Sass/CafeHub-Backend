@@ -26,6 +26,8 @@ namespace CafeHub.Application
             services.AddSingleton(OrdersOptionsBinder.Bind(configuration));
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
             services.AddSingleton(SeedOptionsBinder.Bind(configuration));
+            services.AddSingleton<SeedSummaryStore>();
+            services.AddScoped<SeedRunner>();
             services.AddScoped<InventoryAlertNotifier>();
             services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
             services.AddScoped<NotificationRetryRunner>();
