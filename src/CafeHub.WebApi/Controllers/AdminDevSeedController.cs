@@ -39,7 +39,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [Authorize(Policy = PlatformAuthorizationPolicies.SuperAdmin)]
-        public async Task<ActionResult<SeedSummary>> Run(CancellationToken cancellationToken)
+        public async Task<ActionResult<SeedRunResponse>> Run(CancellationToken cancellationToken)
         {
             if (!options.Enabled)
             {

@@ -9,6 +9,11 @@ namespace CafeHub.Application.Seeding
         public const string DatabaseHostNotAllowedCode = "Seed.DatabaseHostNotAllowed";
         public const string StepFailedCode = "Seed.StepFailed";
         public const string SummaryNotAvailableCode = "Seed.SummaryNotAvailable";
+        public const string RequestStateConflictCode = "Seed.RequestStateConflict";
+        public const string InvalidStateCode = "Seed.InvalidState";
+        public const string TenantNotReadyCode = "Seed.TenantNotReady";
+        public const string OwnerSignInFailedCode = "Seed.OwnerSignInFailed";
+        public const string ProvisioningTimedOutCode = "Seed.ProvisioningTimedOut";
 
         public static Error Disabled()
         {
@@ -37,6 +42,39 @@ namespace CafeHub.Application.Seeding
         public static Error SummaryNotAvailable()
         {
             return Error.NotFound(SummaryNotAvailableCode, "No development seed run has completed yet.");
+        }
+
+        public static Error RequestStateConflict(string email, object state)
+        {
+            return Error.Conflict(
+                RequestStateConflictCode,
+                $"The demo onboarding request for '{email}' is in state {state} and cannot reach the demo target state without deleting data.");
+        }
+
+        public static Error InvalidState(string message)
+        {
+            return Error.Failure(InvalidStateCode, message);
+        }
+
+        public static Error TenantNotReady(string slug)
+        {
+            return Error.Failure(
+                TenantNotReadyCode,
+                $"The demo cafe '{slug}' is not provisioned and active, so its tenant data cannot be seeded.");
+        }
+
+        public static Error OwnerSignInFailed(string email)
+        {
+            return Error.Failure(
+                OwnerSignInFailedCode,
+                $"The demo owner '{email}' could not sign in with Seed:DemoPassword, so the tenant session was not opened.");
+        }
+
+        public static Error ProvisioningTimedOut(string slug, TimeSpan timeout)
+        {
+            return Error.Failure(
+                ProvisioningTimedOutCode,
+                $"Provisioning for the demo cafe '{slug}' did not finish within {timeout.TotalSeconds:0} seconds. Ensure {SeedConfigurationKeys.ProvisioningWorkerEnabledPath} is true and the provisioning worker is running, then run the seed again.");
         }
     }
 }

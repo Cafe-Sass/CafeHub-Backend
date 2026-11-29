@@ -22,6 +22,7 @@ namespace CafeHub.UnitTests.Seeding
                 [SeedConfigurationKeys.EnabledPath] = "true",
                 [SeedConfigurationKeys.DemoPasswordPath] = ValidPassword,
                 [SeedConfigurationKeys.ProfilePath] = "Small",
+                [SeedConfigurationKeys.ProvisioningTimeoutSecondsPath] = "90",
                 [$"{SeedConfigurationKeys.AllowedDatabaseHostsPath}:0"] = " localhost ",
                 [$"{SeedConfigurationKeys.AllowedDatabaseHostsPath}:1"] = "postgres",
             });
@@ -31,6 +32,7 @@ namespace CafeHub.UnitTests.Seeding
             Assert.True(options.Enabled);
             Assert.Equal(ValidPassword, options.DemoPassword);
             Assert.Equal(SeedConfigurationKeys.SmallProfile, options.Profile);
+            Assert.Equal(90, options.ProvisioningTimeoutSeconds);
             Assert.Equal(new[] { "localhost", "postgres" }, options.AllowedDatabaseHosts);
         }
 
@@ -42,6 +44,9 @@ namespace CafeHub.UnitTests.Seeding
             Assert.False(options.Enabled);
             Assert.Null(options.DemoPassword);
             Assert.Equal(SeedConfigurationKeys.SmallProfile, options.Profile);
+            Assert.Equal(
+                SeedConfigurationKeys.DefaultProvisioningTimeoutSeconds,
+                options.ProvisioningTimeoutSeconds);
             Assert.Equal(SeedConfigurationKeys.DefaultAllowedDatabaseHosts, options.AllowedDatabaseHosts);
         }
 
@@ -135,6 +140,27 @@ namespace CafeHub.UnitTests.Seeding
             Assert.Contains(
                 exception.Problems,
                 problem => problem.Contains(SeedConfigurationKeys.EnabledPath, StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData("0")]
+        [InlineData("601")]
+        [InlineData("not-a-number")]
+        public void Bind_WithAnInvalidProvisioningTimeout_Throws(string timeout)
+        {
+            var configuration = CreateConfiguration(new Dictionary<string, string?>
+            {
+                [SeedConfigurationKeys.ProvisioningTimeoutSecondsPath] = timeout,
+            });
+
+            var exception = Assert.Throws<InvalidSeedConfigurationException>(
+                () => SeedOptionsBinder.Bind(configuration));
+
+            Assert.Contains(
+                exception.Problems,
+                problem => problem.Contains(
+                    SeedConfigurationKeys.ProvisioningTimeoutSecondsPath,
+                    StringComparison.Ordinal));
         }
 
         [Fact]

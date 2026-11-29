@@ -27,7 +27,16 @@ namespace CafeHub.Application
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
             services.AddSingleton(SeedOptionsBinder.Bind(configuration));
             services.AddSingleton<SeedSummaryStore>();
+            services.AddSingleton<SeedRunState>();
+            services.AddSingleton<SeedTenantSession>();
             services.AddScoped<SeedRunner>();
+            services.AddScoped<ISeedCafeSessionFactory, SeedCafeSessionFactory>();
+            services.AddScoped<ISeedProvisioningWaiter, SeedProvisioningWaiter>();
+            services.AddScoped<ISeedStep, SeedPlansStep>();
+            services.AddScoped<ISeedStep, SeedOnboardingRequestsStep>();
+            services.AddScoped<ISeedStep, SeedCafeFoundationStep>();
+            services.AddScoped<ISeedStep, SeedStationsAndTablesStep>();
+            services.AddScoped<ISeedStep, SeedCafeSettingsStep>();
             services.AddScoped<InventoryAlertNotifier>();
             services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
             services.AddScoped<NotificationRetryRunner>();

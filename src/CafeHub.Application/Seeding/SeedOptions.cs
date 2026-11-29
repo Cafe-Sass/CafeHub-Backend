@@ -13,6 +13,9 @@ namespace CafeHub.Application.Seeding
         public IReadOnlyList<string> AllowedDatabaseHosts { get; set; } =
             SeedConfigurationKeys.DefaultAllowedDatabaseHosts;
 
+        public int ProvisioningTimeoutSeconds { get; set; } =
+            SeedConfigurationKeys.DefaultProvisioningTimeoutSeconds;
+
         public IReadOnlyList<string> Validate()
         {
             var problems = new List<string>();
@@ -21,6 +24,12 @@ namespace CafeHub.Application.Seeding
             {
                 problems.Add(
                     $"{SeedConfigurationKeys.ProfilePath} must be '{SeedConfigurationKeys.SmallProfile}'.");
+            }
+
+            if (ProvisioningTimeoutSeconds is < 1 or > 600)
+            {
+                problems.Add(
+                    $"{SeedConfigurationKeys.ProvisioningTimeoutSecondsPath} must be between 1 and 600.");
             }
 
             if (Enabled && AllowedDatabaseHosts.Count == 0)

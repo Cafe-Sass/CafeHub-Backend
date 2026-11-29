@@ -8,9 +8,10 @@ namespace CafeHub.Application.Seeding
         SeedOptions options,
         SeedClock clock,
         SeedSummaryStore summaries,
+        SeedRunState state,
         ILogger<SeedRunner> logger)
     {
-        public async Task<Result<SeedSummary>> RunAsync(
+        public async Task<Result<SeedRunResponse>> RunAsync(
             string environmentName,
             string? masterConnectionString,
             CancellationToken cancellationToken)
@@ -18,8 +19,10 @@ namespace CafeHub.Application.Seeding
             var guard = SeedGuard.Validate(options, environmentName, masterConnectionString);
             if (guard.IsFailure)
             {
-                return Result.Failure<SeedSummary>(guard.Error!);
+                return Result.Failure<SeedRunResponse>(guard.Error!);
             }
+
+            state.Reset();
 
             var startedAt = clock.GetUtcNow();
             using var scope = clock.BeginScope(startedAt);
@@ -34,7 +37,7 @@ namespace CafeHub.Application.Seeding
                         "Seed step {Step} failed; later steps were not run.",
                         step.Name);
 
-                    return Result.Failure<SeedSummary>(
+                    return Result.Failure<SeedRunResponse>(
                         SeedErrors.StepFailed(step.Name, result.Error!.Message));
                 }
 
@@ -45,7 +48,22 @@ namespace CafeHub.Application.Seeding
                     result.Value.Status);
             }
 
-            var summary = new SeedSummary(startedAt, clock.GetUtcNow(), stepReports);
+            var summary = new SeedSummary(
+                startedAt,
+                clock.GetUtcNow(),
+                stepReports,
+                state.Cafes
+                    .Select(cafe => new SeedCafeSummary(
+                        cafe.Slug,
+                        cafe.Name,
+                        cafe.Accounts.ToArray(),
+                        cafe.Branches
+                            .Select(branch => new SeedBranchSummary(branch.Name, branch.Tables.ToArray()))
+                            .ToArray(),
+                        cafe.WifiQrPath,
+                        cafe.WifiQrUrl,
+                        cafe.WifiVoucherExamples.ToArray()))
+                    .ToArray());
             summaries.Record(summary);
 
             logger.LogInformation(
@@ -54,7 +72,10 @@ namespace CafeHub.Application.Seeding
                 stepReports.Count(report => report.Status == SeedStepStatus.Exists),
                 stepReports.Count(report => report.Status == SeedStepStatus.Skipped));
 
-            return Result.Success(summary);
+            return Result.Success(new SeedRunResponse(
+                summary,
+                options.DemoPassword!,
+                state.Secrets.ToArray()));
         }
     }
 }
