@@ -30,7 +30,26 @@ namespace CafeHub.Application.Seeding
             var stepReports = new List<SeedStepReport>();
             foreach (var step in steps)
             {
-                var result = await step.ExecuteAsync(cancellationToken);
+                Result<SeedStepOutcome> result;
+                try
+                {
+                    result = await step.ExecuteAsync(cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(
+                        "Seed step {Step} failed unexpectedly ({ExceptionType}).",
+                        step.Name,
+                        exception.GetType().Name);
+
+                    return Result.Failure<SeedRunResponse>(
+                        SeedErrors.StepFailed(step.Name, "An unexpected error occurred."));
+                }
+
                 if (result.IsFailure)
                 {
                     logger.LogError(

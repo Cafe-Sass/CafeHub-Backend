@@ -89,6 +89,33 @@ namespace CafeHub.UnitTests.Seeding
         }
 
         [Fact]
+        public async Task AnUnexpectedStepException_ReturnsASafeSeedStepFailureAndStopsLaterSteps()
+        {
+            var failing = new ThrowingStep(
+                "failing",
+                new InvalidOperationException("Host=db;Password=secret;insert failed"));
+            var later = new DelegateStep("later", () => Result.Success(SeedStepOutcome.Created()));
+            var logger = new RecordingLogger<SeedRunner>();
+            var runner = CreateRunner(new ISeedStep[] { failing, later }, logger: logger);
+
+            var result = await runner.RunAsync("Development", ConnectionString, CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(SeedErrors.StepFailedCode, result.Error!.Code);
+            Assert.Contains("failing", result.Error.Message, StringComparison.Ordinal);
+            Assert.Contains("unexpected error", result.Error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Password", result.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Host=", result.Error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("insert failed", result.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(1, failing.Executions);
+            Assert.Equal(0, later.Executions);
+            Assert.DoesNotContain(
+                logger.Messages,
+                message => message.Contains("Password", StringComparison.Ordinal)
+                    || message.Contains("Host=", StringComparison.Ordinal));
+        }
+
+        [Fact]
         public async Task ASuccessfulRun_ReportsEachStepAndRecordsTheSummary()
         {
             var created = new DelegateStep("created", () => Result.Success(SeedStepOutcome.Created()));
@@ -198,6 +225,20 @@ namespace CafeHub.UnitTests.Seeding
                 Executions++;
 
                 return Task.FromResult(execute());
+            }
+        }
+
+        private sealed class ThrowingStep(string name, Exception exception) : ISeedStep
+        {
+            public int Executions { get; private set; }
+
+            public string Name { get; } = name;
+
+            public Task<Result<SeedStepOutcome>> ExecuteAsync(CancellationToken cancellationToken)
+            {
+                Executions++;
+
+                return Task.FromException<Result<SeedStepOutcome>>(exception);
             }
         }
 
