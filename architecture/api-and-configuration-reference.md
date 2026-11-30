@@ -432,6 +432,10 @@ history is written through the existing use cases under the seed clock, and the 
 `Seed:ProvisioningTimeoutSeconds` per cafe for the provisioning worker. The full operator walkthrough is in
 `docs/seed-guide.md`; sample requests are in `docs/seed-requests.http`.
 
+A step that throws unexpectedly fails the run with `Seed.StepFailed`, stops the remaining steps, and reports only a
+generic reason; the step name and exception type are logged server-side, while exception messages, SQL text, database
+names, connection strings and credentials are neither logged by that path nor returned to the caller.
+
 ### Worker, retry, and lockout options
 
 These options are bound by their own options classes with in-code defaults; they are not listed in `src/CafeHub.WebApi/appsettings.template.json`, so an operator sets them only when the default must change. Every binder validates its section at startup and stops the host on an invalid value.
