@@ -6,6 +6,8 @@ namespace CafeHub.Application.Seeding
     {
         public bool Enabled { get; set; }
 
+        public bool AllowInProduction { get; set; }
+
         public string? DemoPassword { get; set; }
 
         public string Profile { get; set; } = SeedConfigurationKeys.SmallProfile;
