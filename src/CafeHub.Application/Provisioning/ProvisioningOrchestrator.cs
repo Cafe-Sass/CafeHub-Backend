@@ -1,3 +1,4 @@
+using System.Text;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
@@ -425,15 +426,70 @@ namespace CafeHub.Application.Provisioning
             Error error,
             CancellationToken cancellationToken)
         {
-            auditWriter.Write(new PlatformAuditEntry
+            try
             {
-                ActorKind = PlatformAuditActorKind.System,
-                Action = "tenant.provisioning.failed",
-                TargetType = "tenant",
-                TargetId = job.TenantId,
-                Outcome = PlatformAuditOutcome.Failed,
-                Reason = error.Code,
-            });
+                auditWriter.Write(new PlatformAuditEntry
+                {
+                    ActorKind = PlatformAuditActorKind.System,
+                    Action = "tenant.provisioning.failed",
+                    TargetType = "tenant",
+                    TargetId = job.TenantId,
+                    Outcome = PlatformAuditOutcome.Failed,
+                    Reason = AuditReason(error.Code),
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    "The failure audit for tenant {TenantId} could not be written ({ExceptionType}).",
+                    job.TenantId,
+                    exception.GetType().Name);
+            }
+        }
+
+        private static string AuditReason(string errorCode)
+        {
+            if (string.IsNullOrWhiteSpace(errorCode)
+                || errorCode.Any(character =>
+                    !char.IsAsciiLetterOrDigit(character)
+                    && character is not ('.' or '_' or '-')))
+            {
+                return "provisioning_failed";
+            }
+
+            var builder = new StringBuilder(errorCode.Length);
+            foreach (var character in errorCode)
+            {
+                if (character is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')
+                {
+                    builder.Append(character);
+                }
+                else if (character is >= 'A' and <= 'Z')
+                {
+                    builder.Append(char.ToLowerInvariant(character));
+                }
+                else
+                {
+                    builder.Append('_');
+                }
+            }
+
+            var reason = builder.ToString().Trim('_');
+            if (reason.Length == 0)
+            {
+                return "provisioning_failed";
+            }
+
+            if (reason[0] is < 'a' or > 'z')
+            {
+                reason = $"provisioning_{reason}";
+            }
+
+            return reason.Length <= 64 ? reason : reason[..64];
         }
 
         private static bool leaseStillValid(ProvisioningJob job, DateTimeOffset now)

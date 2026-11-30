@@ -302,9 +302,15 @@ namespace CafeHub.UnitTests.Provisioning.Application
         private sealed class FakeAuditWriter : IPlatformAuditWriter
         {
             public List<PlatformAuditEntry> Entries { get; } = [];
+            public Exception? FailureToThrow { get; set; }
 
             public void Write(PlatformAuditEntry entry)
             {
+                if (FailureToThrow is not null)
+                {
+                    throw FailureToThrow;
+                }
+
                 Entries.Add(entry);
             }
         }
@@ -639,7 +645,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
             Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_migrationstateunknown");
             Assert.Contains(_logger.Entries, entry =>
                 entry.Level == LogLevel.Warning
                 && entry.Message.Contains(TenantId.ToString(), StringComparison.Ordinal)
@@ -663,7 +669,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
             Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_migrationstateunknown");
         }
 
         [Fact]
@@ -682,7 +688,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(ProvisioningErrors.SchemaNotReadyCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_schemanotready");
             Assert.Equal(TenantMigrationStage.Provisioning, _migrationApplicator.PlannedStage);
         }
 
@@ -703,7 +709,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(0, _unitOfWork.BeginCount);
             Assert.Equal(0, _unitOfWork.CommitCount);
-            Assert.Equal(ProvisioningErrors.SchemaNotReadyCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_schemanotready");
             Assert.Equal("cafehub_tenant_my_cafe", Assert.Single(_migrationApplicator.PlannedDatabases));
         }
 
@@ -723,7 +729,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_migrationstateunknown");
             Assert.DoesNotContain(_logger.Entries, entry =>
                 entry.Message.Contains("Password=", StringComparison.Ordinal)
                 || entry.Message.Contains("Host=", StringComparison.Ordinal));
@@ -747,7 +753,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(0, _unitOfWork.CommitCount);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
-            Assert.Equal(ProvisioningErrors.MigrationFailedCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_migrationfailed");
         }
 
         [Fact]
@@ -766,12 +772,79 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.Job!.Status);
             Assert.Equal(3, _attemptStore.Attempts.Count);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
-            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+            AssertValidAuditReason("provisioning_migrationstateunknown");
+        }
+
+        [Fact]
+        public async Task FailureAuditReason_ReplacesFreeTextErrorCodesWithTheGenericMachineCode()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _schemaInitializer.Result = Result.Failure(
+                Error.Failure("Bad reason: Host=db;Password=secret!", "free text is not a reason code"));
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            var reason = FailedAuditReason();
+            Assert.Matches("^[a-z][a-z0-9_]{0,63}$", reason);
+            Assert.Equal("provisioning_failed", reason);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+        }
+
+        [Fact]
+        public async Task AuditWriterFailure_DoesNotMaskTheProvisioningFailure()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.FailureToThrow = new InvalidOperationException("read failed");
+            _auditWriter.FailureToThrow = new InvalidOperationException("audit store unavailable");
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Empty(_auditWriter.Entries);
+            Assert.Contains(_logger.Entries, entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains(TenantId.ToString(), StringComparison.Ordinal)
+                && entry.Message.Contains("InvalidOperationException", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task AuditWriterFailure_AtMaxAttempts_StillFailsTheJob()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _databaseCreator.Result = Result.Failure<TenantDatabaseInfo>(ProvisioningErrors.EnsureDatabaseFailed());
+            _auditWriter.FailureToThrow = new InvalidOperationException("audit store unavailable");
+            _retryOptions = new ProvisioningRetryOptions { MaxAttempts = 1, BaseSeconds = 30, MaxSeconds = 900 };
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.Job!.Status);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Single(_attemptStore.Attempts);
+            Assert.Empty(_auditWriter.Entries);
         }
 
         private string FailedAuditReason()
         {
             return _auditWriter.Entries.Last(entry => entry.Action == "tenant.provisioning.failed").Reason!;
+        }
+
+        private void AssertValidAuditReason(string expected)
+        {
+            var reason = FailedAuditReason();
+            Assert.Matches("^[a-z][a-z0-9_]{0,63}$", reason);
+            Assert.Equal(expected, reason);
         }
 
         [Fact]

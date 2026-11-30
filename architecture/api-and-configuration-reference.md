@@ -432,6 +432,10 @@ history is written through the existing use cases under the seed clock, and the 
 `Seed:ProvisioningTimeoutSeconds` per cafe for the provisioning worker. The full operator walkthrough is in
 `docs/seed-guide.md`; sample requests are in `docs/seed-requests.http`.
 
+A step that throws unexpectedly fails the run with `Seed.StepFailed`, stops the remaining steps, and reports only a
+generic reason; the step name and exception type are logged server-side, while exception messages, SQL text, database
+names, connection strings and credentials are neither logged by that path nor returned to the caller.
+
 ### Worker, retry, and lockout options
 
 These options are bound by their own options classes with in-code defaults; they are not listed in `src/CafeHub.WebApi/appsettings.template.json`, so an operator sets them only when the default must change. Every binder validates its section at startup and stops the host on an invalid value.
@@ -465,6 +469,8 @@ These options are bound by their own options classes with in-code defaults; they
 With `Notifications:Worker:Enabled`, `Provisioning:Worker:Enabled`, and `Upgrades:Worker:Enabled` all defaulting to `false`, a plain `dotnet run` serves requests only; a background worker is opted into per host. Run each worker in at most one host per environment unless the lease-based claim is the intended scaling mechanism.
 
 Provisioning runs `EnsureDatabase`, `InitializeSchema`, then the ready transition. The ready transition reads the applied migration history from the tenant database, rejects an unreadable or empty history with `Provisioning.MigrationStateUnknown`, and rejects a migration plan that is inconsistent or behind the provisioning target with `Provisioning.SchemaNotReady`. In both cases the tenant stays out of `Active`, the job is retried or failed by the existing retry policy, and the failure is audited. A tenant becomes `Active` only after the actual latest applied migration is recorded on `TenantDatabase.SchemaMigrationId`. The two provisioning admin connection strings may differ in database and credentials, but their host and port must match; a mismatch fails provisioning configuration without echoing either connection string.
+
+A provisioning failure audit stores a normalized lowercase machine reason derived from the error code (for example `provisioning_migrationfailed`), never exception text; a code that is not machine-shaped is replaced with `provisioning_failed`. An audit-write failure is logged with the tenant id and exception type and does not replace the job's retry/failure state or the original provisioning error.
 
 ### Media storage
 
