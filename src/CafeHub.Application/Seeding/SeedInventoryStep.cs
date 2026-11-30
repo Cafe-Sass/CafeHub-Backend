@@ -167,44 +167,49 @@ namespace CafeHub.Application.Seeding
                     return Result.Failure<bool>(movements.Error!);
                 }
 
-                if (movements.Value.Items.Count > 0)
+                if (!movements.Value.Items.Any(
+                    movement => movement.Type == StockMovementType.Consume.ToString()))
                 {
-                    continue;
-                }
-
-                var consumed = await session.Sender.Send(
-                    new RecordStockMovementCommand
+                    var consumed = await session.Sender.Send(
+                        new RecordStockMovementCommand
+                        {
+                            BranchId = mainBranch.Id,
+                            ItemId = itemId,
+                            Type = StockMovementType.Consume,
+                            Quantity = 1m,
+                            Reason = "Demo consumption",
+                            IdempotencyKey = $"seed-move-consume-{cafe.Slug}-{definition.Key}",
+                        },
+                        cancellationToken);
+                    if (consumed.IsFailure)
                     {
-                        BranchId = mainBranch.Id,
-                        ItemId = itemId,
-                        Type = StockMovementType.Consume,
-                        Quantity = 1m,
-                        Reason = "Demo consumption",
-                        IdempotencyKey = $"seed-move-consume-{cafe.Slug}-{definition.Key}",
-                    },
-                    cancellationToken);
-                if (consumed.IsFailure)
-                {
-                    return Result.Failure<bool>(consumed.Error!);
+                        return Result.Failure<bool>(consumed.Error!);
+                    }
+
+                    changed = true;
                 }
 
-                var wasted = await session.Sender.Send(
-                    new RecordStockMovementCommand
+                if (!movements.Value.Items.Any(
+                    movement => movement.Type == StockMovementType.Waste.ToString()))
+                {
+                    var wasted = await session.Sender.Send(
+                        new RecordStockMovementCommand
+                        {
+                            BranchId = mainBranch.Id,
+                            ItemId = itemId,
+                            Type = StockMovementType.Waste,
+                            Quantity = 0.5m,
+                            Reason = "Demo waste",
+                            IdempotencyKey = $"seed-move-waste-{cafe.Slug}-{definition.Key}",
+                        },
+                        cancellationToken);
+                    if (wasted.IsFailure)
                     {
-                        BranchId = mainBranch.Id,
-                        ItemId = itemId,
-                        Type = StockMovementType.Waste,
-                        Quantity = 0.5m,
-                        Reason = "Demo waste",
-                        IdempotencyKey = $"seed-move-waste-{cafe.Slug}-{definition.Key}",
-                    },
-                    cancellationToken);
-                if (wasted.IsFailure)
-                {
-                    return Result.Failure<bool>(wasted.Error!);
-                }
+                        return Result.Failure<bool>(wasted.Error!);
+                    }
 
-                changed = true;
+                    changed = true;
+                }
             }
 
             var alerts = await session.Sender.Send(
