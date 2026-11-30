@@ -305,6 +305,27 @@ namespace CafeHub.Application.Provisioning
                 return Result.Failure(ProvisioningErrors.MigrationStateUnknown());
             }
 
+            var planResult = await migrationApplicator.PlanAsync(
+                databaseName,
+                TenantMigrationStage.Provisioning,
+                cancellationToken);
+            if (planResult.IsFailure)
+            {
+                logger.LogWarning(
+                    "The schema of tenant {TenantId} could not be verified ({ErrorCode}).",
+                    tenant.Id,
+                    planResult.Error!.Code);
+                return Result.Failure(ProvisioningErrors.SchemaNotReady());
+            }
+
+            if (planResult.Value!.PendingMigrationIds.Count > 0)
+            {
+                logger.LogWarning(
+                    "The schema of tenant {TenantId} is behind the provisioning target.",
+                    tenant.Id);
+                return Result.Failure(ProvisioningErrors.SchemaNotReady());
+            }
+
             var tenantDatabase = await tenantDatabaseStore.FindByTenantIdAsync(
                 tenant.Id,
                 cancellationToken);
