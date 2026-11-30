@@ -453,6 +453,14 @@ namespace CafeHub.Application.Provisioning
 
         private static string AuditReason(string errorCode)
         {
+            if (string.IsNullOrWhiteSpace(errorCode)
+                || errorCode.Any(character =>
+                    !char.IsAsciiLetterOrDigit(character)
+                    && character is not ('.' or '_' or '-')))
+            {
+                return "provisioning_failed";
+            }
+
             var builder = new StringBuilder(errorCode.Length);
             foreach (var character in errorCode)
             {

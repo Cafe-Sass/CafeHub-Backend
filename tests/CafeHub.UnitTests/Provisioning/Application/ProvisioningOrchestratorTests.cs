@@ -776,7 +776,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
         }
 
         [Fact]
-        public async Task FailureAuditReason_NormalizesFreeTextErrorCodesToAValidMachineCode()
+        public async Task FailureAuditReason_ReplacesFreeTextErrorCodesWithTheGenericMachineCode()
         {
             _tenantStore.Tenant = CreateTenant();
             _jobStore.Job = CreateJobWithLease();
@@ -789,9 +789,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
 
             var reason = FailedAuditReason();
             Assert.Matches("^[a-z][a-z0-9_]{0,63}$", reason);
-            Assert.DoesNotContain("Password", reason, StringComparison.Ordinal);
-            Assert.DoesNotContain("Host", reason, StringComparison.Ordinal);
-            Assert.DoesNotContain(" ", reason, StringComparison.Ordinal);
+            Assert.Equal("provisioning_failed", reason);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
         }

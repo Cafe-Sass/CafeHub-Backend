@@ -470,7 +470,7 @@ With `Notifications:Worker:Enabled`, `Provisioning:Worker:Enabled`, and `Upgrade
 
 Provisioning runs `EnsureDatabase`, `InitializeSchema`, then the ready transition. The ready transition reads the applied migration history from the tenant database, rejects an unreadable or empty history with `Provisioning.MigrationStateUnknown`, and rejects a migration plan that is inconsistent or behind the provisioning target with `Provisioning.SchemaNotReady`. In both cases the tenant stays out of `Active`, the job is retried or failed by the existing retry policy, and the failure is audited. A tenant becomes `Active` only after the actual latest applied migration is recorded on `TenantDatabase.SchemaMigrationId`. The two provisioning admin connection strings may differ in database and credentials, but their host and port must match; a mismatch fails provisioning configuration without echoing either connection string.
 
-A provisioning failure audit stores a normalized lowercase machine reason derived from the error code (for example `provisioning_migrationfailed`), never exception text. An audit-write failure is logged with the tenant id and exception type and does not replace the job's retry/failure state or the original provisioning error.
+A provisioning failure audit stores a normalized lowercase machine reason derived from the error code (for example `provisioning_migrationfailed`), never exception text; a code that is not machine-shaped is replaced with `provisioning_failed`. An audit-write failure is logged with the tenant id and exception type and does not replace the job's retry/failure state or the original provisioning error.
 
 ### Media storage
 
