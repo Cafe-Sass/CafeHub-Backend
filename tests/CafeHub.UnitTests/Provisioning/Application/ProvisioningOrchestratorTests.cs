@@ -215,6 +215,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public Exception? FailureToThrow { get; set; }
             public bool PlanHasPendingMigrations { get; set; }
             public Result<TenantMigrationPlan>? PlanResult { get; set; }
+            public Exception? PlanFailureToThrow { get; set; }
             public TenantMigrationStage? PlannedStage { get; private set; }
             public List<string> ReadDatabases { get; } = [];
             public List<string> PlannedDatabases { get; } = [];
@@ -242,6 +243,11 @@ namespace CafeHub.UnitTests.Provisioning.Application
             {
                 PlannedStage = stage;
                 PlannedDatabases.Add(databaseName);
+
+                if (PlanFailureToThrow is not null)
+                {
+                    throw PlanFailureToThrow;
+                }
 
                 if (PlanResult is not null)
                 {
@@ -699,6 +705,28 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(0, _unitOfWork.CommitCount);
             Assert.Equal(ProvisioningErrors.SchemaNotReadyCode, FailedAuditReason());
             Assert.Equal("cafehub_tenant_my_cafe", Assert.Single(_migrationApplicator.PlannedDatabases));
+        }
+
+        [Fact]
+        public async Task SchemaPlanReadFailure_KeepsTheTenantNotActiveAndFailsWithUnknownState()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.PlanFailureToThrow = new InvalidOperationException(
+                "Host=db;Password=secret;plan failed");
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Null(_databaseStore.Database!.SchemaMigrationId);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+            Assert.DoesNotContain(_logger.Entries, entry =>
+                entry.Message.Contains("Password=", StringComparison.Ordinal)
+                || entry.Message.Contains("Host=", StringComparison.Ordinal));
         }
 
         [Fact]

@@ -305,17 +305,17 @@ namespace CafeHub.Application.Provisioning
                 return Result.Failure(ProvisioningErrors.MigrationStateUnknown());
             }
 
-            var planResult = await migrationApplicator.PlanAsync(
-                databaseName,
-                TenantMigrationStage.Provisioning,
-                cancellationToken);
+            var planResult = await PlanProvisioningAsync(databaseName, tenant, cancellationToken);
             if (planResult.IsFailure)
             {
                 logger.LogWarning(
                     "The schema of tenant {TenantId} could not be verified ({ErrorCode}).",
                     tenant.Id,
                     planResult.Error!.Code);
-                return Result.Failure(ProvisioningErrors.SchemaNotReady());
+                return Result.Failure(
+                    planResult.Error!.Code == ProvisioningErrors.MigrationStateUnknownCode
+                        ? planResult.Error!
+                        : ProvisioningErrors.SchemaNotReady());
             }
 
             if (planResult.Value!.PendingMigrationIds.Count > 0)
@@ -338,6 +338,32 @@ namespace CafeHub.Application.Provisioning
             await tenantDatabaseStore.UpdateAsync(tenantDatabase, cancellationToken);
 
             return Result.Success();
+        }
+
+        private async Task<Result<TenantMigrationPlan>> PlanProvisioningAsync(
+            string databaseName,
+            Tenant tenant,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await migrationApplicator.PlanAsync(
+                    databaseName,
+                    TenantMigrationStage.Provisioning,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    "The schema plan of tenant {TenantId} could not be read ({ExceptionType}).",
+                    tenant.Id,
+                    exception.GetType().Name);
+                return Result.Failure<TenantMigrationPlan>(ProvisioningErrors.MigrationStateUnknown());
+            }
         }
 
         private async Task RequestReadinessNotificationAsync(
