@@ -646,6 +646,46 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
         }
 
+        [Fact]
+        public async Task SchemaInitializerFailure_DoesNotReadTheMigrationStateOrActivateTheTenant()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _schemaInitializer.Result = Result.Failure(ProvisioningErrors.MigrationFailed());
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Empty(_migrationApplicator.ReadDatabases);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(0, _unitOfWork.CommitCount);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Equal(ProvisioningErrors.MigrationFailedCode, FailedAuditReason());
+        }
+
+        [Fact]
+        public async Task UnexpectedLatestMigrationFailure_AtMaxAttempts_FailsTheJobWithoutActivatingTheTenant()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.FailureToThrow = new InvalidOperationException("unexpected");
+            _retryOptions = new ProvisioningRetryOptions { MaxAttempts = 1, BaseSeconds = 30, MaxSeconds = 900 };
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.Job!.Status);
+            Assert.Equal(3, _attemptStore.Attempts.Count);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+        }
+
         private string FailedAuditReason()
         {
             return _auditWriter.Entries.Last(entry => entry.Action == "tenant.provisioning.failed").Reason!;
