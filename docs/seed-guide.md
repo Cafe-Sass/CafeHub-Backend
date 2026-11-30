@@ -1,6 +1,6 @@
 # Development seed guide
 
-The development seed fills a local environment with two realistic demo cafes and enough history to exercise every screen. It is opt-in, never runs in `Production`, and never deletes data.
+The development seed fills an environment with two realistic demo cafes and enough history to exercise every screen. It is opt-in, never deletes data, and runs in `Production` only through an explicit configuration opt-in.
 
 ## What the run creates
 
@@ -58,6 +58,52 @@ The response is `SeedRunResponse`:
 
 The run waits up to `Seed:ProvisioningTimeoutSeconds` (default 60) per cafe. If provisioning does not finish, the step stops with a message naming `Provisioning:Worker:Enabled`.
 
+## Running in a Production-named pre-launch environment
+
+Our current MonsterASP shared/demo environment runs with `ASPNETCORE_ENVIRONMENT=Production`. That name is kept because it is how the deployed application is configured; it is not the final live business environment. The seed still has to be refused by default in `Production`, so the refusal has an explicit opt-in:
+
+```text
+Seed:AllowInProduction
+```
+
+Environment variable:
+
+```text
+Seed__AllowInProduction
+```
+
+Default: `false`.
+
+The seed runs only when every condition holds:
+
+1. `Seed:Enabled=true`.
+2. The environment is not `Production`, **or** `Seed:AllowInProduction=true`.
+3. The `Host` in `ConnectionStrings:Master` is listed in `Seed:AllowedDatabaseHosts`.
+4. The caller is a Super Admin and the request reaches the endpoint.
+
+`Seed:AllowInProduction` is deliberately not implied by `Seed:Enabled`, and it does not change any other environment behaviour. Keep it `false` in Development, Staging, and the future real Production.
+
+To enable it for the MonsterASP demo environment, set these values in the hosting configuration (values are examples only):
+
+```text
+Seed__Enabled=true
+Seed__AllowInProduction=true
+Seed__DemoPassword=<secure-demo-password>
+Seed__Profile=Small
+Seed__AllowedDatabaseHosts__0=<master-db-host>
+```
+
+`Seed__AllowedDatabaseHosts__0` must be the real host from the Master connection string; the default list only contains local hosts. The full MonsterASP checklist is in `docs/monster-deployment-configuration.md`.
+
+After the run completes, keep the generated demo data and turn the endpoints off again:
+
+```text
+Seed__Enabled=false
+Seed__AllowInProduction=false
+```
+
+Disabling `Seed:Enabled` makes `POST /api/v1/admin/dev/seed` and `GET /api/v1/admin/dev/seed/summary` return 404 again. The seeded rows already written stay in the database; disabling the seed never deletes them. `Seed:DemoPassword` may stay configured because it is only read by the seed, but it can be removed from the host once the demo accounts no longer need password resets through the seed flow.
+
 ## Run in compose
 
 This repository does not ship a `Dockerfile` or `docker-compose.yml` at this commit, so the backend compose stack is owned by the environment that runs it. In that stack, set these environment variables on the API service (`__` is the configuration separator):
@@ -70,6 +116,8 @@ Public__AppBaseUrl=<public app origin>
 Provisioning__Worker__Enabled=true
 Ai__MenuImport__Provider=Fake
 ```
+
+Do not set `Seed__AllowInProduction=true` in a local Development compose stack: the environment override is only for a host that must stay named `Production`.
 
 Keep the API and PostgreSQL on the same compose network so the Master host is `postgres`; the default `Seed:AllowedDatabaseHosts` already contains it. Run the same `POST /api/v1/admin/dev/seed` command after the API is healthy and the provisioning worker has started.
 
@@ -128,7 +176,7 @@ Ready-to-run requests are in `docs/seed-requests.http`.
 
 ## Safety
 
-- The run is refused in `Production`, while `Seed:Enabled` is false, and when the Master database host is not in `Seed:AllowedDatabaseHosts`.
+- The run is refused while `Seed:Enabled` is false, in `Production` unless `Seed:AllowInProduction` is true, and when the Master database host is not in `Seed:AllowedDatabaseHosts`.
 - The host is parsed and compared, never logged or returned.
 - Logs contain step names and counts only. The demo password and the creation-only keys appear only in the explicit run response.
 - The seed uses the existing commands and queries; it does not write tables directly.

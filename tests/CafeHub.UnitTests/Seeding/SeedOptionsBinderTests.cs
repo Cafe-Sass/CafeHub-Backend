@@ -42,12 +42,44 @@ namespace CafeHub.UnitTests.Seeding
             var options = SeedOptionsBinder.Bind(new ConfigurationBuilder().Build());
 
             Assert.False(options.Enabled);
+            Assert.False(options.AllowInProduction);
             Assert.Null(options.DemoPassword);
             Assert.Equal(SeedConfigurationKeys.SmallProfile, options.Profile);
             Assert.Equal(
                 SeedConfigurationKeys.DefaultProvisioningTimeoutSeconds,
                 options.ProvisioningTimeoutSeconds);
             Assert.Equal(SeedConfigurationKeys.DefaultAllowedDatabaseHosts, options.AllowedDatabaseHosts);
+        }
+
+        [Fact]
+        public void Bind_WithTheProductionOverrideEnabled_ReturnsIt()
+        {
+            var configuration = CreateConfiguration(new Dictionary<string, string?>
+            {
+                [SeedConfigurationKeys.AllowInProductionPath] = "true",
+            });
+
+            var options = SeedOptionsBinder.Bind(configuration);
+
+            Assert.True(options.AllowInProduction);
+        }
+
+        [Fact]
+        public void Bind_WithAnInvalidProductionOverrideFlag_Throws()
+        {
+            var configuration = CreateConfiguration(new Dictionary<string, string?>
+            {
+                [SeedConfigurationKeys.AllowInProductionPath] = "yes",
+            });
+
+            var exception = Assert.Throws<InvalidSeedConfigurationException>(
+                () => SeedOptionsBinder.Bind(configuration));
+
+            Assert.Contains(
+                exception.Problems,
+                problem => problem.Contains(
+                    SeedConfigurationKeys.AllowInProductionPath,
+                    StringComparison.Ordinal));
         }
 
         [Fact]

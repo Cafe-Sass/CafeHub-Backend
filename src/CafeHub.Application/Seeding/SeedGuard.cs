@@ -18,7 +18,8 @@ namespace CafeHub.Application.Seeding
             if (string.Equals(
                 environmentName,
                 SeedConfigurationKeys.ProductionEnvironmentName,
-                StringComparison.OrdinalIgnoreCase))
+                StringComparison.OrdinalIgnoreCase)
+                && !options.AllowInProduction)
             {
                 return Result.Failure(SeedErrors.ProductionNotAllowed());
             }

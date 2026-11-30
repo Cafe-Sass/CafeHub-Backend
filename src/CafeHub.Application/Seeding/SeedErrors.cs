@@ -24,7 +24,7 @@ namespace CafeHub.Application.Seeding
         {
             return Error.Conflict(
                 ProductionNotAllowedCode,
-                "The development seed is refused in the Production environment.");
+                $"The development seed is refused in the Production environment unless {SeedConfigurationKeys.AllowInProductionPath} is true.");
         }
 
         public static Error DatabaseHostNotAllowed()

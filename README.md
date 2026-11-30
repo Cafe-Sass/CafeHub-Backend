@@ -109,6 +109,7 @@ The `CI` workflow (`.github/workflows/ci.yml`) runs on pull requests to `develop
 ## Delivery documentation
 
 - `architecture/run-guide.md` — local setup (PostgreSQL, secrets, migrations, host, worker) and the admin-to-tenant journey.
+- `docs/monster-deployment-configuration.md` — MonsterASP shared-hosting configuration inventory, checklist, and secrets/runtime requirements.
 - `architecture/api-and-configuration-reference.md` — endpoint reference (method, route, policy, purpose, source file:line) and configuration reference (key, meaning, default, secret flag).
 - `architecture/verification-report.md` — verification results and open-items register (added by CFMD-355).
 - `architecture/open-items-register.md` — open-items register (added by CFMD-355).

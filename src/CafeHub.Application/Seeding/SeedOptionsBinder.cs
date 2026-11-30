@@ -24,6 +24,20 @@ namespace CafeHub.Application.Seeding
                 }
             }
 
+            var rawAllowInProduction = section?[SeedConfigurationKeys.AllowInProductionKey];
+            if (!string.IsNullOrWhiteSpace(rawAllowInProduction))
+            {
+                if (bool.TryParse(rawAllowInProduction, out var allowInProduction))
+                {
+                    options.AllowInProduction = allowInProduction;
+                }
+                else
+                {
+                    problems.Add(
+                        $"{SeedConfigurationKeys.AllowInProductionPath} is not a valid boolean.");
+                }
+            }
+
             var rawProfile = section?[SeedConfigurationKeys.ProfileKey];
             if (!string.IsNullOrWhiteSpace(rawProfile))
             {

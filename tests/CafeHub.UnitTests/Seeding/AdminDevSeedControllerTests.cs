@@ -20,11 +20,14 @@ namespace CafeHub.UnitTests.Seeding
         private const string TraceIdentifier = "trace-dev-seed";
         private const string ValidPassword = "Str0ng!DemoPassword";
 
-        private static SeedOptions CreateOptions(bool enabled = true)
+        private static SeedOptions CreateOptions(
+            bool enabled = true,
+            bool allowInProduction = false)
         {
             return new SeedOptions
             {
                 Enabled = enabled,
+                AllowInProduction = allowInProduction,
                 DemoPassword = ValidPassword,
                 AllowedDatabaseHosts = new[] { "localhost" },
             };
@@ -187,6 +190,34 @@ namespace CafeHub.UnitTests.Seeding
             var problemDetails = Assert.IsType<ProblemDetails>(objectResult.Value);
             Assert.Equal(SeedErrors.ProductionNotAllowedCode, problemDetails.Extensions["code"]);
             Assert.Equal(TraceIdentifier, problemDetails.Extensions["traceId"]);
+        }
+
+        [Fact]
+        public async Task Run_InProductionWithTheOverride_MapsTheConflictProblemDetailsWhenTheHostIsNotAllowed()
+        {
+            var controller = CreateController(
+                CreateOptions(allowInProduction: true),
+                environmentName: SeedConfigurationKeys.ProductionEnvironmentName,
+                connectionString: "Host=db.production.example;Database=cafehub");
+
+            var result = await controller.Run(CancellationToken.None);
+
+            var objectResult = Assert.IsType<ObjectResult>(result.Result);
+            Assert.Equal(StatusCodes.Status409Conflict, objectResult.StatusCode);
+            var problemDetails = Assert.IsType<ProblemDetails>(objectResult.Value);
+            Assert.Equal(SeedErrors.DatabaseHostNotAllowedCode, problemDetails.Extensions["code"]);
+        }
+
+        [Fact]
+        public async Task Run_InProductionWithTheOverrideAndAnAllowedHost_Succeeds()
+        {
+            var controller = CreateController(
+                CreateOptions(allowInProduction: true),
+                environmentName: SeedConfigurationKeys.ProductionEnvironmentName);
+
+            var result = await controller.Run(CancellationToken.None);
+
+            Assert.IsType<OkObjectResult>(result.Result);
         }
 
         [Fact]

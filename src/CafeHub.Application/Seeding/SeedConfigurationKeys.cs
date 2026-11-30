@@ -4,12 +4,14 @@ namespace CafeHub.Application.Seeding
     {
         public const string SectionName = "Seed";
         public const string EnabledKey = "Enabled";
+        public const string AllowInProductionKey = "AllowInProduction";
         public const string AllowedDatabaseHostsKey = "AllowedDatabaseHosts";
         public const string DemoPasswordKey = "DemoPassword";
         public const string ProfileKey = "Profile";
         public const string ProvisioningTimeoutSecondsKey = "ProvisioningTimeoutSeconds";
 
         public const string EnabledPath = $"{SectionName}:{EnabledKey}";
+        public const string AllowInProductionPath = $"{SectionName}:{AllowInProductionKey}";
         public const string AllowedDatabaseHostsPath = $"{SectionName}:{AllowedDatabaseHostsKey}";
         public const string DemoPasswordPath = $"{SectionName}:{DemoPasswordKey}";
         public const string ProfilePath = $"{SectionName}:{ProfileKey}";
