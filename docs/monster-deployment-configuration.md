@@ -4,6 +4,17 @@ This document is the deployment reference for the CafeHub backend hosted on Mons
 
 The current MonsterASP deployment is our shared pre-launch/demo environment. It keeps `ASPNETCORE_ENVIRONMENT=Production`, but it is not the final live business environment. Before the real launch the database will be recreated and the demo data removed.
 
+## Inventory summary
+
+- **86 configuration settings** were identified from code (85 ASP.NET Core configuration keys plus `ASPNETCORE_ENVIRONMENT`).
+- **9 are always required** for the current deployment to start and authenticate.
+- **17 are conditional**, needed only when a specific feature is enabled (provisioning, workers, payments, forwarded headers, the development seed).
+- **57 are optional** and already have safe defaults in code.
+- **3 of the 86 must not be configured** on MonsterASP (`Media:RootPath`, `ConnectionStrings:TenantDesignTime`, `TenantConnections:<secretReference>`).
+- **7 secrets** must be supplied manually; none is stored in the repository.
+
+Counts are for the unique keys in sections 1-9; section 10 repeats the prohibitions instead of adding new keys.
+
 ## How configuration is loaded
 
 - ASP.NET Core reads `appsettings.json`, then environment-specific files, then environment variables, then command-line arguments. No `appsettings.Production.json` or `appsettings.Development.json` exists in the repository.
@@ -34,7 +45,7 @@ The current MonsterASP deployment is our shared pre-launch/demo environment. It 
 | `RefreshTokens:LifetimeDays` | `RefreshTokens__LifetimeDays` | Optional | `7` | Refresh token lifetime (1–90). | Out-of-range value fails when the refresh-token options bind. | Default | No |
 | `Identity:Lockout:MaxFailedAccessAttempts` | `Identity__Lockout__MaxFailedAccessAttempts` | Optional | `5` | Failed Super Admin password attempts before lockout (3–20). | Binds at startup; invalid value stops the host. | Default | No |
 | `Identity:Lockout:LockoutMinutes` | `Identity__Lockout__LockoutMinutes` | Optional | `15` | Lockout duration in minutes (1–1440). | Binds at startup; invalid value stops the host. | Default | No |
-| `PlatformSeed:SuperAdminEmail` | `PlatformSeed__SuperAdminEmail` | Required (first deployment) | None (empty) | Email of the first Super Admin created by the startup hosted service. When empty the service skips silently. | Without it, no Super Admin exists and the admin area cannot be used. Once the account exists the value may be removed. | The existing Super Admin email. **Needs Manual Value — team** | No (sensitive) |
+| `PlatformSeed:SuperAdminEmail` | `PlatformSeed__SuperAdminEmail` | Required | None (empty) | Email of the first Super Admin created by the startup hosted service. When empty the service skips silently. | Without it, no Super Admin exists and the admin area cannot be used. Once the account exists the value may be removed. | The existing Super Admin email. **Needs Manual Value — team** | No (sensitive) |
 | `PlatformSeed:SuperAdminPassword` | `PlatformSeed__SuperAdminPassword` | Required when the email is set | None (empty) | Password for the first Super Admin. | If the email is set but the password is missing or rejected by the password policy, host startup throws. | Existing value, or a new strong password on a fresh database. **Needs Manual Value — secret store** | Yes |
 
 Authentication/authorization policies themselves are code-defined (`SuperAdmin`, `PlatformAdmin`, tenant permissions). No configuration key enables or disables them.
