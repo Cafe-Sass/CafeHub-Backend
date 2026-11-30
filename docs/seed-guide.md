@@ -14,7 +14,28 @@ The development seed fills an environment with two realistic demo cafes and enou
 | History | 15 orders per cafe per day for the last 14 days: accepted guest orders, captain orders, rejected orders, expired orders, and WiFi-only orders on Qamar. Closed bills produce receipts. |
 | Service | Refund requests in `Open`, `InReview`, `Approved`, and `Rejected`, a guest mute, print jobs in `Succeeded`/`Failed`/`Queued`, and attendance records for the QR and device cafes. |
 
-The run is idempotent: the second run reports `Exists` for the completed steps and creates no new rows or audit entries. It never deletes or rewrites data to recover from an earlier partial run.
+The run is idempotent and resumable. The second run reports `Exists` for the completed steps, creates no new rows and duplicates no history, and a run that failed half way can always be repeated: it continues from the state the previous run left behind. The next section describes the behaviour.
+
+## Idempotency and resume
+
+Every step finds its demo data by a fixed natural key (the plan key, the owner email, the cafe slug, the branch, role, station, printer, item, product, banner title, or table number) before it creates anything, and reports one of three outcomes: `Created`, `Exists`, or `Skipped` with a short reason. No step treats "the table is not empty" as "the data is complete", and no step deletes or overwrites data to recover from an earlier partial run.
+
+Each platform use case (list plans, register owner, pay, approve, reject) runs in its own dependency-injection scope, exactly like a separate HTTP request, so it starts with a fresh `MasterDbContext`. The per-cafe tenant steps open one scope per cafe because that scope also carries the tenant context and the signed-in owner. The seed clock is a single object shared by all of those scopes, so the simulated dates and times stay consistent for the whole run.
+
+### Resuming the onboarding requests
+
+The platform onboarding step reads the current state of each demo request and runs only the stages that are still missing:
+
+| State found | What the step does |
+|---|---|
+| Not found | Registers the request, then pays it, then approves or rejects it. |
+| `AwaitingPayment` | Pays the existing request, then approves or rejects it. |
+| `PaidAwaitingReview` | Approves the two demo cafes or rejects the rejected example. It does not charge again. |
+| `Approved` | Does nothing; the request is complete and reported as `Exists`. |
+| `Rejected` | Does nothing for the rejected example and reported as `Exists`. |
+| `PaymentFailed` / `Cancelled`, or an approved rejected example | The demo cafes stop the run with `Seed.RequestStateConflict`; the two display examples are reported as `Skipped` with the state in the reason. |
+
+Approval creates the tenant, the subscription link and the provisioning job in one transaction, so an approved request always has a queued provisioning job. The cafe steps wait for that job through `Seed:ProvisioningTimeoutSeconds`; a tenant that provisioning left in a failed state is not re-queued by the seed and stops the run with the provisioning timeout message.
 
 ## Prerequisites
 
