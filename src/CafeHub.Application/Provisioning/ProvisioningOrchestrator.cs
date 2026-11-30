@@ -426,15 +426,29 @@ namespace CafeHub.Application.Provisioning
             Error error,
             CancellationToken cancellationToken)
         {
-            auditWriter.Write(new PlatformAuditEntry
+            try
             {
-                ActorKind = PlatformAuditActorKind.System,
-                Action = "tenant.provisioning.failed",
-                TargetType = "tenant",
-                TargetId = job.TenantId,
-                Outcome = PlatformAuditOutcome.Failed,
-                Reason = AuditReason(error.Code),
-            });
+                auditWriter.Write(new PlatformAuditEntry
+                {
+                    ActorKind = PlatformAuditActorKind.System,
+                    Action = "tenant.provisioning.failed",
+                    TargetType = "tenant",
+                    TargetId = job.TenantId,
+                    Outcome = PlatformAuditOutcome.Failed,
+                    Reason = AuditReason(error.Code),
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    "The failure audit for tenant {TenantId} could not be written ({ExceptionType}).",
+                    job.TenantId,
+                    exception.GetType().Name);
+            }
         }
 
         private static string AuditReason(string errorCode)

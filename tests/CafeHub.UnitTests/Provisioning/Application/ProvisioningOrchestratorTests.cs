@@ -796,6 +796,47 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
         }
 
+        [Fact]
+        public async Task AuditWriterFailure_DoesNotMaskTheProvisioningFailure()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.FailureToThrow = new InvalidOperationException("read failed");
+            _auditWriter.FailureToThrow = new InvalidOperationException("audit store unavailable");
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Empty(_auditWriter.Entries);
+            Assert.Contains(_logger.Entries, entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains(TenantId.ToString(), StringComparison.Ordinal)
+                && entry.Message.Contains("InvalidOperationException", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task AuditWriterFailure_AtMaxAttempts_StillFailsTheJob()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _databaseCreator.Result = Result.Failure<TenantDatabaseInfo>(ProvisioningErrors.EnsureDatabaseFailed());
+            _auditWriter.FailureToThrow = new InvalidOperationException("audit store unavailable");
+            _retryOptions = new ProvisioningRetryOptions { MaxAttempts = 1, BaseSeconds = 30, MaxSeconds = 900 };
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.Job!.Status);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Single(_attemptStore.Attempts);
+            Assert.Empty(_auditWriter.Entries);
+        }
+
         private string FailedAuditReason()
         {
             return _auditWriter.Entries.Last(entry => entry.Action == "tenant.provisioning.failed").Reason!;
