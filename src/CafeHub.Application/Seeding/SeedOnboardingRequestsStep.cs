@@ -5,12 +5,12 @@ using CafeHub.Application.Onboarding.Contracts;
 using CafeHub.Application.Onboarding.PaymentGateway;
 using CafeHub.Domain.Onboarding;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedOnboardingRequestsStep(
-        ISender sender,
-        IOnboardingRequestStore requests,
+        ISeedScopeFactory scopes,
         SeedOptions options,
         SeedRunState state) : ISeedStep
     {
@@ -120,14 +120,17 @@ namespace CafeHub.Application.Seeding
                 status = paid.Value.State;
             }
 
-            if (status != OnboardingRequestStatus.PaidAwaitingReview)
+            if (status == OnboardingRequestStatus.Approved)
             {
-                return status == OnboardingRequestStatus.Approved
-                    ? Result.Success(new Outcome(request.Created, null))
-                    : Result.Failure<Outcome>(SeedErrors.RequestStateConflict(email, status));
+                return Result.Success(new Outcome(request.Created, null));
             }
 
-            var approved = await sender.Send(
+            if (status != OnboardingRequestStatus.PaidAwaitingReview)
+            {
+                return Result.Failure<Outcome>(SeedErrors.RequestStateConflict(email, status));
+            }
+
+            var approved = await SendAsync(
                 new ApproveOnboardingRequestCommand(request.Id)
                 {
                     IdempotencyKey = $"seed-approval-{request.Id:N}",
@@ -214,7 +217,7 @@ namespace CafeHub.Application.Seeding
                 return Result.Failure<Outcome>(SeedErrors.RequestStateConflict(SeedDemoData.RejectedEmail, status));
             }
 
-            var rejected = await sender.Send(
+            var rejected = await SendAsync(
                 new RejectOnboardingRequestCommand(request.Id, SeedDemoData.RejectedReason)
                 {
                     IdempotencyKey = $"seed-rejection-{request.Id:N}",
@@ -237,13 +240,18 @@ namespace CafeHub.Application.Seeding
             string password,
             CancellationToken cancellationToken)
         {
-            var existing = await requests.FindPublicByEmailAsync(email.ToLowerInvariant(), cancellationToken);
+            var emailLower = email.ToLowerInvariant();
+            var existing = await scopes.RunAsync(
+                (provider, token) => provider
+                    .GetRequiredService<IOnboardingRequestStore>()
+                    .FindPublicByEmailAsync(emailLower, token),
+                cancellationToken);
             if (existing is not null)
             {
                 return Result.Success(new RequestState(existing.Id, existing.Status, false));
             }
 
-            var registered = await sender.Send(
+            var registered = await SendAsync(
                 new RegisterOwnerCommand(email, fullName, null, cafeName, password, slug, planVersionId),
                 cancellationToken);
             if (registered.IsFailure)
@@ -257,15 +265,24 @@ namespace CafeHub.Application.Seeding
                 true));
         }
 
-        private async Task<Result<PaymentOutcomeResponse>> PayAsync(
+        private Task<Result<PaymentOutcomeResponse>> PayAsync(
             Guid requestId,
             CancellationToken cancellationToken)
         {
-            return await sender.Send(
+            return SendAsync(
                 new PayOnboardingRequestCommand(requestId)
                 {
                     IdempotencyKey = $"seed-payment-{requestId:N}",
                 },
+                cancellationToken);
+        }
+
+        private Task<Result<TResponse>> SendAsync<TResponse>(
+            IRequest<Result<TResponse>> request,
+            CancellationToken cancellationToken)
+        {
+            return scopes.RunAsync(
+                (provider, token) => provider.GetRequiredService<ISender>().Send(request, token),
                 cancellationToken);
         }
 

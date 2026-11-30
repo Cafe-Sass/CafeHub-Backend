@@ -814,4 +814,18 @@ namespace CafeHub.UnitTests.Seeding
             CancellationToken cancellationToken) =>
             Task.FromResult(failure ?? Result.Success());
     }
+
+    public sealed class FakeSeedScopeFactory(IServiceProvider provider) : ISeedScopeFactory
+    {
+        public int ScopesCreated { get; private set; }
+
+        public Task<TResult> RunAsync<TResult>(
+            Func<IServiceProvider, CancellationToken, Task<TResult>> useCase,
+            CancellationToken cancellationToken)
+        {
+            ScopesCreated++;
+
+            return useCase(provider, cancellationToken);
+        }
+    }
 }

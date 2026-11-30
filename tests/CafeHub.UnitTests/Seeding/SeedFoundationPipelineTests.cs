@@ -2,6 +2,7 @@ using System.Text.Json;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Seeding;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CafeHub.UnitTests.Seeding
@@ -40,6 +41,7 @@ namespace CafeHub.UnitTests.Seeding
             options ??= CreateOptions();
             var onboarding = new FakeOnboardingStore();
             var sender = new FakeSeedSender(onboarding);
+            var scopes = CreateScopes(sender, onboarding);
             var sessions = new FakeCafeSessionFactory(sender);
             var state = new SeedRunState();
             var configuration = CreateConfiguration();
@@ -47,8 +49,8 @@ namespace CafeHub.UnitTests.Seeding
 
             var steps = new ISeedStep[]
             {
-                new SeedPlansStep(sender, state),
-                new SeedOnboardingRequestsStep(sender, onboarding, options, state),
+                new SeedPlansStep(scopes, state),
+                new SeedOnboardingRequestsStep(scopes, options, state),
                 new SeedCafeFoundationStep(
                     sessions,
                     waiter ?? new FakeProvisioningWaiter(),
@@ -67,6 +69,18 @@ namespace CafeHub.UnitTests.Seeding
                 NullLogger<SeedRunner>.Instance);
 
             return (runner, sender, summaries);
+        }
+
+        private static FakeSeedScopeFactory CreateScopes(
+            FakeSeedSender sender,
+            FakeOnboardingStore onboarding)
+        {
+            var provider = new ServiceCollection()
+                .AddSingleton<MediatR.ISender>(sender)
+                .AddSingleton<CafeHub.Application.Onboarding.Contracts.IOnboardingRequestStore>(onboarding)
+                .BuildServiceProvider();
+
+            return new FakeSeedScopeFactory(provider);
         }
 
         [Fact]
