@@ -5,12 +5,12 @@ using CafeHub.Application.Onboarding.Contracts;
 using CafeHub.Application.Onboarding.PaymentGateway;
 using CafeHub.Domain.Onboarding;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedOnboardingRequestsStep(
-        ISender sender,
-        IOnboardingRequestStore requests,
+        ISeedScopeFactory scopes,
         SeedOptions options,
         SeedRunState state) : ISeedStep
     {
@@ -120,25 +120,14 @@ namespace CafeHub.Application.Seeding
                 status = paid.Value.State;
             }
 
-            if (status != OnboardingRequestStatus.PaidAwaitingReview)
+            return status switch
             {
-                return status == OnboardingRequestStatus.Approved
-                    ? Result.Success(new Outcome(request.Created, null))
-                    : Result.Failure<Outcome>(SeedErrors.RequestStateConflict(email, status));
-            }
-
-            var approved = await sender.Send(
-                new ApproveOnboardingRequestCommand(request.Id)
-                {
-                    IdempotencyKey = $"seed-approval-{request.Id:N}",
-                },
-                cancellationToken);
-            if (approved.IsFailure)
-            {
-                return Result.Failure<Outcome>(approved.Error!);
-            }
-
-            return Result.Success(new Outcome(true, null));
+                OnboardingRequestStatus.PaidAwaitingReview => await ApproveAsync(
+                    request.Id,
+                    cancellationToken),
+                OnboardingRequestStatus.Approved => Result.Success(new Outcome(false, null)),
+                _ => Result.Failure<Outcome>(SeedErrors.RequestStateConflict(email, status)),
+            };
         }
 
         private async Task<Result<Outcome>> EnsurePendingExampleAsync(
@@ -159,11 +148,20 @@ namespace CafeHub.Application.Seeding
             }
 
             var request = loaded.Value;
-            return request.Status == OnboardingRequestStatus.AwaitingPayment
-                ? Result.Success(new Outcome(request.Created, null))
-                : Result.Success(new Outcome(
+            return request.Status switch
+            {
+                OnboardingRequestStatus.AwaitingPayment => Result.Success(
+                    new Outcome(request.Created, null)),
+                OnboardingRequestStatus.PaidAwaitingReview => Result.Success(new Outcome(
                     false,
-                    $"The pending example is in state {request.Status} and is not changed."));
+                    "The pending example was paid by an earlier run and is not changed.")),
+                OnboardingRequestStatus.Approved => Result.Success(new Outcome(
+                    false,
+                    "The pending example was approved by an earlier run and is not changed.")),
+                _ => Result.Success(new Outcome(
+                    false,
+                    $"The pending example is in state {request.Status} and is not changed.")),
+            };
         }
 
         private async Task<Result<Outcome>> EnsureRejectedExampleAsync(
@@ -197,35 +195,19 @@ namespace CafeHub.Application.Seeding
                 status = paid.Value.State;
             }
 
-            if (status == OnboardingRequestStatus.Rejected)
+            return status switch
             {
-                return Result.Success(new Outcome(request.Created, null));
-            }
-
-            if (status == OnboardingRequestStatus.Approved)
-            {
-                return Result.Success(new Outcome(
+                OnboardingRequestStatus.PaidAwaitingReview => await RejectAsync(
+                    request.Id,
+                    cancellationToken),
+                OnboardingRequestStatus.Rejected => Result.Success(new Outcome(false, null)),
+                OnboardingRequestStatus.Approved => Result.Success(new Outcome(
                     false,
-                    "The rejected example was approved by an earlier run and is not deleted."));
-            }
-
-            if (status != OnboardingRequestStatus.PaidAwaitingReview)
-            {
-                return Result.Failure<Outcome>(SeedErrors.RequestStateConflict(SeedDemoData.RejectedEmail, status));
-            }
-
-            var rejected = await sender.Send(
-                new RejectOnboardingRequestCommand(request.Id, SeedDemoData.RejectedReason)
-                {
-                    IdempotencyKey = $"seed-rejection-{request.Id:N}",
-                },
-                cancellationToken);
-            if (rejected.IsFailure)
-            {
-                return Result.Failure<Outcome>(rejected.Error!);
-            }
-
-            return Result.Success(new Outcome(true, null));
+                    "The rejected example was approved by an earlier run and is not deleted.")),
+                _ => Result.Success(new Outcome(
+                    false,
+                    $"The rejected example is in state {status} and is not changed.")),
+            };
         }
 
         private async Task<Result<RequestState>> LoadOrRegisterAsync(
@@ -237,13 +219,18 @@ namespace CafeHub.Application.Seeding
             string password,
             CancellationToken cancellationToken)
         {
-            var existing = await requests.FindPublicByEmailAsync(email.ToLowerInvariant(), cancellationToken);
+            var emailLower = email.ToLowerInvariant();
+            var existing = await scopes.RunAsync(
+                (provider, token) => provider
+                    .GetRequiredService<IOnboardingRequestStore>()
+                    .FindPublicByEmailAsync(emailLower, token),
+                cancellationToken);
             if (existing is not null)
             {
                 return Result.Success(new RequestState(existing.Id, existing.Status, false));
             }
 
-            var registered = await sender.Send(
+            var registered = await SendAsync(
                 new RegisterOwnerCommand(email, fullName, null, cafeName, password, slug, planVersionId),
                 cancellationToken);
             if (registered.IsFailure)
@@ -257,15 +244,56 @@ namespace CafeHub.Application.Seeding
                 true));
         }
 
-        private async Task<Result<PaymentOutcomeResponse>> PayAsync(
+        private async Task<Result<Outcome>> ApproveAsync(
             Guid requestId,
             CancellationToken cancellationToken)
         {
-            return await sender.Send(
+            var approved = await SendAsync(
+                new ApproveOnboardingRequestCommand(requestId)
+                {
+                    IdempotencyKey = $"seed-approval-{requestId:N}",
+                },
+                cancellationToken);
+
+            return approved.IsFailure
+                ? Result.Failure<Outcome>(approved.Error!)
+                : Result.Success(new Outcome(true, null));
+        }
+
+        private async Task<Result<Outcome>> RejectAsync(
+            Guid requestId,
+            CancellationToken cancellationToken)
+        {
+            var rejected = await SendAsync(
+                new RejectOnboardingRequestCommand(requestId, SeedDemoData.RejectedReason)
+                {
+                    IdempotencyKey = $"seed-rejection-{requestId:N}",
+                },
+                cancellationToken);
+
+            return rejected.IsFailure
+                ? Result.Failure<Outcome>(rejected.Error!)
+                : Result.Success(new Outcome(true, null));
+        }
+
+        private Task<Result<PaymentOutcomeResponse>> PayAsync(
+            Guid requestId,
+            CancellationToken cancellationToken)
+        {
+            return SendAsync(
                 new PayOnboardingRequestCommand(requestId)
                 {
                     IdempotencyKey = $"seed-payment-{requestId:N}",
                 },
+                cancellationToken);
+        }
+
+        private Task<Result<TResponse>> SendAsync<TResponse>(
+            IRequest<Result<TResponse>> request,
+            CancellationToken cancellationToken)
+        {
+            return scopes.RunAsync(
+                (provider, token) => provider.GetRequiredService<ISender>().Send(request, token),
                 cancellationToken);
         }
 

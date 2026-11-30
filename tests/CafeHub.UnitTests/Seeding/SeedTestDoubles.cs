@@ -101,6 +101,14 @@ namespace CafeHub.UnitTests.Seeding
 
         public int ReplacePermissionCalls { get; private set; }
 
+        public int RegisterCalls { get; private set; }
+
+        public int PayCalls { get; private set; }
+
+        public int ApproveCalls { get; private set; }
+
+        public int RejectCalls { get; private set; }
+
         public Task<TResponse> Send<TResponse>(
             IRequest<TResponse> request,
             CancellationToken cancellationToken = default)
@@ -229,6 +237,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<OwnerRegistrationResponse> RegisterOwner(RegisterOwnerCommand command)
         {
+            RegisterCalls++;
             var request = OnboardingRequest.CreateForPublicRegistration(
                 Guid.NewGuid(),
                 command.PlanVersionId,
@@ -250,6 +259,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<PaymentOutcomeResponse> Pay(PayOnboardingRequestCommand command)
         {
+            PayCalls++;
             var request = Onboarding.Requests.First(item => item.Id == command.RequestId);
             request.TransitionTo(OnboardingRequestStatus.PaidAwaitingReview, Now);
 
@@ -261,6 +271,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<ApprovalResponse> Approve(ApproveOnboardingRequestCommand command)
         {
+            ApproveCalls++;
             var request = Onboarding.Requests.First(item => item.Id == command.RequestId);
             if (request.Status != OnboardingRequestStatus.Approved)
             {
@@ -272,6 +283,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<RejectionResponse> Reject(RejectOnboardingRequestCommand command)
         {
+            RejectCalls++;
             var request = Onboarding.Requests.First(item => item.Id == command.RequestId);
             if (request.Status != OnboardingRequestStatus.Rejected)
             {
@@ -813,5 +825,19 @@ namespace CafeHub.UnitTests.Seeding
             TimeSpan timeout,
             CancellationToken cancellationToken) =>
             Task.FromResult(failure ?? Result.Success());
+    }
+
+    public sealed class FakeSeedScopeFactory(IServiceProvider provider) : ISeedScopeFactory
+    {
+        public int ScopesCreated { get; private set; }
+
+        public Task<TResult> RunAsync<TResult>(
+            Func<IServiceProvider, CancellationToken, Task<TResult>> useCase,
+            CancellationToken cancellationToken)
+        {
+            ScopesCreated++;
+
+            return useCase(provider, cancellationToken);
+        }
     }
 }

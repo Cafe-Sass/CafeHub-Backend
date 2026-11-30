@@ -390,7 +390,11 @@ namespace CafeHub.Application.Seeding
                 return Result.Failure<OperationsOutcome>(history.Error!);
             }
 
-            if (history.Value.Items.Count > 0)
+            var recordedDays = history.Value.Items
+                .Select(item => DateOnly.FromDateTime(item.CheckInAt.UtcDateTime))
+                .ToHashSet();
+
+            if (recordedDays.Count >= HistoryDays)
             {
                 return Result.Success(new OperationsOutcome(false, null));
             }
@@ -414,8 +418,20 @@ namespace CafeHub.Application.Seeding
             }
 
             return cafe.Slug == SeedDemoData.NagmaSlug
-                ? await EnsureQrAttendanceAsync(ownerSession, cafe, branchId, barista, cancellationToken)
-                : await EnsureDeviceAttendanceAsync(ownerSession, cafe, branchId, staff.Value.Items, cancellationToken);
+                ? await EnsureQrAttendanceAsync(
+                    ownerSession,
+                    cafe,
+                    branchId,
+                    barista,
+                    recordedDays,
+                    cancellationToken)
+                : await EnsureDeviceAttendanceAsync(
+                    ownerSession,
+                    cafe,
+                    branchId,
+                    staff.Value.Items,
+                    recordedDays,
+                    cancellationToken);
         }
 
         private async Task<Result<OperationsOutcome>> EnsureQrAttendanceAsync(
@@ -423,6 +439,7 @@ namespace CafeHub.Application.Seeding
             SeedCafeDefinition cafe,
             Guid branchId,
             StaffResponse barista,
+            IReadOnlySet<DateOnly> recordedDays,
             CancellationToken cancellationToken)
         {
             var today = new DateTimeOffset(clock.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
@@ -431,6 +448,11 @@ namespace CafeHub.Application.Seeding
             for (var day = 0; day < HistoryDays; day++)
             {
                 var dayStart = today.AddDays(-HistoryDays + day);
+                if (recordedDays.Contains(DateOnly.FromDateTime(dayStart.UtcDateTime)))
+                {
+                    continue;
+                }
+
                 string checkInToken;
                 string checkOutToken;
 
@@ -502,6 +524,7 @@ namespace CafeHub.Application.Seeding
             SeedCafeDefinition cafe,
             Guid branchId,
             IReadOnlyList<StaffResponse> staff,
+            IReadOnlySet<DateOnly> recordedDays,
             CancellationToken cancellationToken)
         {
             var devices = await ownerSession.Sender.Send(
@@ -560,6 +583,11 @@ namespace CafeHub.Application.Seeding
             for (var day = 0; day < HistoryDays; day++)
             {
                 var dayStart = today.AddDays(-HistoryDays + day);
+                if (recordedDays.Contains(DateOnly.FromDateTime(dayStart.UtcDateTime)))
+                {
+                    continue;
+                }
+
                 var events = new List<AttendanceDeviceEventInput>();
 
                 foreach (var person in mapped)

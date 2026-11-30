@@ -3,16 +3,17 @@ using CafeHub.Application.Plans.Commands;
 using CafeHub.Application.Plans.DTOs;
 using CafeHub.Application.Plans.Queries;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CafeHub.Application.Seeding
 {
-    public sealed class SeedPlansStep(ISender sender, SeedRunState state) : ISeedStep
+    public sealed class SeedPlansStep(ISeedScopeFactory scopes, SeedRunState state) : ISeedStep
     {
         public string Name => "platform-plans";
 
         public async Task<Result<SeedStepOutcome>> ExecuteAsync(CancellationToken cancellationToken)
         {
-            var plans = await sender.Send(
+            var plans = await SendAsync(
                 new ListPlansQuery { Page = 1, PageSize = 100 },
                 cancellationToken);
             if (plans.IsFailure)
@@ -59,7 +60,7 @@ namespace CafeHub.Application.Seeding
                 return await CreateVersionAsync(existing.Id, definition, cancellationToken);
             }
 
-            var created = await sender.Send(
+            var created = await SendAsync(
                 new CreatePlanCommand(definition.Key, definition.Name, true),
                 cancellationToken);
             if (created.IsFailure)
@@ -75,7 +76,7 @@ namespace CafeHub.Application.Seeding
             SeedPlanDefinition definition,
             CancellationToken cancellationToken)
         {
-            var version = await sender.Send(
+            var version = await SendAsync(
                 new CreatePlanVersionCommand(
                     planId,
                     definition.Price,
@@ -96,6 +97,15 @@ namespace CafeHub.Application.Seeding
             }
 
             return Result.Success(new PlanEnsured(planVersion.PlanVersionId, true));
+        }
+
+        private Task<Result<TResponse>> SendAsync<TResponse>(
+            IRequest<Result<TResponse>> request,
+            CancellationToken cancellationToken)
+        {
+            return scopes.RunAsync(
+                (provider, token) => provider.GetRequiredService<ISender>().Send(request, token),
+                cancellationToken);
         }
 
         private sealed record PlanEnsured(Guid PlanVersionId, bool Created);
