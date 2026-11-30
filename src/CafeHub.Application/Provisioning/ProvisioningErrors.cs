@@ -22,6 +22,9 @@ namespace CafeHub.Application.Provisioning
         public const string MigrationFailedCode = "Provisioning.MigrationFailed";
         public const string MigrationFailedMessage = "The tenant migration could not be applied.";
 
+        public const string MigrationStateUnknownCode = "Provisioning.MigrationStateUnknown";
+        public const string MigrationStateUnknownMessage = "The tenant schema migration state could not be determined.";
+
         public const string SeedingFailedCode = "Provisioning.SeedingFailed";
         public const string SeedingFailedMessage = "The tenant seed data could not be written.";
 
@@ -53,6 +56,11 @@ namespace CafeHub.Application.Provisioning
         public static Error MigrationFailed()
         {
             return Error.Failure(MigrationFailedCode, MigrationFailedMessage);
+        }
+
+        public static Error MigrationStateUnknown()
+        {
+            return Error.Failure(MigrationStateUnknownCode, MigrationStateUnknownMessage);
         }
 
         public static Error SeedingFailed()

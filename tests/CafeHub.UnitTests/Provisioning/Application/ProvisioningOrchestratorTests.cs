@@ -210,7 +210,8 @@ namespace CafeHub.UnitTests.Provisioning.Application
 
         private sealed class FakeMigrationApplicator : ITenantMigrationApplicator
         {
-            public string? LatestAppliedMigrationId { get; set; }
+            public string? LatestAppliedMigrationId { get; set; } =
+                "20261104120000_AddTenantSchemaUpgradeTracking";
             public Exception? FailureToThrow { get; set; }
             public List<string> ReadDatabases { get; } = [];
 
@@ -602,7 +603,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
         }
 
         [Fact]
-        public async Task MigrationReadFailure_LeavesSchemaMigrationIdNull_AndProvisioningSucceeds()
+        public async Task MigrationReadFailure_KeepsTheTenantNotActiveAndRetries()
         {
             _tenantStore.Tenant = CreateTenant();
             _jobStore.Job = CreateJobWithLease();
@@ -614,13 +615,40 @@ namespace CafeHub.UnitTests.Provisioning.Application
             await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
 
             Assert.Null(_databaseStore.Database!.SchemaMigrationId);
-            Assert.Equal(TenantLifecycleStatus.Active, _tenantStore.Tenant!.LifecycleStatus);
-            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
             Assert.Contains(_logger.Entries, entry =>
                 entry.Level == LogLevel.Warning
                 && entry.Message.Contains(TenantId.ToString(), StringComparison.Ordinal)
                 && !entry.Message.Contains("Password=", StringComparison.Ordinal)
                 && !entry.Message.Contains("Host=", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task UnknownLatestMigration_KeepsTheTenantNotActiveAndRetries()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.LatestAppliedMigrationId = null;
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Null(_databaseStore.Database!.SchemaMigrationId);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(ProvisioningErrors.MigrationStateUnknownCode, FailedAuditReason());
+        }
+
+        private string FailedAuditReason()
+        {
+            return _auditWriter.Entries.Last(entry => entry.Action == "tenant.provisioning.failed").Reason!;
         }
 
         [Fact]
