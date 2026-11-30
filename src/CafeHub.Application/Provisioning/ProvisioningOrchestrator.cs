@@ -126,7 +126,8 @@ namespace CafeHub.Application.Provisioning
 
                 await attemptStore.AddAsync(attempt, cancellationToken);
 
-                var stepResult = await RunStepAsync(index, tenant, request, cancellationToken);
+                var stepResult = await RunStepAsync(
+                    index, tenant, request, stepNow, cancellationToken);
 
                 var finishedAt = timeProvider.GetUtcNow();
                 if (stepResult.IsSuccess)
@@ -137,7 +138,6 @@ namespace CafeHub.Application.Provisioning
                     if (index == Steps.Count - 1)
                     {
                         await CompleteJobAsync(job, finishedAt, cancellationToken);
-                        await MarkTenantReadyAsync(tenant, request, finishedAt, cancellationToken);
                         return;
                     }
                 }
@@ -154,13 +154,18 @@ namespace CafeHub.Application.Provisioning
             }
         }
 
-        private async Task<Result> RunStepAsync(int index, Tenant tenant, OnboardingRequest? request, CancellationToken cancellationToken)
+        private async Task<Result> RunStepAsync(
+            int index,
+            Tenant tenant,
+            OnboardingRequest? request,
+            DateTimeOffset now,
+            CancellationToken cancellationToken)
         {
             return index switch
             {
                 0 => await EnsureDatabaseAsync(tenant, cancellationToken),
                 1 => await InitializeSchemaAsync(tenant, request),
-                _ => await MarkReadyStepResultAsync(),
+                _ => await MarkTenantReadyAsync(tenant, request, now, cancellationToken),
             };
         }
 
@@ -216,18 +221,13 @@ namespace CafeHub.Application.Provisioning
                 CancellationToken.None);
         }
 
-        private Task<Result> MarkReadyStepResultAsync()
-        {
-            return Task.FromResult(Result.Success());
-        }
-
         private async Task CompleteJobAsync(ProvisioningJob job, DateTimeOffset now, CancellationToken cancellationToken)
         {
             job.Complete(now);
             await jobStore.UpdateAsync(job, cancellationToken);
         }
 
-        private async Task MarkTenantReadyAsync(
+        private async Task<Result> MarkTenantReadyAsync(
             Tenant tenant,
             OnboardingRequest? request,
             DateTimeOffset now,
@@ -235,7 +235,11 @@ namespace CafeHub.Application.Provisioning
         {
             var firstTransition = tenant.LifecycleStatus != TenantLifecycleStatus.Active;
 
-            await RecordAppliedMigrationAsync(tenant, now, cancellationToken);
+            var recordResult = await RecordAppliedMigrationAsync(tenant, now, cancellationToken);
+            if (recordResult.IsFailure)
+            {
+                return recordResult;
+            }
 
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             try
@@ -263,38 +267,102 @@ namespace CafeHub.Application.Provisioning
             {
                 await RequestReadinessNotificationAsync(tenant, request, cancellationToken);
             }
+
+            return Result.Success();
         }
 
-        private async Task RecordAppliedMigrationAsync(
+        private async Task<Result> RecordAppliedMigrationAsync(
             Tenant tenant,
             DateTimeOffset now,
             CancellationToken cancellationToken)
         {
+            var databaseName = TenantDatabaseNaming.DatabaseName(tenant.Slug);
+            string? latestMigrationId;
             try
             {
-                var databaseName = TenantDatabaseNaming.DatabaseName(tenant.Slug);
-                var latestMigrationId = await migrationApplicator.GetLatestAppliedMigrationIdAsync(
+                latestMigrationId = await migrationApplicator.GetLatestAppliedMigrationIdAsync(
                     databaseName,
                     cancellationToken);
-
-                var tenantDatabase = await tenantDatabaseStore.FindByTenantIdAsync(
-                    tenant.Id,
-                    cancellationToken);
-
-                if (tenantDatabase is null)
-                {
-                    return;
-                }
-
-                tenantDatabase.RecordAppliedMigration(latestMigrationId, now);
-                await tenantDatabaseStore.UpdateAsync(tenantDatabase, cancellationToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
             {
                 logger.LogWarning(
-                    "The applied migration of tenant {TenantId} could not be recorded ({ExceptionType}).",
+                    "The applied migration of tenant {TenantId} could not be read ({ExceptionType}).",
                     tenant.Id,
                     exception.GetType().Name);
+                return Result.Failure(ProvisioningErrors.MigrationStateUnknown());
+            }
+
+            if (string.IsNullOrWhiteSpace(latestMigrationId))
+            {
+                logger.LogWarning(
+                    "The applied migration of tenant {TenantId} is unknown.",
+                    tenant.Id);
+                return Result.Failure(ProvisioningErrors.MigrationStateUnknown());
+            }
+
+            var planResult = await PlanProvisioningAsync(databaseName, tenant, cancellationToken);
+            if (planResult.IsFailure)
+            {
+                logger.LogWarning(
+                    "The schema of tenant {TenantId} could not be verified ({ErrorCode}).",
+                    tenant.Id,
+                    planResult.Error!.Code);
+                return Result.Failure(
+                    planResult.Error!.Code == ProvisioningErrors.MigrationStateUnknownCode
+                        ? planResult.Error!
+                        : ProvisioningErrors.SchemaNotReady());
+            }
+
+            if (planResult.Value!.PendingMigrationIds.Count > 0)
+            {
+                logger.LogWarning(
+                    "The schema of tenant {TenantId} is behind the provisioning target.",
+                    tenant.Id);
+                return Result.Failure(ProvisioningErrors.SchemaNotReady());
+            }
+
+            var tenantDatabase = await tenantDatabaseStore.FindByTenantIdAsync(
+                tenant.Id,
+                cancellationToken);
+            if (tenantDatabase is null)
+            {
+                return Result.Failure(ProvisioningErrors.MigrationStateUnknown());
+            }
+
+            tenantDatabase.RecordAppliedMigration(latestMigrationId, now);
+            await tenantDatabaseStore.UpdateAsync(tenantDatabase, cancellationToken);
+
+            return Result.Success();
+        }
+
+        private async Task<Result<TenantMigrationPlan>> PlanProvisioningAsync(
+            string databaseName,
+            Tenant tenant,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await migrationApplicator.PlanAsync(
+                    databaseName,
+                    TenantMigrationStage.Provisioning,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    "The schema plan of tenant {TenantId} could not be read ({ExceptionType}).",
+                    tenant.Id,
+                    exception.GetType().Name);
+                return Result.Failure<TenantMigrationPlan>(ProvisioningErrors.MigrationStateUnknown());
             }
         }
 

@@ -447,9 +447,9 @@ These options are bound by their own options classes with in-code defaults; they
 | `Notifications:Worker` | `PollIntervalSeconds` | Claim interval for due attempts | `5` | 1 to 300 | CFMD-492 (PR #188) |
 | `Notifications:Worker` | `LeaseSeconds` | Attempt lease before another worker may retry it | `300` | 30 to 3600 and greater than the poll interval | CFMD-492 (PR #188) |
 | `Notifications:Worker` | `WorkerId` | Worker identity recorded on a claimed attempt | `<machine>-<guid>` | Non-empty; generated when unset | CFMD-492 (PR #188) |
-| `Provisioning` | `AdminConnectionString` | Administrator connection used to create a tenant database and its roles | (unset) | Required; secret | CFMD-309 (PR #66) |
+| `Provisioning` | `AdminConnectionString` | Administrator connection used to create a tenant database and its roles | (unset) | Required; secret; must target the same server and port as `Provisioning:SchemaInitializer:AdminConnectionString` | CFMD-309 (PR #66) |
 | `Provisioning` | `CredentialMasterKey` | Base64 32-byte key that protects stored tenant credentials | (unset) | Required; secret | CFMD-309 (PR #66) |
-| `Provisioning:SchemaInitializer` | `AdminConnectionString` | Administrator connection used to apply the tenant schema during provisioning | (unset) | Required; secret | CFMD-309 (PR #66) |
+| `Provisioning:SchemaInitializer` | `AdminConnectionString` | Administrator connection used to apply the tenant schema during provisioning | (unset) | Required; secret; must target the same server and port as `Provisioning:AdminConnectionString` | CFMD-309 (PR #66) |
 | `Provisioning:Retry` | `MaxAttempts` | Provisioning attempts before a request is failed | `5` | 1 to 20 | CFMD-312 (PR #69) |
 | `Provisioning:Retry` | `BaseSeconds` | First retry delay | `30` | 1 to 3600 | CFMD-312 (PR #69) |
 | `Provisioning:Retry` | `MaxSeconds` | Retry delay ceiling | `900` | Not below `BaseSeconds` | CFMD-312 (PR #69) |
@@ -463,6 +463,8 @@ These options are bound by their own options classes with in-code defaults; they
 | `Upgrades:Worker` | `WorkerId` | Worker identity recorded on a claimed run | `<machine>-<guid>` | Non-empty; generated when unset | CFMD-367 (PR #105) |
 
 With `Notifications:Worker:Enabled`, `Provisioning:Worker:Enabled`, and `Upgrades:Worker:Enabled` all defaulting to `false`, a plain `dotnet run` serves requests only; a background worker is opted into per host. Run each worker in at most one host per environment unless the lease-based claim is the intended scaling mechanism.
+
+Provisioning runs `EnsureDatabase`, `InitializeSchema`, then the ready transition. The ready transition reads the applied migration history from the tenant database, rejects an unreadable or empty history with `Provisioning.MigrationStateUnknown`, and rejects a migration plan that is inconsistent or behind the provisioning target with `Provisioning.SchemaNotReady`. In both cases the tenant stays out of `Active`, the job is retried or failed by the existing retry policy, and the failure is audited. A tenant becomes `Active` only after the actual latest applied migration is recorded on `TenantDatabase.SchemaMigrationId`. The two provisioning admin connection strings may differ in database and credentials, but their host and port must match; a mismatch fails provisioning configuration without echoing either connection string.
 
 ### Media storage
 
