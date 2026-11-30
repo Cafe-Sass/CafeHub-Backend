@@ -216,8 +216,13 @@ namespace CafeHub.UnitTests.Tenants.Domain
             Assert.Equal(
                 new[]
                 {
+                    "Upgrade.AppliedMigrationUnknown",
                     "Upgrade.ConnectionFailed",
+                    "Upgrade.FinalizationRequired",
+                    "Upgrade.InconsistentHistory",
                     "Upgrade.MigrationFailed",
+                    "Upgrade.SchemaNotExpanded",
+                    "Upgrade.TargetNotApproved",
                     "Upgrade.TenantNotReady",
                     "Upgrade.Unexpected",
                 },

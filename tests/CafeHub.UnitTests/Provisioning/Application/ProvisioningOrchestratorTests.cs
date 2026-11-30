@@ -214,9 +214,29 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public Exception? FailureToThrow { get; set; }
             public List<string> ReadDatabases { get; } = [];
 
-            public Task ApplyAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result> ApplyAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
             {
-                return Task.CompletedTask;
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result> ApplyTargetAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result<TenantMigrationPlan>> PlanAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(
+                    new TenantMigrationPlan(stage, "expand", ["expand"])));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(
@@ -231,11 +251,6 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 }
 
                 return Task.FromResult(LatestAppliedMigrationId);
-            }
-
-            public Task<string?> GetLatestMigrationIdAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult<string?>("latest");
             }
         }
 

@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Correlation;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades.Commands;
 using CafeHub.Application.Upgrades.DTOs;
 using CafeHub.WebApi.Authorization;
@@ -28,9 +29,12 @@ namespace CafeHub.WebApi.Controllers
         [Authorize(Policy = PlatformAuthorizationPolicies.SuperAdmin)]
         public async Task<ActionResult<TenantSchemaUpgradeResponse>> Queue(
             Guid tenantId,
-            CancellationToken cancellationToken)
+            [FromQuery] TenantMigrationStage stage = TenantMigrationStage.Routine,
+            CancellationToken cancellationToken = default)
         {
-            var result = await sender.Send(new QueueTenantSchemaUpgradeCommand(tenantId), cancellationToken);
+            var result = await sender.Send(
+                new QueueTenantSchemaUpgradeCommand(tenantId, stage),
+                cancellationToken);
 
             if (result.IsSuccess)
             {

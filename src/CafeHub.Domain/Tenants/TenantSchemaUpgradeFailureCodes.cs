@@ -8,6 +8,16 @@ namespace CafeHub.Domain.Tenants
 
         public const string MigrationFailed = "Upgrade.MigrationFailed";
 
+        public const string InconsistentHistory = "Upgrade.InconsistentHistory";
+
+        public const string SchemaNotExpanded = "Upgrade.SchemaNotExpanded";
+
+        public const string FinalizationRequired = "Upgrade.FinalizationRequired";
+
+        public const string TargetNotApproved = "Upgrade.TargetNotApproved";
+
+        public const string AppliedMigrationUnknown = "Upgrade.AppliedMigrationUnknown";
+
         public const string Unexpected = "Upgrade.Unexpected";
 
         private static readonly HashSet<string> Codes = new(
@@ -16,6 +26,11 @@ namespace CafeHub.Domain.Tenants
                 TenantNotReady,
                 ConnectionFailed,
                 MigrationFailed,
+                InconsistentHistory,
+                SchemaNotExpanded,
+                FinalizationRequired,
+                TargetNotApproved,
+                AppliedMigrationUnknown,
                 Unexpected,
             },
             StringComparer.Ordinal);

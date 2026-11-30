@@ -46,7 +46,18 @@ namespace CafeHub.Infrastructure.Provisioning
 
             try
             {
-                await _migrationApplicator.ApplyAsync(databaseName, cancellationToken);
+                var migrationResult = await _migrationApplicator.ApplyAsync(
+                    databaseName,
+                    TenantMigrationStage.Provisioning,
+                    cancellationToken);
+                if (migrationResult.IsFailure)
+                {
+                    _logger.LogError(
+                        "Tenant migration failed for {DatabaseName} with code {ErrorCode}.",
+                        databaseName,
+                        migrationResult.Error!.Code);
+                    return Result.Failure(ProvisioningErrors.MigrationFailed());
+                }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

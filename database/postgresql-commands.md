@@ -435,7 +435,12 @@ and keeps the lock through the key change. A database check enforces trimmed, no
 after finalization.
 Routine provisioning and tenant upgrades stop at Expand. A routine run against a finalized tenant
 keeps its newer schema. Apply the finalizer separately under the approved release procedure, even
-for an empty tenant. Keep the remediated catalog service on the approved cutover schedule because it
+for an empty tenant. The upgrade API exposes the stages `Routine`, `Task47Finalization` and `Latest`:
+`Routine` stops at Expand, `Task47Finalization` applies only the finalizer and requires Expand to be
+applied, and `Latest` advances past the finalizer only after it is applied. `Provisioning` is reserved
+for the provisioning pipeline and is rejected from the API. Every stage request is `SuperAdmin` only,
+is recorded in the upgrade run, and fails closed when the migration history is gapped, unknown or
+inconsistent. Keep the remediated catalog service on the approved cutover schedule because it
 requires the finalized tag schema. Its operations return 409 Products.CatalogSchemaNotReady
 until the tenant's tag identity key is finalized, regardless of routing readiness.
 

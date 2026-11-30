@@ -1,6 +1,7 @@
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
+using CafeHub.Application.Upgrades;
 using CafeHub.Infrastructure.Provisioning;
 using Microsoft.Extensions.Logging;
 
@@ -42,6 +43,7 @@ namespace CafeHub.UnitTests.Provisioning.Infrastructure
             Assert.True(result.IsSuccess);
             Assert.Single(_migrationApplicator.AppliedDatabases);
             Assert.Equal(DatabaseName, _migrationApplicator.AppliedDatabases[0]);
+            Assert.Equal(TenantMigrationStage.Provisioning, _migrationApplicator.AppliedStages[0]);
             Assert.DoesNotContain(_migrationApplicator.AppliedDatabases, d =>
                 d.Equals("master", StringComparison.OrdinalIgnoreCase) ||
                 d.Equals("postgres", StringComparison.OrdinalIgnoreCase));
@@ -72,6 +74,19 @@ namespace CafeHub.UnitTests.Provisioning.Infrastructure
             Assert.Equal(ProvisioningErrors.MigrationFailedCode, result.Error!.Code);
             Assert.Empty(_seeder.Seeded);
             AssertDoesNotContainSecrets();
+        }
+
+        [Fact]
+        public async Task InitializeAsync_DoesNotSeed_WhenTheMigrationPlanIsRejected()
+        {
+            _migrationApplicator.ApplyResult = Result.Failure(
+                TenantSchemaUpgradeErrors.InconsistentHistory());
+
+            var result = await CreateInitializer().InitializeAsync(Request, CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(ProvisioningErrors.MigrationFailedCode, result.Error!.Code);
+            Assert.Empty(_seeder.Seeded);
         }
 
         [Fact]
@@ -152,27 +167,45 @@ namespace CafeHub.UnitTests.Provisioning.Infrastructure
         private sealed class FakeMigrationApplicator : ITenantMigrationApplicator
         {
             public List<string> AppliedDatabases { get; } = [];
+            public List<TenantMigrationStage> AppliedStages { get; } = [];
             public Exception? FailureToThrow { get; set; }
+            public Result ApplyResult { get; set; } = Result.Success();
 
-            public Task ApplyAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result> ApplyAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
             {
                 AppliedDatabases.Add(databaseName);
+                AppliedStages.Add(stage);
                 if (FailureToThrow is not null)
                 {
                     throw FailureToThrow;
                 }
 
-                return Task.CompletedTask;
+                return Task.FromResult(ApplyResult);
+            }
+
+            public Task<Result> ApplyTargetAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result<TenantMigrationPlan>> PlanAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(
+                    new TenantMigrationPlan(stage, "expand", ["expand"])));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(
                 string databaseName,
                 CancellationToken cancellationToken)
-            {
-                return Task.FromResult<string?>(null);
-            }
-
-            public Task<string?> GetLatestMigrationIdAsync(CancellationToken cancellationToken)
             {
                 return Task.FromResult<string?>(null);
             }

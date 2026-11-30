@@ -1,3 +1,5 @@
+using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using CafeHub.Application.Upgrades;
 using CafeHub.Domain.Tenants;
@@ -12,19 +14,42 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
         {
             public Exception? ApplyFailure { get; set; }
             public Exception? ReadFailure { get; set; }
+            public Result ApplyResult { get; set; } = Result.Success();
             public string? LatestAppliedMigrationId { get; set; } = "applied";
             public List<string> AppliedDatabases { get; } = [];
+            public List<string> AppliedTargets { get; } = [];
 
-            public Task ApplyAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result> ApplyAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result> ApplyTargetAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
             {
                 AppliedDatabases.Add(databaseName);
+                AppliedTargets.Add(targetMigrationId);
 
                 if (ApplyFailure is not null)
                 {
                     throw ApplyFailure;
                 }
 
-                return Task.CompletedTask;
+                return Task.FromResult(ApplyResult);
+            }
+
+            public Task<Result<TenantMigrationPlan>> PlanAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(
+                    new TenantMigrationPlan(stage, "latest", ["latest"])));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(
@@ -38,11 +63,6 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
                 return Task.FromResult(LatestAppliedMigrationId);
             }
-
-            public Task<string?> GetLatestMigrationIdAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult<string?>("latest");
-            }
         }
 
         private static NpgsqlTenantSchemaUpgrader CreateUpgrader(FakeMigrationApplicator applicator)
@@ -51,17 +71,36 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
         }
 
         [Fact]
-        public async Task UpgradeAsync_AppliesTheMigrationAndReturnsTheLatestAppliedId()
+        public async Task UpgradeAsync_AppliesTheTargetAndReturnsTheLatestAppliedId()
         {
             var applicator = new FakeMigrationApplicator();
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsSuccess);
             Assert.Equal("applied", result.Value);
             Assert.Equal("cafehub_tenant_my_cafe", Assert.Single(applicator.AppliedDatabases));
+            Assert.Equal("20261128205555_AddPromoBanners", Assert.Single(applicator.AppliedTargets));
+        }
+
+        [Fact]
+        public async Task UpgradeAsync_ReturnsTheApplicatorPolicyFailure()
+        {
+            var applicator = new FakeMigrationApplicator
+            {
+                ApplyResult = Result.Failure(TenantSchemaUpgradeErrors.InconsistentHistory()),
+            };
+
+            var result = await CreateUpgrader(applicator).UpgradeAsync(
+                "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
+                CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(TenantSchemaUpgradeFailureCodes.InconsistentHistory, result.Error!.Code);
         }
 
         [Fact]
@@ -74,6 +113,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsFailure);
@@ -90,6 +130,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsFailure);
@@ -106,6 +147,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsFailure);
@@ -122,6 +164,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsFailure);
@@ -138,6 +181,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
 
             var result = await CreateUpgrader(applicator).UpgradeAsync(
                 "cafehub_tenant_my_cafe",
+                "20261128205555_AddPromoBanners",
                 CancellationToken.None);
 
             Assert.True(result.IsFailure);
@@ -153,7 +197,10 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
             };
 
             await Assert.ThrowsAsync<OperationCanceledException>(() =>
-                CreateUpgrader(applicator).UpgradeAsync("cafehub_tenant_my_cafe", CancellationToken.None));
+                CreateUpgrader(applicator).UpgradeAsync(
+                    "cafehub_tenant_my_cafe",
+                    "20261128205555_AddPromoBanners",
+                    CancellationToken.None));
         }
     }
 }
