@@ -42,6 +42,29 @@ namespace CafeHub.UnitTests.Seeding
         }
 
         [Fact]
+        public void WithASeedStaffIdentity_ItReportsTheStaffBranch()
+        {
+            var context = new DefaultHttpContext();
+            var httpUser = new HttpContextCurrentTenantUser(new HttpContextAccessor { HttpContext = context });
+            var session = new SeedTenantSession();
+            var user = new SeedAwareCurrentTenantUser(httpUser, session);
+            var branchId = Guid.NewGuid();
+
+            using (session.Begin(new SeedTenantIdentity(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new[] { "Barista" },
+                branchId,
+                IsStaff: true)))
+            {
+                Assert.True(user.IsAuthenticated);
+                Assert.Equal(branchId, user.BranchId);
+                Assert.True(user.AccountAccess!.IsStaff);
+                Assert.True(user.AccountAccess.HasActiveBranch);
+            }
+        }
+
+        [Fact]
         public void WithASeedIdentity_ItReportsTheSeededOwnerAndRestoresTheHttpUser()
         {
             var context = new DefaultHttpContext

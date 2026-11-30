@@ -46,11 +46,21 @@ namespace CafeHub.Application.Seeding
                     return Result.Failure<ISeedCafeSession>(SeedErrors.OwnerSignInFailed(ownerEmail));
                 }
 
+                var accountReader = scope.ServiceProvider.GetRequiredService<ITenantAccountReader>();
+                var access = await accountReader.FindActiveAsync(owner.Value.Id, cancellationToken);
+                if (access is null)
+                {
+                    return Result.Failure<ISeedCafeSession>(
+                        SeedErrors.InvalidState(
+                            $"The demo user '{ownerEmail}' has no active tenant account."));
+                }
+
                 var identity = session.Begin(new SeedTenantIdentity(
                     resolved.Value.TenantId,
                     owner.Value.Id,
                     owner.Value.Roles,
-                    BranchId: null));
+                    access.BranchId,
+                    access.IsStaff));
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
                 return Result.Success<ISeedCafeSession>(new SeedCafeSession(

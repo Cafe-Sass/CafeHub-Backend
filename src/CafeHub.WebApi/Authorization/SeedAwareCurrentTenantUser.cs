@@ -21,7 +21,10 @@ namespace CafeHub.WebApi.Authorization
 
         public TenantAccountAccess? AccountAccess => Seed is null
             ? httpUser.AccountAccess
-            : new TenantAccountAccess(IsStaff: false, SessionVersion: null, HasActiveBranch: Seed.BranchId is not null)
+            : new TenantAccountAccess(
+                Seed.IsStaff,
+                SessionVersion: null,
+                HasActiveBranch: Seed.BranchId is not null)
             {
                 BranchId = Seed.BranchId,
             };

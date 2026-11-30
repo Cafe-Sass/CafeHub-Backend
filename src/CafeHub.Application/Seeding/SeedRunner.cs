@@ -62,7 +62,9 @@ namespace CafeHub.Application.Seeding
                             .ToArray(),
                         cafe.WifiQrPath,
                         cafe.WifiQrUrl,
-                        cafe.WifiVoucherExamples.ToArray()))
+                        cafe.WifiVoucherExamples.ToArray(),
+                        cafe.History.GuestOrderReference,
+                        cafe.History.GuestBillReference))
                     .ToArray());
             summaries.Record(summary);
 
