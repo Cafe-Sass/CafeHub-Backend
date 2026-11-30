@@ -1,4 +1,5 @@
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Application.Provisioning;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Orders;
 using CafeHub.Infrastructure.Provisioning;
@@ -14,7 +15,9 @@ namespace CafeHub.UnitTests.Orders.Persistence
             await using var database = await Task47PostgreSqlDatabase.CreateAsync();
             await using var context = database.CreateContext();
             var applicator = new NpgsqlTenantMigrationApplicator(new() { AdminConnectionString = database.ConnectionString });
-            await applicator.ApplyAsync(database.Name, default);
+            await applicator.ApplyAsync(database.Name, TenantMigrationStage.Routine, default);
+            await applicator.ApplyAsync(database.Name, TenantMigrationStage.Task47Finalization, default);
+            await applicator.ApplyAsync(database.Name, TenantMigrationStage.Latest, default);
 
             var now = new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero);
             var branch = Branch.Create(Guid.CreateVersion7(), "North", BranchLifecycleStatus.Active, null, null, null, now);

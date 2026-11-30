@@ -2,6 +2,7 @@ using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Onboarding.Contracts;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Contracts;
@@ -109,11 +110,51 @@ namespace CafeHub.UnitTests.Upgrades.Application
 
         private sealed class FakeMigrationApplicator : ITenantMigrationApplicator
         {
-            public string? LatestMigrationId { get; set; } = "latest";
+            public string RoutineTarget { get; set; } = "expand";
+            public string FinalizationTarget { get; set; } = "finalize";
+            public string LatestTarget { get; set; } = "latest";
+            public Result<TenantMigrationPlan>? PlanResult { get; set; }
+            public bool PlanHasPendingMigrations { get; set; } = true;
+            public TenantMigrationStage? PlannedStage { get; private set; }
+            public string? PlannedDatabase { get; private set; }
 
-            public Task ApplyAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result> ApplyAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
             {
-                return Task.CompletedTask;
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result> ApplyTargetAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result<TenantMigrationPlan>> PlanAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                PlannedStage = stage;
+                PlannedDatabase = databaseName;
+                if (PlanResult is not null)
+                {
+                    return Task.FromResult(PlanResult);
+                }
+
+                var target = stage switch
+                {
+                    TenantMigrationStage.Task47Finalization => FinalizationTarget,
+                    TenantMigrationStage.Latest => LatestTarget,
+                    _ => RoutineTarget,
+                };
+                IReadOnlyList<string> pending = PlanHasPendingMigrations ? [target] : [];
+                return Task.FromResult(Result.Success(
+                    new TenantMigrationPlan(stage, target, pending)));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(
@@ -122,11 +163,6 @@ namespace CafeHub.UnitTests.Upgrades.Application
             {
                 return Task.FromResult<string?>(null);
             }
-
-            public Task<string?> GetLatestMigrationIdAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult(LatestMigrationId);
-            }
         }
 
         private sealed class FakeUpgrader : ITenantSchemaUpgrader
@@ -134,13 +170,16 @@ namespace CafeHub.UnitTests.Upgrades.Application
             public Result<string?> UpgradeResult { get; set; } = Result.Success<string?>("applied");
             public int CallCount { get; private set; }
             public List<string> Databases { get; } = [];
+            public List<string> Targets { get; } = [];
 
             public Task<Result<string?>> UpgradeAsync(
                 string databaseName,
+                string targetMigrationId,
                 CancellationToken cancellationToken)
             {
                 CallCount++;
                 Databases.Add(databaseName);
+                Targets.Add(targetMigrationId);
                 return Task.FromResult(UpgradeResult);
             }
         }
@@ -272,7 +311,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
         [Fact]
         public async Task QueueAsync_RejectsAnEmptyTenantId()
         {
-            var result = await CreateService().QueueAsync(Guid.Empty, null, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                Guid.Empty, null, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.InvalidTenantIdCode, result.Error!.Code);
@@ -282,7 +322,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
         [Fact]
         public async Task QueueAsync_ReturnsNotFound_WhenTheTenantDoesNotExist()
         {
-            var result = await CreateService().QueueAsync(Guid.CreateVersion7(), null, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                Guid.CreateVersion7(), null, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.TenantNotFoundCode, result.Error!.Code);
@@ -293,7 +334,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
         {
             _tenantStore.Tenant = CreateTenant(TenantLifecycleStatus.Suspended);
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, null, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, null, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.TenantNotReadyCode, result.Error!.Code);
@@ -305,7 +347,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
         {
             _tenantStore.Tenant = CreateTenant();
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, null, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, null, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.TenantNotReadyCode, result.Error!.Code);
@@ -317,7 +360,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
             _tenantStore.Tenant = CreateTenant();
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id, TenantDatabaseStatus.Pending);
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, null, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, null, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.TenantNotReadyCode, result.Error!.Code);
@@ -330,7 +374,8 @@ namespace CafeHub.UnitTests.Upgrades.Application
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
             _runStore.ActiveRun = CreateRunningRun(_tenantStore.Tenant.Id);
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, AdminId, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.ActiveRunExistsCode, result.Error!.Code);
@@ -338,30 +383,30 @@ namespace CafeHub.UnitTests.Upgrades.Application
         }
 
         [Fact]
-        public async Task QueueAsync_ReturnsConflict_WhenTheDatabaseAlreadyHasTheLatestMigration()
+        public async Task QueueAsync_ReturnsConflict_WhenThePlanHasNoPendingMigration()
         {
             _tenantStore.Tenant = CreateTenant();
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
-            _databaseStore.Database.RecordAppliedMigration("latest", FixedNow);
+            _migrationApplicator.PlanHasPendingMigrations = false;
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, AdminId, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.AlreadyCurrentCode, result.Error!.Code);
             Assert.Empty(_runStore.AddedRuns);
         }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData("   ")]
-        public async Task QueueAsync_ReturnsFailure_WhenNoTenantMigrationIsAvailable(string? latestMigrationId)
+        [Fact]
+        public async Task QueueAsync_ReturnsFailure_WhenNoTenantMigrationIsAvailable()
         {
             _tenantStore.Tenant = CreateTenant();
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
-            _migrationApplicator.LatestMigrationId = latestMigrationId;
+            _migrationApplicator.PlanResult = Result.Failure<TenantMigrationPlan>(
+                TenantSchemaUpgradeErrors.NoMigrationAvailable());
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, AdminId, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsFailure);
             Assert.Equal(TenantSchemaUpgradeErrors.NoMigrationAvailableCode, result.Error!.Code);
@@ -369,18 +414,52 @@ namespace CafeHub.UnitTests.Upgrades.Application
         }
 
         [Fact]
-        public async Task QueueAsync_CreatesAPendingRunForTheLatestMigration()
+        public async Task QueueAsync_ReturnsThePlanFailure_WhenTheHistoryIsInconsistent()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+            _migrationApplicator.PlanResult = Result.Failure<TenantMigrationPlan>(
+                TenantSchemaUpgradeErrors.InconsistentHistory());
+
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(TenantSchemaUpgradeFailureCodes.InconsistentHistory, result.Error!.Code);
+            Assert.Empty(_runStore.AddedRuns);
+        }
+
+        [Fact]
+        public async Task QueueAsync_RejectsTheProvisioningStage()
         {
             _tenantStore.Tenant = CreateTenant();
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, AdminId, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Provisioning, CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(TenantSchemaUpgradeErrors.InvalidMigrationStageCode, result.Error!.Code);
+            Assert.Null(_migrationApplicator.PlannedStage);
+            Assert.Empty(_runStore.AddedRuns);
+        }
+
+        [Fact]
+        public async Task QueueAsync_CreatesAPendingRunForTheRoutineTarget()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsSuccess);
             var run = result.Value!;
             Assert.NotEqual(Guid.Empty, run.Id);
             Assert.Equal(_tenantStore.Tenant.Id, run.TenantId);
-            Assert.Equal("latest", run.TargetMigrationId);
+            Assert.Equal("expand", run.TargetMigrationId);
+            Assert.Equal(TenantMigrationStage.Routine, _migrationApplicator.PlannedStage);
+            Assert.Equal("cafehub_tenant_my_cafe", _migrationApplicator.PlannedDatabase);
             Assert.Equal(TenantSchemaUpgradeRunStatus.Pending, run.Status);
             Assert.Equal(AdminId, run.RequestedBy);
             Assert.Equal(AdminId, run.CreatedBy);
@@ -392,12 +471,44 @@ namespace CafeHub.UnitTests.Upgrades.Application
         }
 
         [Fact]
+        public async Task QueueAsync_CreatesTheTask47FinalizationRunForTheExplicitStage()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id,
+                AdminId,
+                TenantMigrationStage.Task47Finalization,
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal("finalize", result.Value!.TargetMigrationId);
+            Assert.Equal(TenantMigrationStage.Task47Finalization, _migrationApplicator.PlannedStage);
+        }
+
+        [Fact]
+        public async Task QueueAsync_CreatesTheLatestRunForThePostCutoverStage()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Latest, CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal("latest", result.Value!.TargetMigrationId);
+            Assert.Equal(TenantMigrationStage.Latest, _migrationApplicator.PlannedStage);
+        }
+
+        [Fact]
         public async Task QueueAsync_PersistsTheRunWithoutOpeningItsOwnTransaction()
         {
             _tenantStore.Tenant = CreateTenant();
             _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
 
-            var result = await CreateService().QueueAsync(_tenantStore.Tenant.Id, AdminId, CancellationToken.None);
+            var result = await CreateService().QueueAsync(
+                _tenantStore.Tenant.Id, AdminId, TenantMigrationStage.Routine, CancellationToken.None);
 
             Assert.True(result.IsSuccess);
             Assert.Same(result.Value, Assert.Single(_runStore.AddedRuns));
@@ -518,6 +629,21 @@ namespace CafeHub.UnitTests.Upgrades.Application
         }
 
         [Fact]
+        public async Task RunAsync_PassesTheStoredTargetToTheUpgrader()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _runStore.Run = CreateRunningRun(_tenantStore.Tenant.Id);
+            var storedTarget = _runStore.Run.TargetMigrationId;
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+
+            await CreateService().RunAsync(
+                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
+                CancellationToken.None);
+
+            Assert.Equal(storedTarget, Assert.Single(_upgrader.Targets));
+        }
+
+        [Fact]
         public async Task RunAsync_RecordsTheAppliedMigrationAndSucceedsTheRun()
         {
             _tenantStore.Tenant = CreateTenant();
@@ -541,7 +667,7 @@ namespace CafeHub.UnitTests.Upgrades.Application
         }
 
         [Fact]
-        public async Task RunAsync_FallsBackToTheTargetMigration_WhenTheAppliedVersionIsUnknown()
+        public async Task RunAsync_FailsTheRun_WhenTheAppliedVersionIsUnknown()
         {
             _tenantStore.Tenant = CreateTenant();
             _runStore.Run = CreateRunningRun(_tenantStore.Tenant.Id);
@@ -552,7 +678,10 @@ namespace CafeHub.UnitTests.Upgrades.Application
                 new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
                 CancellationToken.None);
 
-            Assert.Equal("latest", _databaseStore.Database!.SchemaMigrationId);
+            Assert.Equal(TenantSchemaUpgradeRunStatus.Failed, _runStore.Run.Status);
+            Assert.Equal(TenantSchemaUpgradeFailureCodes.AppliedMigrationUnknown, _runStore.Run.FailureCode);
+            Assert.Null(_databaseStore.Database!.SchemaMigrationId);
+            Assert.Single(_runStore.UpdatedRuns);
         }
 
         [Fact]

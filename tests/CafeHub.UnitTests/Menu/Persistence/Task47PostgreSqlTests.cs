@@ -5,6 +5,7 @@ using CafeHub.Application.Menu;
 using CafeHub.Application.Menu.Contracts;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Pagination;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Tenancy;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Audit;
@@ -30,7 +31,7 @@ namespace CafeHub.UnitTests.Menu.Persistence
 
             var migrator = context.GetService<IMigrator>();
             var applicator = new NpgsqlTenantMigrationApplicator(new() { AdminConnectionString = database.ConnectionString });
-            await applicator.ApplyAsync(database.Name, default);
+            await applicator.ApplyAsync(database.Name, TenantMigrationStage.Routine, default);
 
             var now = new DateTimeOffset(2026, 11, 18, 0, 0, 0, TimeSpan.Zero);
             var actor = TenantUser.Create(Guid.CreateVersion7(), TenantUserKind.Owner, "fixture-owner", "FIXTURE-OWNER",

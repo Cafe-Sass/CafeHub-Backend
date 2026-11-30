@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using CafeHub.Application.Abstractions.Correlation;
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Commands;
 using CafeHub.Application.Upgrades.DTOs;
@@ -76,13 +77,46 @@ namespace CafeHub.UnitTests.Upgrades.Controllers
             var controller = CreateController(sender);
             var tenantId = Guid.CreateVersion7();
 
-            var actionResult = await controller.Queue(tenantId, CancellationToken.None);
+            var actionResult = await controller.Queue(
+                tenantId, TenantMigrationStage.Routine, CancellationToken.None);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
             Assert.Same(response, okResult.Value);
             var command = Assert.IsType<QueueTenantSchemaUpgradeCommand>(sender.LastRequest);
             Assert.Equal(tenantId, command.TenantKey);
+            Assert.Equal(TenantMigrationStage.Routine, command.Stage);
             Assert.Equal(CancellationToken.None, sender.LastCancellationToken);
+        }
+
+        [Fact]
+        public async Task Queue_ForwardsTheExplicitMigrationStage()
+        {
+            var response = new TenantSchemaUpgradeResponse(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                "Pending",
+                "finalize",
+                Guid.CreateVersion7(),
+                new DateTimeOffset(2026, 11, 5, 12, 0, 0, TimeSpan.Zero),
+                Guid.CreateVersion7());
+            var sender = new RecordingSender { Response = Result.Success(response) };
+            var controller = CreateController(sender);
+
+            await controller.Queue(
+                Guid.CreateVersion7(), TenantMigrationStage.Task47Finalization, CancellationToken.None);
+
+            var command = Assert.IsType<QueueTenantSchemaUpgradeCommand>(sender.LastRequest);
+            Assert.Equal(TenantMigrationStage.Task47Finalization, command.Stage);
+        }
+
+        [Fact]
+        public void TheStageParameterIsBoundFromTheQueryString()
+        {
+            var queue = Action(nameof(AdminSchemaUpgradesController.Queue));
+            var stage = Assert.Single(queue.GetParameters(), parameter => parameter.Name == "stage");
+
+            Assert.NotNull(stage.GetCustomAttribute<FromQueryAttribute>());
+            Assert.Equal(TenantMigrationStage.Routine, (TenantMigrationStage)stage.DefaultValue!);
         }
 
         [Fact]
@@ -94,7 +128,8 @@ namespace CafeHub.UnitTests.Upgrades.Controllers
             };
             var controller = CreateController(sender);
 
-            var actionResult = await controller.Queue(Guid.CreateVersion7(), CancellationToken.None);
+            var actionResult = await controller.Queue(
+                Guid.CreateVersion7(), TenantMigrationStage.Routine, CancellationToken.None);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
             Assert.Equal(StatusCodes.Status404NotFound, objectResult.StatusCode);

@@ -29,6 +29,9 @@ namespace CafeHub.Application.Upgrades
         public const string InvalidLeaseDurationCode = "TenantSchemaUpgrade.InvalidLeaseDuration";
         public const string InvalidLeaseDurationMessage = "The lease duration must be positive.";
 
+        public const string InvalidMigrationStageCode = "TenantSchemaUpgrade.InvalidMigrationStage";
+        public const string InvalidMigrationStageMessage = "The requested tenant migration stage is not allowed.";
+
         public static Error InvalidTenantId()
         {
             return Error.Validation(InvalidTenantIdCode, InvalidTenantIdMessage);
@@ -81,6 +84,46 @@ namespace CafeHub.Application.Upgrades
             return Error.Failure(
                 TenantSchemaUpgradeFailureCodes.MigrationFailed,
                 "The tenant schema migration could not be applied.");
+        }
+
+        public static Error InvalidMigrationStage()
+        {
+            return Error.Validation(InvalidMigrationStageCode, InvalidMigrationStageMessage);
+        }
+
+        public static Error InconsistentHistory()
+        {
+            return Error.Conflict(
+                TenantSchemaUpgradeFailureCodes.InconsistentHistory,
+                "The tenant migration history is inconsistent and cannot be upgraded safely.");
+        }
+
+        public static Error SchemaNotExpanded()
+        {
+            return Error.Conflict(
+                TenantSchemaUpgradeFailureCodes.SchemaNotExpanded,
+                "The tenant must reach the Task 47 expansion migration before finalization.");
+        }
+
+        public static Error FinalizationRequired()
+        {
+            return Error.Conflict(
+                TenantSchemaUpgradeFailureCodes.FinalizationRequired,
+                "The Task 47 finalization must be applied before the latest tenant schema.");
+        }
+
+        public static Error TargetNotApproved()
+        {
+            return Error.Conflict(
+                TenantSchemaUpgradeFailureCodes.TargetNotApproved,
+                "The tenant migration target is not an approved stage.");
+        }
+
+        public static Error AppliedMigrationUnknown()
+        {
+            return Error.Failure(
+                TenantSchemaUpgradeFailureCodes.AppliedMigrationUnknown,
+                "The latest applied tenant migration could not be determined.");
         }
 
         public static Error Unexpected()

@@ -3,6 +3,7 @@ using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Identity;
 using CafeHub.Application.Onboarding.Contracts;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Commands;
@@ -93,27 +94,52 @@ namespace CafeHub.UnitTests.Upgrades.Application
 
         private sealed class FakeMigrationApplicator : ITenantMigrationApplicator
         {
-            public string? LatestMigrationId { get; set; } = "latest";
+            public TenantMigrationStage? PlannedStage { get; private set; }
 
-            public Task ApplyAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result> ApplyAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
             {
-                return Task.CompletedTask;
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result> ApplyTargetAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success());
+            }
+
+            public Task<Result<TenantMigrationPlan>> PlanAsync(
+                string databaseName,
+                TenantMigrationStage stage,
+                CancellationToken cancellationToken)
+            {
+                PlannedStage = stage;
+                var target = stage switch
+                {
+                    TenantMigrationStage.Task47Finalization => "finalize",
+                    TenantMigrationStage.Latest => "latest",
+                    _ => "expand",
+                };
+                return Task.FromResult(Result.Success(
+                    new TenantMigrationPlan(stage, target, [target])));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(string databaseName, CancellationToken cancellationToken)
             {
                 return Task.FromResult<string?>(null);
             }
-
-            public Task<string?> GetLatestMigrationIdAsync(CancellationToken cancellationToken)
-            {
-                return Task.FromResult(LatestMigrationId);
-            }
         }
 
         private sealed class FakeUpgrader : ITenantSchemaUpgrader
         {
-            public Task<Result<string?>> UpgradeAsync(string databaseName, CancellationToken cancellationToken)
+            public Task<Result<string?>> UpgradeAsync(
+                string databaseName,
+                string targetMigrationId,
+                CancellationToken cancellationToken)
             {
                 return Task.FromResult(Result.Success<string?>("applied"));
             }
@@ -231,9 +257,25 @@ namespace CafeHub.UnitTests.Upgrades.Application
             var response = result.Value!;
             Assert.Equal(TenantId, response.TenantId);
             Assert.Equal("Pending", response.Status);
-            Assert.Equal("latest", response.TargetMigrationId);
+            Assert.Equal("expand", response.TargetMigrationId);
+            Assert.Equal(TenantMigrationStage.Routine, _migrationApplicator.PlannedStage);
             Assert.Equal(AdminId, response.RequestedBy);
             Assert.Equal(FixedNow, response.CreatedAt);
+        }
+
+        [Fact]
+        public async Task Handle_ForwardsTheExplicitMigrationStage()
+        {
+            _tenantStore.Tenant = CreateActiveTenant();
+            _databaseStore.Database = CreateProvisionedDatabase(TenantId);
+
+            var result = await CreateHandler().Handle(
+                new QueueTenantSchemaUpgradeCommand(TenantId, TenantMigrationStage.Task47Finalization),
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal("finalize", result.Value!.TargetMigrationId);
+            Assert.Equal(TenantMigrationStage.Task47Finalization, _migrationApplicator.PlannedStage);
         }
 
         [Fact]

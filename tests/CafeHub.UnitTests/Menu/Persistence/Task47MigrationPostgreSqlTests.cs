@@ -1,5 +1,6 @@
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Menu;
+using CafeHub.Application.Provisioning;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Menu;
 using CafeHub.Infrastructure.Persistence.Tenant;
@@ -24,8 +25,11 @@ namespace CafeHub.UnitTests.Menu.Persistence
             await using var fresh = await Task47PostgreSqlDatabase.CreateAsync();
             var applicator = new NpgsqlTenantMigrationApplicator(new() { AdminConnectionString = fresh.ConnectionString });
 
-            Assert.Equal(Expansion, await applicator.GetLatestMigrationIdAsync(default));
-            await applicator.ApplyAsync(fresh.Name, default);
+            var routinePlan = await applicator.PlanAsync(
+                fresh.Name, TenantMigrationStage.Routine, default);
+            Assert.True(routinePlan.IsSuccess, routinePlan.Error?.Code);
+            Assert.Equal(Expansion, routinePlan.Value!.TargetMigrationId);
+            await applicator.ApplyAsync(fresh.Name, TenantMigrationStage.Routine, default);
             Assert.Equal(Expansion, await applicator.GetLatestAppliedMigrationIdAsync(fresh.Name, default));
             await AssertReadinessPermissionsAsync(fresh);
 
@@ -41,13 +45,13 @@ namespace CafeHub.UnitTests.Menu.Persistence
             }
 
             var runner = new NpgsqlTenantSchemaUpgrader(applicator);
-            var result = await runner.UpgradeAsync(upgraded.Name, default);
+            var result = await runner.UpgradeAsync(upgraded.Name, Expansion, default);
             Assert.True(result.IsSuccess, result.Error?.Code);
             Assert.Equal(Expansion, result.Value);
             await AssertReadinessPermissionsAsync(upgraded);
 
             await context.GetService<IMigrator>().MigrateAsync(Finalization);
-            result = await runner.UpgradeAsync(upgraded.Name, default);
+            result = await runner.UpgradeAsync(upgraded.Name, Finalization, default);
             Assert.True(result.IsSuccess, result.Error?.Code);
             Assert.Equal(Finalization, result.Value);
             await AssertReadinessPermissionsAsync(upgraded);

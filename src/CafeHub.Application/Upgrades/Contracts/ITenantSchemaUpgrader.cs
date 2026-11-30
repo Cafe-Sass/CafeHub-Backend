@@ -4,6 +4,9 @@ namespace CafeHub.Application.Upgrades.Contracts
 {
     public interface ITenantSchemaUpgrader
     {
-        Task<Result<string?>> UpgradeAsync(string databaseName, CancellationToken cancellationToken);
+        Task<Result<string?>> UpgradeAsync(
+            string databaseName,
+            string targetMigrationId,
+            CancellationToken cancellationToken);
     }
 }

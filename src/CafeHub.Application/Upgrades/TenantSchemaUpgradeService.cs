@@ -55,11 +55,17 @@ namespace CafeHub.Application.Upgrades
         public async Task<Result<TenantSchemaUpgradeRun>> QueueAsync(
             Guid tenantId,
             Guid? requestedBy,
+            TenantMigrationStage stage,
             CancellationToken cancellationToken)
         {
             if (tenantId == Guid.Empty)
             {
                 return Result.Failure<TenantSchemaUpgradeRun>(TenantSchemaUpgradeErrors.InvalidTenantId());
+            }
+
+            if (!Enum.IsDefined(stage) || stage == TenantMigrationStage.Provisioning)
+            {
+                return Result.Failure<TenantSchemaUpgradeRun>(TenantSchemaUpgradeErrors.InvalidMigrationStage());
             }
 
             var tenant = await tenantStore.FindByIdAsync(tenantId, cancellationToken);
@@ -85,13 +91,15 @@ namespace CafeHub.Application.Upgrades
                 return Result.Failure<TenantSchemaUpgradeRun>(TenantSchemaUpgradeErrors.ActiveRunExists());
             }
 
-            var targetMigrationId = await migrationApplicator.GetLatestMigrationIdAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(targetMigrationId))
+            var databaseName = TenantDatabaseNaming.DatabaseName(tenant.Slug);
+            var planResult = await migrationApplicator.PlanAsync(databaseName, stage, cancellationToken);
+            if (planResult.IsFailure)
             {
-                return Result.Failure<TenantSchemaUpgradeRun>(TenantSchemaUpgradeErrors.NoMigrationAvailable());
+                return Result.Failure<TenantSchemaUpgradeRun>(planResult.Error!);
             }
 
-            if (string.CompareOrdinal(database.SchemaMigrationId, targetMigrationId) >= 0)
+            var plan = planResult.Value!;
+            if (plan.PendingMigrationIds.Count == 0)
             {
                 return Result.Failure<TenantSchemaUpgradeRun>(TenantSchemaUpgradeErrors.AlreadyCurrent());
             }
@@ -100,7 +108,7 @@ namespace CafeHub.Application.Upgrades
             var run = TenantSchemaUpgradeRun.Create(
                 Guid.CreateVersion7(),
                 tenantId,
-                targetMigrationId,
+                plan.TargetMigrationId,
                 requestedBy,
                 now,
                 requestedBy);
@@ -137,7 +145,10 @@ namespace CafeHub.Application.Upgrades
             }
 
             var databaseName = TenantDatabaseNaming.DatabaseName(tenant.Slug);
-            var upgradeResult = await upgrader.UpgradeAsync(databaseName, cancellationToken);
+            var upgradeResult = await upgrader.UpgradeAsync(
+                databaseName,
+                run.TargetMigrationId,
+                cancellationToken);
 
             if (upgradeResult.IsFailure)
             {
@@ -149,12 +160,14 @@ namespace CafeHub.Application.Upgrades
                 return;
             }
 
-            var appliedMigrationId = string.IsNullOrWhiteSpace(upgradeResult.Value)
-                ? run.TargetMigrationId
-                : upgradeResult.Value;
+            if (string.IsNullOrWhiteSpace(upgradeResult.Value))
+            {
+                await FailAsync(run, TenantSchemaUpgradeFailureCodes.AppliedMigrationUnknown, cancellationToken);
+                return;
+            }
 
             var now = timeProvider.GetUtcNow();
-            database.RecordAppliedMigration(appliedMigrationId, now);
+            database.RecordAppliedMigration(upgradeResult.Value, now);
             run.Succeed(now);
 
             await CompleteAsync(run, database, cancellationToken);
@@ -235,6 +248,11 @@ namespace CafeHub.Application.Upgrades
                 TenantSchemaUpgradeFailureCodes.TenantNotReady => "tenant_not_ready",
                 TenantSchemaUpgradeFailureCodes.ConnectionFailed => "connection_failed",
                 TenantSchemaUpgradeFailureCodes.MigrationFailed => "migration_failed",
+                TenantSchemaUpgradeFailureCodes.InconsistentHistory => "inconsistent_history",
+                TenantSchemaUpgradeFailureCodes.SchemaNotExpanded => "schema_not_expanded",
+                TenantSchemaUpgradeFailureCodes.FinalizationRequired => "finalization_required",
+                TenantSchemaUpgradeFailureCodes.TargetNotApproved => "target_not_approved",
+                TenantSchemaUpgradeFailureCodes.AppliedMigrationUnknown => "applied_migration_unknown",
                 _ => "unexpected",
             };
         }

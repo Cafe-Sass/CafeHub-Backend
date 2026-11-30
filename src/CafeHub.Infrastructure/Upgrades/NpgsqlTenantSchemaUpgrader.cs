@@ -11,11 +11,19 @@ namespace CafeHub.Infrastructure.Upgrades
     {
         public async Task<Result<string?>> UpgradeAsync(
             string databaseName,
+            string targetMigrationId,
             CancellationToken cancellationToken)
         {
             try
             {
-                await migrationApplicator.ApplyAsync(databaseName, cancellationToken);
+                var applyResult = await migrationApplicator.ApplyTargetAsync(
+                    databaseName,
+                    targetMigrationId,
+                    cancellationToken);
+                if (applyResult.IsFailure)
+                {
+                    return Result.Failure<string?>(applyResult.Error!);
+                }
 
                 var appliedMigrationId = await migrationApplicator.GetLatestAppliedMigrationIdAsync(
                     databaseName,

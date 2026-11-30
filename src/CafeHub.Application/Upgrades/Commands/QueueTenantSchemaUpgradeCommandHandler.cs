@@ -40,6 +40,7 @@ namespace CafeHub.Application.Upgrades.Commands
             var queueResult = await upgradeService.QueueAsync(
                 tenantId,
                 requestedBy,
+                command.Stage,
                 cancellationToken);
 
             if (queueResult.IsFailure)
