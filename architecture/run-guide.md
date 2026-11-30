@@ -109,7 +109,7 @@ The provisioning worker creates tenant databases and provisions cafes from appro
 
 ## Development seed
 
-The development seed is opt-in, local only, and refuses to run in `Production` or against a database host that is not in the allow-list. Enable it with user secrets (no value is committed):
+The development seed is opt-in, local by default, and refuses to run in `Production` unless `Seed:AllowInProduction=true`; it also refuses a database host that is not in the allow-list. Enable it with user secrets (no value is committed):
 
 ```bash
 dotnet user-secrets set "Seed:Enabled" "true" --project src/CafeHub.WebApi

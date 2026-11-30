@@ -399,7 +399,8 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `Pagination` | `MaxPageSize` | Maximum page size | `100` | No |
 | `PlatformSeed` | `SuperAdminEmail` | Super admin seed email | (unset) | Yes |
 | `PlatformSeed` | `SuperAdminPassword` | Super admin seed password | (unset) | Yes |
-| `Seed` | `Enabled` | Enable the development seed endpoints and run. Refused in `Production`. | `false` | No |
+| `Seed` | `Enabled` | Enable the development seed endpoints and run. Refused in `Production` unless `Seed:AllowInProduction` is true. | `false` | No |
+| `Seed` | `AllowInProduction` | Explicit opt-in that lets the seed run while the host environment is `Production`. The default keeps the Production refusal. It does not enable the seed on its own and does not relax the database host allow-list or the Super Admin requirement. | `false` | No |
 | `Seed` | `AllowedDatabaseHosts` | Master database hosts the seed may target. The `Host` of `ConnectionStrings:Master` must match one entry; a list must contain at least one host when seeding is enabled. | localhost, 127.0.0.1, postgres, host.docker.internal | No |
 | `Seed` | `DemoPassword` | Password for every seeded demo account. Required when seeding is enabled and must satisfy the standard password policy; returned only in the run's own response and never logged. | (unset) | Yes |
 | `Seed` | `Profile` | Seed volume profile. Only `Small` is accepted (about 15 orders per cafe per day). | `Small` | No |
@@ -411,11 +412,16 @@ Tenant policies read current grants from the tenant database. The grant query ve
 ### Development seed
 
 The development seed runs only through `POST api/v1/admin/dev/seed` under the `SuperAdmin` policy and is refused unless
-all three guards pass: `Seed:Enabled` is true, the host environment is not `Production`, and the `Host` parsed from
-`ConnectionStrings:Master` is listed in `Seed:AllowedDatabaseHosts`. The host is parsed and compared, never logged and
-never returned. `Seed:DemoPassword` is required when the seed is enabled and must satisfy the standard password policy;
-demo passwords appear only in the run's own response. The seed logs step names and counts only. Both seed endpoints
-return 404 while `Seed:Enabled` is false.
+all of these guards pass: `Seed:Enabled` is true, either the host environment is not `Production` or
+`Seed:AllowInProduction` is true, and the `Host` parsed from `ConnectionStrings:Master` is listed in
+`Seed:AllowedDatabaseHosts`. The host is parsed and compared, never logged and never returned. `Seed:DemoPassword` is
+required when the seed is enabled and must satisfy the standard password policy; demo passwords appear only in the run's
+own response. The seed logs step names and counts only. Both seed endpoints return 404 while `Seed:Enabled` is false.
+
+`Seed:AllowInProduction` exists for the pre-launch MonsterASP environment that keeps `ASPNETCORE_ENVIRONMENT=Production`
+while still serving demo data. It is a narrow opt-in for this feature only: it does not affect any other environment
+check, it is not implied by `Seed:Enabled`, and it must stay `false` once the seed endpoints are turned off. The database
+host allow-list and the Super Admin authorization requirement remain in force.
 
 The run executes the fixed pipeline `platform-plans`, `platform-onboarding-requests`, `cafe-foundation`,
 `cafe-stations-and-tables`, `cafe-settings`, `cafe-menu`, `cafe-inventory`, `cafe-banners`, `cafe-orders-history`, and
@@ -464,7 +470,7 @@ Uploaded files are stored on the server disk under `Media:RootPath` with opaque 
 
 ### Secrets
 
-Secret keys (shown by name only; values are placeholders, never committed): `ConnectionStrings:Master`, `ConnectionStrings:TenantDesignTime`, `Jwt:SigningKey`, `PlatformSeed:SuperAdminEmail`, `PlatformSeed:SuperAdminPassword`. Set these via User Secrets locally (`dotnet user-secrets`) and environment variables in deployed environments.
+Secret keys (shown by name only; values are placeholders, never committed): `ConnectionStrings:Master`, `ConnectionStrings:TenantDesignTime`, `Jwt:SigningKey`, `PlatformSeed:SuperAdminEmail`, `PlatformSeed:SuperAdminPassword`, `Provisioning:AdminConnectionString`, `Provisioning:CredentialMasterKey`, `Provisioning:SchemaInitializer:AdminConnectionString`, `Seed:DemoPassword`. Set these via User Secrets locally (`dotnet user-secrets`) and environment variables in deployed environments.
 
 ### How each row was verified
 
