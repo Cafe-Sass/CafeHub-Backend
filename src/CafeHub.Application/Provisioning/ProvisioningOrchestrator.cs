@@ -1,3 +1,4 @@
+using System.Text;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
@@ -432,8 +433,41 @@ namespace CafeHub.Application.Provisioning
                 TargetType = "tenant",
                 TargetId = job.TenantId,
                 Outcome = PlatformAuditOutcome.Failed,
-                Reason = error.Code,
+                Reason = AuditReason(error.Code),
             });
+        }
+
+        private static string AuditReason(string errorCode)
+        {
+            var builder = new StringBuilder(errorCode.Length);
+            foreach (var character in errorCode)
+            {
+                if (character is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')
+                {
+                    builder.Append(character);
+                }
+                else if (character is >= 'A' and <= 'Z')
+                {
+                    builder.Append(char.ToLowerInvariant(character));
+                }
+                else
+                {
+                    builder.Append('_');
+                }
+            }
+
+            var reason = builder.ToString().Trim('_');
+            if (reason.Length == 0)
+            {
+                return "provisioning_failed";
+            }
+
+            if (reason[0] is < 'a' or > 'z')
+            {
+                reason = $"provisioning_{reason}";
+            }
+
+            return reason.Length <= 64 ? reason : reason[..64];
         }
 
         private static bool leaseStillValid(ProvisioningJob job, DateTimeOffset now)
