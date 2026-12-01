@@ -280,6 +280,15 @@ namespace CafeHub.Infrastructure
             services.AddSingleton<ITenantSchemaUpgrader, NpgsqlTenantSchemaUpgrader>();
             services.AddSingleton(_ => TenantSchemaUpgradeWorkerOptionsBinder.Bind(configuration));
             services.AddHostedService<TenantSchemaUpgradeWorker>();
+            services.AddScoped<ITenantSchemaReconciliationStore, TenantSchemaReconciliationStore>();
+            services.AddScoped<ITenantSchemaUpgradeQueue>(provider =>
+                provider.GetRequiredService<TenantSchemaUpgradeService>());
+            services.AddScoped<TenantSchemaReconciliationService>();
+            services.AddScoped<ITenantSchemaReconciliationRunner>(provider =>
+                provider.GetRequiredService<TenantSchemaReconciliationService>());
+            services.AddSingleton<ITenantMigrationCatalog, TenantMigrationCatalog>();
+            services.AddSingleton(_ => TenantSchemaReconciliationOptionsBinder.Bind(configuration));
+            services.AddHostedService<TenantSchemaReconciliationWorker>();
             services.AddSingleton(_ => ProvisioningRetryOptionsBinder.Bind(configuration));
             services.AddSingleton(_ => NotificationOptionsBinder.Bind(configuration));
             services.AddSingleton(_ => NotificationRetryOptionsBinder.Bind(configuration));
