@@ -34,6 +34,18 @@ namespace CafeHub.Application.Seeding
             new SeedCategoryDefinition("Desserts", "Food", 2),
         ];
 
+        private static readonly IReadOnlyList<SeedAddonDefinition> DrinkAddons =
+        [
+            new SeedAddonDefinition("Extra Shot", 10m),
+            new SeedAddonDefinition("Oat Milk", 12m),
+            new SeedAddonDefinition("Vanilla Syrup", 8m),
+        ];
+
+        private static readonly IReadOnlyList<SeedAddonDefinition> FoodAddons =
+        [
+            new SeedAddonDefinition("Extra Cheese", 10m),
+        ];
+
         public static IReadOnlyList<SeedProductDefinition> Products { get; } =
         [
             Drink("Hot Coffee", "Espresso", 45m, true, 3, 1, "hot", "classic"),
@@ -61,18 +73,6 @@ namespace CafeHub.Application.Seeding
             Food("Desserts", "Croissant", 60m, 3, 3, "baked"),
             Food("Desserts", "Muffin", 55m, 3, 4, "baked"),
             Food("Desserts", "Brownie", 70m, 3, 5, "chocolate"),
-        ];
-
-        private static readonly IReadOnlyList<SeedAddonDefinition> DrinkAddons =
-        [
-            new SeedAddonDefinition("Extra Shot", 10m),
-            new SeedAddonDefinition("Oat Milk", 12m),
-            new SeedAddonDefinition("Vanilla Syrup", 8m),
-        ];
-
-        private static readonly IReadOnlyList<SeedAddonDefinition> FoodAddons =
-        [
-            new SeedAddonDefinition("Extra Cheese", 10m),
         ];
 
         private static SeedProductDefinition Drink(
