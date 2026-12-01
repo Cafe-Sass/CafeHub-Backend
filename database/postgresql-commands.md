@@ -2,7 +2,7 @@
 
 Operator-level commands for creating the CafeHub Master database and tenant database layout with least-privilege PostgreSQL roles, plus the manual verification script that proves database-level tenant isolation before a release. Companion documents: `architecture/database-schema-decisions.md` (the two-database arrangement and fail-closed isolation), `architecture/database-conventions.md` (naming and review conventions), `architecture/erd-master.md` and `architecture/erd-tenant.md` (the tables each database owns), `architecture/architecture-decisions.md` (repository decisions and the isolation risk acceptance), `architecture/indexing-and-pagination-strategy.md`, and `architecture/database-views-strategy.md`.
 
-Requirement identifiers cited in this document exist in the PRD and were verified there before use; the PRD text itself stays untracked. This sub-task is documentation only: no application code, entity, migration, DbContext, test, package, or CI change is made.
+Requirement identifiers cited in this document exist in the PRD and were verified there before use; the PRD text itself stays untracked.
 
 **Placeholder-only rule.** Every value below is an unmistakable placeholder (`<host>`, `<port>`, `<tenant-slug>`, `<provisioning-role-password>`, `<master-app-password>`, `<tenant-app-password>`, and the like). No real host, username, password, connection string, or environment-specific credential ever appears in this file. Replace a placeholder only in a throwaway command shell or in the secrets store — never re-add a replacement value to any tracked file.
 
@@ -81,14 +81,14 @@ psql "host=<host> port=<port> dbname=postgres user=<admin-role-name>" \
 
 ## 3. Master database role pair (owner/migration and restricted application)
 
-The Master database gets exactly two logins: an owner role that runs migrations and seeds, and an application role that only reads and writes business rows.
+The Master database gets two logins: an owner role for migrations and seeds, and an application role for runtime reads and writes. By default the application role has no DDL rights. The opt-in startup migration setting reuses `ConnectionStrings:Master`; while it is enabled, the application role must inherit the owner role's DDL rights as described in section 5. This is a temporary deployment-stage simplification and requires a Production security review.
 
 ```sql
 CREATE ROLE cafehub_master_owner LOGIN PASSWORD :'master_owner_password';
 CREATE ROLE cafehub_master_app   LOGIN PASSWORD :'master_app_password';
 ```
 
-- Needed because one role owning the schema (migrations under `ConnectionStrings:Master` design-time tooling) and one role serving runtime traffic is the minimum split that makes `ALTER` grants structurally impossible for the application role.
+- Needed because separating the schema owner from the runtime role is the least-privilege default; the startup migration opt-in is a documented exception that temporarily grants the runtime role owner privileges.
 
 ```sql
 GRANT cafehub_master_owner TO cafehub_provisioning;
@@ -96,7 +96,7 @@ GRANT cafehub_master_owner TO cafehub_provisioning;
 
 - Needed before section 5 can create `cafehub_master` owned by `cafehub_master_owner` from the provisioning role's session (owner-membership rule of `CREATE DATABASE ... OWNER`).
 
-**Why the boundary.** `architecture/database-conventions.md` fixes one EF migration history per context; the migration history in `src/CafeHub.Infrastructure/Persistence/Master/Migrations` runs as the owner role, while every runtime connection resolved through `ConnectionStrings:Master` uses the application role. If both ran as one role, EF tooling and an application defect would both hold DDL rights on the registry.
+**Why the boundary.** `architecture/database-conventions.md` fixes one EF migration history per context; migrations normally run as the owner role, while `ConnectionStrings:Master` uses the application role. The startup migration option deliberately reuses that connection for the current deployment stage, so enabling it gives the API process DDL rights through owner-role membership.
 
 **Rejected alternative.** One shared role plus `SET ROLE` juggling at runtime: correctness would depend on every runtime path remembering to downgrade its privileges, which one missed code path silently breaks.
 
@@ -164,6 +164,22 @@ ALTER DEFAULT PRIVILEGES FOR ROLE cafehub_master_owner IN SCHEMA public
 ```
 
 - Grants sequence usage so generated identity columns and `nextval` reads work for the application role while sequence definition changes stay owner-only.
+
+### Opt-in startup migration permission
+
+`Database:ApplyMasterMigrationsOnStartup` is disabled by default. When enabled, the API applies Master migrations through the existing `ConnectionStrings:Master` value, so `cafehub_master_app` must be able to perform owner-level DDL. Grant membership in the owner role from an administrator session only when enabling the feature:
+
+```sql
+GRANT cafehub_master_owner TO cafehub_master_app;
+```
+
+This membership lets migrations create, alter, and drop Master schema objects; a schema `CREATE` grant alone is insufficient for migrations that alter objects created by the owner role. It also gives the API process those owner privileges while it uses `ConnectionStrings:Master`. The default DML grants above remain in place. If startup migrations are disabled and the API returns to the restricted runtime role, revoke the elevated membership:
+
+```sql
+REVOKE cafehub_master_owner FROM cafehub_master_app;
+```
+
+Recommended deployment practice is to enable startup migrations on the first deployment or when a release ships Master migrations; the flag may remain enabled after the schema is current. The shared runtime/migration role is a temporary simplification for the current deployment stage. Review the database security model before Production and consider a separate migration connection using `cafehub_master_owner`.
 
 **Order note.** The database `REVOKE ALL ... FROM PUBLIC` must precede the targeted `GRANT CONNECT`: while `PUBLIC` still holds `CONNECT`, every role in the cluster could open the registry, including future tenant application roles.
 

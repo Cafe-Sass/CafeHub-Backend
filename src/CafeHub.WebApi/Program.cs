@@ -32,6 +32,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddApplication(builder.Configuration);
+builder.Services.AddMasterMigrationStartup();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var mediaPath = Path.GetFullPath(

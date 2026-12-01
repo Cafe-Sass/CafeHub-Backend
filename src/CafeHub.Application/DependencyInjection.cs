@@ -1,5 +1,6 @@
 using CafeHub.Application.Abstractions.Behaviors;
 using CafeHub.Application.Abstractions.Persistence;
+using CafeHub.Application.Database;
 using CafeHub.Application.Discovery;
 using CafeHub.Application.Insights;
 using CafeHub.Application.Inventory.Alerts;
@@ -26,6 +27,8 @@ namespace CafeHub.Application
             services.AddSingleton(OrdersOptionsBinder.Bind(configuration));
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
             services.AddSingleton(SeedOptionsBinder.Bind(configuration));
+            services.AddSingleton(MasterMigrationOptionsBinder.Bind(configuration));
+            services.AddScoped<IMasterMigrationApplier, MasterMigrationApplier>();
             services.AddSingleton<SeedSummaryStore>();
             services.AddSingleton<SeedRunState>();
             services.AddSingleton<SeedTenantSession>();

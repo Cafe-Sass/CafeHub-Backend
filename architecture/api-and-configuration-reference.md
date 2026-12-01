@@ -352,6 +352,7 @@ Tenant policies read current grants from the tenant database. The grant query ve
 |---|---|---|---|---|
 | `ConnectionStrings` | `Master` | Master database connection string | (unset) | Yes |
 | `ConnectionStrings` | `TenantDesignTime` | Tenant design-time connection string (tooling only) | (unset) | Yes |
+| `Database` | `ApplyMasterMigrationsOnStartup` | Apply pending `MasterDbContext` migrations before any hosted service starts. Uses only the Master database. | `false` | No |
 | `TenantDatabases` | `Host` | PostgreSQL host for tenant databases | (unset) | No |
 | `TenantDatabases` | `Port` | PostgreSQL port | `5432` | No |
 | `TenantDatabases` | `SslMode` | PostgreSQL SSL mode | `Prefer` | No |
@@ -408,6 +409,14 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `Payments` | `Provider` | Payment provider | `Mock` | No |
 | `Payments:Mock` | `Outcome` | Mock payment outcome | `Succeed` | No |
 | `Payments:Mock` | `AllowOutsideDevelopment` | Allow mock outside Development | `false` | No |
+
+### Master migrations at startup
+
+`Database:ApplyMasterMigrationsOnStartup` defaults to `false`. Set the environment variable `Database__ApplyMasterMigrationsOnStartup=true` to apply pending Master migrations at startup. The migration step takes a PostgreSQL advisory lock on a dedicated connection, re-reads the Master migration history after acquiring the lock, and applies known pending migrations in order. Unknown or out-of-order history and migration failures stop host startup with a safe error code; logs do not include the connection string. Tenant databases and tenant migrations are not touched.
+
+The feature reuses `ConnectionStrings:Master` (environment variable `ConnectionStrings__Master`). The database guide's `cafehub_master_app` role normally has DML rights only. When this option is enabled, it must be a member of `cafehub_master_owner` so it can create and alter the schema objects recorded by EF migrations. This also gives the running API process those owner privileges for normal runtime work. That is a temporary deployment-stage simplification; review the role model before Production and consider a separate migration connection then.
+
+Recommended deployment practice is to enable the option on the first deployment or when a release ships Master migrations. It may remain enabled after the schema is current. If it is disabled against an unmigrated Master database, a Master-dependent startup action can fail with PostgreSQL `42P01` because the required tables do not exist.
 
 ### Development seed
 

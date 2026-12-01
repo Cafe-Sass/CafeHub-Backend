@@ -5,6 +5,7 @@ using CafeHub.Infrastructure.Authentication;
 using CafeHub.WebApi.Authentication;
 using CafeHub.WebApi.Authorization;
 using CafeHub.WebApi.Correlation;
+using CafeHub.WebApi.Database;
 using CafeHub.WebApi.Documentation;
 using CafeHub.WebApi.RateLimiting;
 using CafeHub.WebApi.Seeding;
@@ -23,6 +24,18 @@ namespace CafeHub.WebApi
 {
     public static class DependencyInjection
     {
+        public static IServiceCollection AddMasterMigrationStartup(this IServiceCollection services)
+        {
+            if (services is null)
+            {
+                throw new ArgumentNullException(nameof(services));
+            }
+
+            services.AddHostedService<MasterMigrationStartupHostedService>();
+
+            return services;
+        }
+
         public static IServiceCollection AddCorrelationId(this IServiceCollection services)
         {
             if (services is null)
