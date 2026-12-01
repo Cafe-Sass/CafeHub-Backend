@@ -63,13 +63,6 @@ namespace CafeHub.Infrastructure.Provisioning
                 return Result.Failure<TenantMigrationPlan>(TenantSchemaUpgradeErrors.SchemaNotExpanded());
             }
 
-            if (lastAppliedIndex < targetIndex &&
-                stage == TenantMigrationStage.Latest &&
-                lastAppliedIndex < finalizeIndex)
-            {
-                return Result.Failure<TenantMigrationPlan>(TenantSchemaUpgradeErrors.FinalizationRequired());
-            }
-
             var pendingMigrationIds = lastAppliedIndex < targetIndex
                 ? knownMigrationIds.Skip(lastAppliedIndex + 1).Take(targetIndex - lastAppliedIndex).ToArray()
                 : Array.Empty<string>();

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CafeHub.Application.Upgrades
 {
-    public sealed class TenantSchemaUpgradeService : ITenantSchemaUpgradeRunner
+    public sealed class TenantSchemaUpgradeService : ITenantSchemaUpgradeRunner, ITenantSchemaUpgradeQueue
     {
         private const string SuccessAction = "tenant.schema_upgrade.succeeded";
         private const string FailureAction = "tenant.schema_upgrade.failed";

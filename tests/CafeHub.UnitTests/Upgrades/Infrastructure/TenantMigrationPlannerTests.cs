@@ -135,7 +135,7 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
         }
 
         [Fact]
-        public void Plan_Latest_AtExpand_FailsUntilFinalization()
+        public void Plan_Latest_AtExpand_AppliesTheFinalizerAndLaterMigrations()
         {
             var plan = TenantMigrationPlanner.Plan(
                 TenantMigrationStage.Latest,
@@ -143,8 +143,36 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
                 Known,
                 [Initial, Menu, Expand]);
 
-            Assert.True(plan.IsFailure);
-            Assert.Equal(TenantSchemaUpgradeFailureCodes.FinalizationRequired, plan.Error!.Code);
+            Assert.True(plan.IsSuccess);
+            Assert.Equal(PromoBanners, plan.Value!.TargetMigrationId);
+            Assert.Equal([Finalize, BranchAvailability, PromoBanners], plan.Value.PendingMigrationIds);
+        }
+
+        [Fact]
+        public void Plan_Latest_FromAnEmptyDatabase_AppliesEveryMigrationInOrder()
+        {
+            var plan = TenantMigrationPlanner.Plan(
+                TenantMigrationStage.Latest,
+                PromoBanners,
+                Known,
+                []);
+
+            Assert.True(plan.IsSuccess);
+            Assert.Equal(PromoBanners, plan.Value!.TargetMigrationId);
+            Assert.Equal(Known, plan.Value.PendingMigrationIds);
+        }
+
+        [Fact]
+        public void Plan_Latest_FromAPreTask47State_AppliesEveryPendingMigrationInOrder()
+        {
+            var plan = TenantMigrationPlanner.Plan(
+                TenantMigrationStage.Latest,
+                PromoBanners,
+                Known,
+                [Initial, Menu]);
+
+            Assert.True(plan.IsSuccess);
+            Assert.Equal([Expand, Finalize, BranchAvailability, PromoBanners], plan.Value!.PendingMigrationIds);
         }
 
         [Fact]
