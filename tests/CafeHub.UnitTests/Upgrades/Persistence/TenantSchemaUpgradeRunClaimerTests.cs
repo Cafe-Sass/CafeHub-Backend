@@ -117,6 +117,121 @@ namespace CafeHub.UnitTests.Upgrades.Persistence
             return new MasterDbContext(options);
         }
 
+        [Fact]
+        public async Task TryRenewAsync_CompareAndSetsLeaseOnTheOwnedRunningRun()
+        {
+            var runId = Guid.CreateVersion7();
+            var interceptor = new RenewCommandInterceptor(rowsAffected: 1);
+            await using var context = CreateRenewContext(interceptor);
+            var claimer = new TenantSchemaUpgradeRunClaimer(context);
+            var now = new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
+
+            var result = await claimer.TryRenewAsync(
+                runId,
+                "worker-1",
+                now,
+                TimeSpan.FromMinutes(5),
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.True(result.Value);
+
+            var command = Assert.IsType<CapturedDbCommand>(interceptor.Command);
+            Assert.Contains("UPDATE tenant_schema_upgrade_runs", command.CommandText, StringComparison.Ordinal);
+            Assert.Contains("lease_expires_at = @leaseExpiry", command.CommandText, StringComparison.Ordinal);
+            Assert.Contains("status = 'Running'", command.CommandText, StringComparison.Ordinal);
+            Assert.Contains("leased_by = @workerId", command.CommandText, StringComparison.Ordinal);
+            Assert.Contains("id = @runId", command.CommandText, StringComparison.Ordinal);
+            Assert.Equal(
+                new[] { "leaseExpiry", "now", "runId", "workerId" },
+                command.Parameters.Select(parameter => parameter.ParameterName));
+            Assert.Equal(now.AddMinutes(5), command.Parameters[0].Value);
+            Assert.Equal(now, command.Parameters[1].Value);
+            Assert.Equal(runId, command.Parameters[2].Value);
+            Assert.Equal("worker-1", command.Parameters[3].Value);
+        }
+
+        [Fact]
+        public async Task TryRenewAsync_ReportsFalseWhenTheWorkerNoLongerOwnsTheLease()
+        {
+            var interceptor = new RenewCommandInterceptor(rowsAffected: 0);
+            await using var context = CreateRenewContext(interceptor);
+            var claimer = new TenantSchemaUpgradeRunClaimer(context);
+
+            var result = await claimer.TryRenewAsync(
+                Guid.CreateVersion7(),
+                "worker-1",
+                DateTimeOffset.UtcNow,
+                TimeSpan.FromMinutes(5),
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.False(result.Value);
+        }
+
+        [Fact]
+        public async Task TryRenewAsync_RejectsAMissingWorkerId()
+        {
+            var interceptor = new RenewCommandInterceptor(rowsAffected: 1);
+            await using var context = CreateRenewContext(interceptor);
+            var claimer = new TenantSchemaUpgradeRunClaimer(context);
+
+            var result = await claimer.TryRenewAsync(
+                Guid.CreateVersion7(),
+                " ",
+                DateTimeOffset.UtcNow,
+                TimeSpan.FromMinutes(5),
+                CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(TenantSchemaUpgradeErrors.InvalidWorkerIdCode, result.Error!.Code);
+            Assert.Null(interceptor.Command);
+        }
+
+        [Fact]
+        public async Task TryRenewAsync_RejectsANonPositiveLease()
+        {
+            var interceptor = new RenewCommandInterceptor(rowsAffected: 1);
+            await using var context = CreateRenewContext(interceptor);
+            var claimer = new TenantSchemaUpgradeRunClaimer(context);
+
+            var result = await claimer.TryRenewAsync(
+                Guid.CreateVersion7(),
+                "worker-1",
+                DateTimeOffset.UtcNow,
+                TimeSpan.Zero,
+                CancellationToken.None);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(TenantSchemaUpgradeErrors.InvalidLeaseDurationCode, result.Error!.Code);
+            Assert.Null(interceptor.Command);
+        }
+
+        private static MasterDbContext CreateRenewContext(RenewCommandInterceptor interceptor)
+        {
+            var options = new DbContextOptionsBuilder<MasterDbContext>()
+                .UseNpgsql("Host=192.0.2.1;Database=unit-test;Timeout=1")
+                .AddInterceptors(interceptor, new SuppressConnectionOpenInterceptor())
+                .Options;
+
+            return new MasterDbContext(options);
+        }
+
+        private sealed class RenewCommandInterceptor(int rowsAffected) : DbCommandInterceptor
+        {
+            public CapturedDbCommand? Command { get; private set; }
+
+            public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+                DbCommand command,
+                CommandEventData eventData,
+                InterceptionResult<int> result,
+                CancellationToken cancellationToken = default)
+            {
+                Command = new CapturedDbCommand(command.CommandText, command.Parameters);
+                return ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(rowsAffected));
+            }
+        }
+
         private sealed class ClaimCommandInterceptor(Guid? runId, Guid? tenantId) : DbCommandInterceptor
         {
             public CapturedDbCommand? Command { get; private set; }

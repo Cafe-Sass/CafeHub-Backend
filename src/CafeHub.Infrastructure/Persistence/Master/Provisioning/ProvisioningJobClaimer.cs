@@ -66,6 +66,46 @@ namespace CafeHub.Infrastructure.Persistence.Master.Provisioning
         }
 
         private sealed record ClaimedJobRow(Guid Id, Guid TenantId);
+
+        public async Task<Result<bool>> TryRenewAsync(
+            Guid jobId,
+            string workerId,
+            DateTimeOffset now,
+            TimeSpan leaseDuration,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(workerId))
+            {
+                return Result.Failure<bool>(ProvisioningErrors.InvalidWorkerId());
+            }
+
+            if (leaseDuration <= TimeSpan.Zero)
+            {
+                return Result.Failure<bool>(ProvisioningErrors.InvalidLeaseDuration());
+            }
+
+            var sql = """
+                UPDATE provisioning_jobs
+                SET lease_expires_at = @leaseExpiry,
+                    updated_at = @now
+                WHERE id = @jobId
+                  AND status = 'Running'
+                  AND leased_by = @workerId
+                """;
+
+            var rowsAffected = await context.Database.ExecuteSqlRawAsync(
+                sql,
+                new object[]
+                {
+                    new NpgsqlParameter("leaseExpiry", now.Add(leaseDuration)),
+                    new NpgsqlParameter("now", now),
+                    new NpgsqlParameter("jobId", jobId),
+                    new NpgsqlParameter("workerId", workerId),
+                },
+                cancellationToken);
+
+            return Result.Success(rowsAffected > 0);
+        }
     }
 }
 

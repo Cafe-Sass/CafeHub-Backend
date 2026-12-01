@@ -9,5 +9,12 @@ namespace CafeHub.Application.Upgrades.Contracts
             DateTimeOffset now,
             TimeSpan leaseDuration,
             CancellationToken cancellationToken);
+
+        Task<Result<bool>> TryRenewAsync(
+            Guid runId,
+            string workerId,
+            DateTimeOffset now,
+            TimeSpan leaseDuration,
+            CancellationToken cancellationToken);
     }
 }

@@ -35,6 +35,16 @@ namespace CafeHub.UnitTests.Upgrades.Domain
                 LeaseDurations.Add(leaseDuration);
                 return Task.FromResult(ClaimResult);
             }
+
+            public Task<Result<bool>> TryRenewAsync(
+                Guid runId,
+                string workerId,
+                DateTimeOffset now,
+                TimeSpan leaseDuration,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(true));
+            }
         }
 
         private sealed class FakeRunner : ITenantSchemaUpgradeRunner

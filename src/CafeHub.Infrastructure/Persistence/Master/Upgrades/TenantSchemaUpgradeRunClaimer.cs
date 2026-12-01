@@ -65,5 +65,45 @@ namespace CafeHub.Infrastructure.Persistence.Master.Upgrades
         }
 
         private sealed record ClaimedRunRow(Guid RunId, Guid TenantId);
+
+        public async Task<Result<bool>> TryRenewAsync(
+            Guid runId,
+            string workerId,
+            DateTimeOffset now,
+            TimeSpan leaseDuration,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(workerId))
+            {
+                return Result.Failure<bool>(TenantSchemaUpgradeErrors.InvalidWorkerId());
+            }
+
+            if (leaseDuration <= TimeSpan.Zero)
+            {
+                return Result.Failure<bool>(TenantSchemaUpgradeErrors.InvalidLeaseDuration());
+            }
+
+            var sql = """
+                UPDATE tenant_schema_upgrade_runs
+                SET lease_expires_at = @leaseExpiry,
+                    updated_at = @now
+                WHERE id = @runId
+                  AND status = 'Running'
+                  AND leased_by = @workerId
+                """;
+
+            var rowsAffected = await context.Database.ExecuteSqlRawAsync(
+                sql,
+                new object[]
+                {
+                    new NpgsqlParameter("leaseExpiry", now.Add(leaseDuration)),
+                    new NpgsqlParameter("now", now),
+                    new NpgsqlParameter("runId", runId),
+                    new NpgsqlParameter("workerId", workerId),
+                },
+                cancellationToken);
+
+            return Result.Success(rowsAffected > 0);
+        }
     }
 }

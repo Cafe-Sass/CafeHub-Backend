@@ -34,6 +34,16 @@ namespace CafeHub.UnitTests.Provisioning.Domain
                 LeaseDurations.Add(leaseDuration);
                 return Task.FromResult(ClaimResult);
             }
+
+            public Task<Result<bool>> TryRenewAsync(
+                Guid jobId,
+                string workerId,
+                DateTimeOffset now,
+                TimeSpan leaseDuration,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(true));
+            }
         }
 
         private sealed class FakeRunner : IProvisioningJobRunner
