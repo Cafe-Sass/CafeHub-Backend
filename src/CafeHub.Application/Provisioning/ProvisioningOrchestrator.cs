@@ -100,6 +100,11 @@ namespace CafeHub.Application.Provisioning
 
             if (tenant.LifecycleStatus == TenantLifecycleStatus.Active)
             {
+                if (IsLeaseLost(claimedJob))
+                {
+                    return;
+                }
+
                 await LogSchemaBehindAsync(tenant, cancellationToken);
                 await CompleteJobAsync(job, now, cancellationToken);
                 return;
@@ -109,7 +114,7 @@ namespace CafeHub.Application.Provisioning
 
             for (var index = 0; index < Steps.Count; index++)
             {
-                if (!leaseStillValid(job, now))
+                if (IsLeaseLost(claimedJob) || !leaseStillValid(job, now))
                 {
                     return;
                 }
@@ -130,6 +135,11 @@ namespace CafeHub.Application.Provisioning
 
                 var stepResult = await RunStepAsync(
                     index, tenant, request, stepNow, cancellationToken);
+
+                if (IsLeaseLost(claimedJob))
+                {
+                    return;
+                }
 
                 var finishedAt = timeProvider.GetUtcNow();
                 if (stepResult.IsSuccess)
@@ -531,6 +541,11 @@ namespace CafeHub.Application.Provisioning
             }
 
             return reason.Length <= 64 ? reason : reason[..64];
+        }
+
+        private static bool IsLeaseLost(ClaimedProvisioningJob claimedJob)
+        {
+            return claimedJob.Lease is { IsLost: true };
         }
 
         private static bool leaseStillValid(ProvisioningJob job, DateTimeOffset now)

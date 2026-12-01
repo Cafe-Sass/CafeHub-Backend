@@ -1,3 +1,4 @@
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -104,9 +105,22 @@ namespace CafeHub.Infrastructure.Provisioning
                 return;
             }
 
+            await using var heartbeat = LeaseHeartbeat.Start(
+                claimed.JobId,
+                _workerId,
+                _options.LeaseRenewalInterval,
+                _timeProvider,
+                token => claimer.TryRenewAsync(
+                    claimed.JobId,
+                    _workerId,
+                    _timeProvider.GetUtcNow(),
+                    TimeSpan.FromSeconds(_options.LeaseSeconds),
+                    token),
+                _logger);
+
             try
             {
-                await runner.RunAsync(claimed, cancellationToken);
+                await runner.RunAsync(claimed with { Lease = heartbeat }, cancellationToken);
             }
             catch (OperationCanceledException)
             {

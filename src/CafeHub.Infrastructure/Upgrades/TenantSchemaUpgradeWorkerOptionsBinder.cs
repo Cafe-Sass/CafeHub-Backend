@@ -13,6 +13,7 @@ namespace CafeHub.Infrastructure.Upgrades
                 Enabled = ReadBoolean(section, TenantSchemaUpgradeWorkerConfigurationKeys.EnabledKey),
                 PollIntervalSeconds = ReadInt32(section, TenantSchemaUpgradeWorkerConfigurationKeys.PollIntervalSecondsKey, fallback: 5),
                 LeaseSeconds = ReadInt32(section, TenantSchemaUpgradeWorkerConfigurationKeys.LeaseSecondsKey, fallback: 300),
+                LeaseRenewalSeconds = ReadInt32(section, TenantSchemaUpgradeWorkerConfigurationKeys.LeaseRenewalSecondsKey, fallback: 0),
                 WorkerId = string.IsNullOrWhiteSpace(section?[TenantSchemaUpgradeWorkerConfigurationKeys.WorkerIdKey])
                     ? $"{Environment.MachineName}-{Guid.CreateVersion7():N}"
                     : section[TenantSchemaUpgradeWorkerConfigurationKeys.WorkerIdKey]!,

@@ -127,7 +127,8 @@ namespace CafeHub.Application.Upgrades
             var run = await runStore.FindByIdAsync(claimedRun.RunId, cancellationToken);
             if (run is null ||
                 run.TenantId != claimedRun.TenantId ||
-                run.Status != TenantSchemaUpgradeRunStatus.Running)
+                run.Status != TenantSchemaUpgradeRunStatus.Running ||
+                claimedRun.Lease is { IsLost: true })
             {
                 return;
             }
@@ -149,6 +150,11 @@ namespace CafeHub.Application.Upgrades
                 databaseName,
                 run.TargetMigrationId,
                 cancellationToken);
+
+            if (claimedRun.Lease is { IsLost: true })
+            {
+                return;
+            }
 
             if (upgradeResult.IsFailure)
             {
