@@ -793,18 +793,29 @@ namespace CafeHub.UnitTests.Seeding
 
     public sealed class FakeCafeSessionFactory(FakeSeedSender sender) : ISeedCafeSessionFactory
     {
+        public List<string> OpenedSlugs { get; } = [];
+
+        public List<string> CommittedSlugs { get; } = [];
+
+        public List<string> RolledBackSlugs { get; } = [];
+
         public Task<Result<ISeedCafeSession>> OpenAsync(
             string slug,
             string ownerEmail,
             CancellationToken cancellationToken)
         {
             sender.CurrentCafeSlug = slug;
+            OpenedSlugs.Add(slug);
 
             return Task.FromResult(Result.Success<ISeedCafeSession>(
-                new FakeCafeSession(Guid.NewGuid(), slug, sender)));
+                new FakeCafeSession(Guid.NewGuid(), slug, sender, this)));
         }
 
-        private sealed class FakeCafeSession(Guid tenantId, string slug, ISender sender) : ISeedCafeSession
+        private sealed class FakeCafeSession(
+            Guid tenantId,
+            string slug,
+            ISender sender,
+            FakeCafeSessionFactory factory) : ISeedCafeSession
         {
             public Guid TenantId { get; } = tenantId;
 
@@ -814,7 +825,37 @@ namespace CafeHub.UnitTests.Seeding
 
             public ISender Sender { get; } = sender;
 
+            public Task BeginTransactionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task CommitAsync(CancellationToken cancellationToken)
+            {
+                factory.CommittedSlugs.Add(Slug);
+
+                return Task.CompletedTask;
+            }
+
+            public Task RollbackAsync(CancellationToken cancellationToken)
+            {
+                factory.RolledBackSlugs.Add(Slug);
+
+                return Task.CompletedTask;
+            }
+
+            public Task<Result<ISeedActingSession>> ActAsAsync(
+                string email,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(Result.Success<ISeedActingSession>(new ActingSession(Sender)));
+
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+            private sealed class ActingSession(ISender sender) : ISeedActingSession
+            {
+                public ISender Sender { get; } = sender;
+
+                public void Dispose()
+                {
+                }
+            }
         }
     }
 

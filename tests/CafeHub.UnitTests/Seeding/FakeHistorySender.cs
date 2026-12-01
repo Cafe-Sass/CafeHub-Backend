@@ -659,7 +659,27 @@ namespace CafeHub.UnitTests.Seeding
 
             public ISender Sender { get; } = sender;
 
+            public Task BeginTransactionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task CommitAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+            public Task<Result<ISeedActingSession>> ActAsAsync(
+                string email,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(Result.Success<ISeedActingSession>(new ActingSession(Sender)));
+
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+            private sealed class ActingSession(ISender sender) : ISeedActingSession
+            {
+                public ISender Sender { get; } = sender;
+
+                public void Dispose()
+                {
+                }
+            }
         }
     }
 }

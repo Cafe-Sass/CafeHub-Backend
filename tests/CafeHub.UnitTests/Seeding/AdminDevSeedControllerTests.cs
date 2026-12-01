@@ -53,6 +53,8 @@ namespace CafeHub.UnitTests.Seeding
             summaries ??= new SeedSummaryStore();
             var runner = new SeedRunner(
                 steps ?? Array.Empty<ISeedStep>(),
+                Array.Empty<ISeedCafeStep>(),
+                new FakeCafeSessionFactory(new FakeSeedSender(new FakeOnboardingStore())),
                 options,
                 new SeedClock(),
                 summaries,

@@ -25,10 +25,14 @@ namespace CafeHub.UnitTests.Seeding
             SeedOptions? options = null,
             SeedClock? clock = null,
             SeedSummaryStore? summaries = null,
-            ILogger<SeedRunner>? logger = null)
+            ILogger<SeedRunner>? logger = null,
+            IEnumerable<ISeedCafeStep>? cafeSteps = null,
+            ISeedCafeSessionFactory? sessions = null)
         {
             return new SeedRunner(
                 steps,
+                cafeSteps ?? Array.Empty<ISeedCafeStep>(),
+                sessions ?? new FakeCafeSessionFactory(new FakeSeedSender(new FakeOnboardingStore())),
                 options ?? CreateOptions(),
                 clock ?? new SeedClock(),
                 summaries ?? new SeedSummaryStore(),

@@ -12,6 +12,19 @@ namespace CafeHub.Application.Seeding
         Guid OwnerUserId { get; }
 
         ISender Sender { get; }
+
+        Task BeginTransactionAsync(CancellationToken cancellationToken);
+
+        Task CommitAsync(CancellationToken cancellationToken);
+
+        Task RollbackAsync(CancellationToken cancellationToken);
+
+        Task<Result<ISeedActingSession>> ActAsAsync(string email, CancellationToken cancellationToken);
+    }
+
+    public interface ISeedActingSession : IDisposable
+    {
+        ISender Sender { get; }
     }
 
     public interface ISeedCafeSessionFactory
