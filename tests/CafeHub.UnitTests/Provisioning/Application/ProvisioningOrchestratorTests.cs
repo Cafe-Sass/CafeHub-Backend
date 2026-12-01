@@ -214,6 +214,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 "20261104120000_AddTenantSchemaUpgradeTracking";
             public Exception? FailureToThrow { get; set; }
             public bool PlanHasPendingMigrations { get; set; }
+            public string PlanTargetMigrationId { get; set; } = "20261128205555_AddPromoBanners";
             public Result<TenantMigrationPlan>? PlanResult { get; set; }
             public Exception? PlanFailureToThrow { get; set; }
             public TenantMigrationStage? PlannedStage { get; private set; }
@@ -254,9 +255,9 @@ namespace CafeHub.UnitTests.Provisioning.Application
                     return Task.FromResult(PlanResult);
                 }
 
-                IReadOnlyList<string> pending = PlanHasPendingMigrations ? ["expand"] : [];
+                IReadOnlyList<string> pending = PlanHasPendingMigrations ? [PlanTargetMigrationId] : [];
                 return Task.FromResult(Result.Success(
-                    new TenantMigrationPlan(stage, "expand", pending)));
+                    new TenantMigrationPlan(stage, PlanTargetMigrationId, pending)));
             }
 
             public Task<string?> GetLatestAppliedMigrationIdAsync(
@@ -559,6 +560,75 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
             Assert.Equal(0, _databaseCreator.CreateCallCount);
             Assert.Equal(0, _schemaInitializer.InitializeCallCount);
+        }
+
+        [Fact]
+        public async Task ActiveTenantBehindTheLatestMigration_IsSkippedAndLogsTheGap()
+        {
+            _tenantStore.Tenant = CreateTenant(TenantLifecycleStatus.Active);
+            _jobStore.Job = CreateJobWithLease();
+            var database = TenantDatabase.Create(
+                Guid.CreateVersion7(),
+                TenantId,
+                TenantDatabaseCredentialReference.CreateV1(TenantId),
+                TenantDatabaseStatus.Provisioned,
+                FixedNow);
+            database.RecordAppliedMigration(
+                "20261117233117_ExpandTask47ProductRemediation",
+                FixedNow);
+            _databaseStore.Database = database;
+            _migrationApplicator.PlanHasPendingMigrations = true;
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
+            Assert.Equal(0, _databaseCreator.CreateCallCount);
+            Assert.Equal(0, _schemaInitializer.InitializeCallCount);
+            Assert.Equal(0, _databaseStore.UpdateCallCount);
+            Assert.Contains(_logger.Entries, entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("tenant.schema.behind", StringComparison.Ordinal)
+                && entry.Message.Contains(TenantId.ToString(), StringComparison.Ordinal)
+                && entry.Message.Contains("20261117233117_ExpandTask47ProductRemediation", StringComparison.Ordinal)
+                && entry.Message.Contains("20261128205555_AddPromoBanners", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task ActiveTenantAtTheLatestMigration_LogsNoGap()
+        {
+            _tenantStore.Tenant = CreateTenant(TenantLifecycleStatus.Active);
+            _jobStore.Job = CreateJobWithLease();
+            var database = TenantDatabase.Create(
+                Guid.CreateVersion7(),
+                TenantId,
+                TenantDatabaseCredentialReference.CreateV1(TenantId),
+                TenantDatabaseStatus.Provisioned,
+                FixedNow);
+            database.RecordAppliedMigration("20261128205555_AddPromoBanners", FixedNow);
+            _databaseStore.Database = database;
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
+            Assert.DoesNotContain(_logger.Entries, entry =>
+                entry.Message.Contains("tenant.schema.behind", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task ActiveTenantWithoutDatabaseMetadata_IsSkippedWithoutReadingTheSchema()
+        {
+            _tenantStore.Tenant = CreateTenant(TenantLifecycleStatus.Active);
+            _jobStore.Job = CreateJobWithLease();
+
+            var orchestrator = CreateOrchestrator();
+            await orchestrator.RunAsync(new ClaimedProvisioningJob(JobId, TenantId), CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
+            Assert.Null(_migrationApplicator.PlannedStage);
+            Assert.DoesNotContain(_logger.Entries, entry =>
+                entry.Message.Contains("tenant.schema.behind", StringComparison.Ordinal));
         }
 
         [Fact]
