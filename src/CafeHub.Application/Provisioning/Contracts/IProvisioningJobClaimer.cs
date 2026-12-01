@@ -8,6 +8,8 @@ namespace CafeHub.Application.Provisioning.Contracts
     public interface IProvisioningJobClaimer
     {
         Task<Result<ClaimedProvisioningJob?>> TryClaimNextAsync(string workerId, DateTimeOffset now, TimeSpan leaseDuration, CancellationToken cancellationToken);
+
+        Task<Result<bool>> TryRenewAsync(Guid jobId, string workerId, DateTimeOffset now, TimeSpan leaseDuration, CancellationToken cancellationToken);
     }
 }
 

@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Contracts;
 using CafeHub.Infrastructure.Upgrades;
@@ -35,6 +36,16 @@ namespace CafeHub.UnitTests.Upgrades.Domain
                 LeaseDurations.Add(leaseDuration);
                 return Task.FromResult(ClaimResult);
             }
+
+            public Task<Result<bool>> TryRenewAsync(
+                Guid runId,
+                string workerId,
+                DateTimeOffset now,
+                TimeSpan leaseDuration,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(true));
+            }
         }
 
         private sealed class FakeRunner : ITenantSchemaUpgradeRunner
@@ -42,7 +53,7 @@ namespace CafeHub.UnitTests.Upgrades.Domain
             public List<ClaimedTenantSchemaUpgradeRun> Runs { get; } = [];
             public int FailuresBeforeSuccess { get; set; }
 
-            public Task RunAsync(ClaimedTenantSchemaUpgradeRun claimedRun, CancellationToken cancellationToken)
+            public Task RunAsync(ClaimedTenantSchemaUpgradeRun claimedRun, CancellationToken cancellationToken, LeaseHeartbeat? lease = null)
             {
                 Runs.Add(claimedRun);
                 if (Runs.Count <= FailuresBeforeSuccess)

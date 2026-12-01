@@ -10,6 +10,7 @@ using CafeHub.Domain.Tenants;
 using CafeHub.Domain.Tenants.Credentials;
 using CafeHub.Infrastructure.Metrics;
 using CafeHub.UnitTests.Metrics;
+using CafeHub.UnitTests.TestSupport;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Upgrades.Application
@@ -171,8 +172,9 @@ namespace CafeHub.UnitTests.Upgrades.Application
             public int CallCount { get; private set; }
             public List<string> Databases { get; } = [];
             public List<string> Targets { get; } = [];
+            public Func<Task>? OnUpgrade { get; set; }
 
-            public Task<Result<string?>> UpgradeAsync(
+            public async Task<Result<string?>> UpgradeAsync(
                 string databaseName,
                 string targetMigrationId,
                 CancellationToken cancellationToken)
@@ -180,7 +182,13 @@ namespace CafeHub.UnitTests.Upgrades.Application
                 CallCount++;
                 Databases.Add(databaseName);
                 Targets.Add(targetMigrationId);
-                return Task.FromResult(UpgradeResult);
+
+                if (OnUpgrade is not null)
+                {
+                    await OnUpgrade();
+                }
+
+                return UpgradeResult;
             }
         }
 
@@ -612,6 +620,37 @@ namespace CafeHub.UnitTests.Upgrades.Application
 
             Assert.Equal(TenantSchemaUpgradeFailureCodes.TenantNotReady, _runStore.Run.FailureCode);
             Assert.Equal(0, _upgrader.CallCount);
+        }
+
+        [Fact]
+        public async Task RunAsync_WhenTheLeaseIsLostDuringTheUpgrade_DoesNotSucceedTheRunOrRecordTheMigration()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _runStore.Run = CreateRunningRun(_tenantStore.Tenant.Id);
+            _databaseStore.Database = CreateDatabase(_tenantStore.Tenant.Id);
+            var timeProvider = new ManualTimeProvider(FixedNow);
+            await using var heartbeat = LeaseHeartbeat.Start(
+                _runStore.Run.Id,
+                "worker-1",
+                TimeSpan.FromSeconds(10),
+                timeProvider,
+                _ => Task.FromResult(Result.Success(false)),
+                _logger);
+            _upgrader.OnUpgrade = async () =>
+            {
+                timeProvider.Advance(TimeSpan.FromSeconds(10));
+                await TestWaiter.WaitUntilAsync(() => heartbeat.IsLost);
+            };
+
+            await CreateService().RunAsync(
+                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
+                CancellationToken.None,
+                heartbeat);
+
+            Assert.Equal(TenantSchemaUpgradeRunStatus.Running, _runStore.Run.Status);
+            Assert.Empty(_runStore.UpdatedRuns);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Null(_databaseStore.Database!.SchemaMigrationId);
         }
 
         [Fact]

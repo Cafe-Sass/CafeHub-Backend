@@ -8,7 +8,12 @@ namespace CafeHub.Infrastructure.Upgrades
 
         public int LeaseSeconds { get; set; } = 300;
 
+        public int LeaseRenewalSeconds { get; set; }
+
         public string WorkerId { get; set; } = string.Empty;
+
+        public TimeSpan LeaseRenewalInterval =>
+            TimeSpan.FromSeconds(LeaseRenewalSeconds > 0 ? LeaseRenewalSeconds : LeaseSeconds / 3);
 
         public IReadOnlyList<string> Validate()
         {
@@ -27,6 +32,11 @@ namespace CafeHub.Infrastructure.Upgrades
             if (LeaseSeconds <= PollIntervalSeconds)
             {
                 problems.Add($"{TenantSchemaUpgradeWorkerConfigurationKeys.SectionName}:{TenantSchemaUpgradeWorkerConfigurationKeys.LeaseSecondsKey} must exceed {TenantSchemaUpgradeWorkerConfigurationKeys.SectionName}:{TenantSchemaUpgradeWorkerConfigurationKeys.PollIntervalSecondsKey}.");
+            }
+
+            if (LeaseRenewalSeconds < 0 || (LeaseRenewalSeconds > 0 && LeaseRenewalSeconds >= LeaseSeconds))
+            {
+                problems.Add($"{TenantSchemaUpgradeWorkerConfigurationKeys.SectionName}:{TenantSchemaUpgradeWorkerConfigurationKeys.LeaseRenewalSecondsKey} must be positive and below {TenantSchemaUpgradeWorkerConfigurationKeys.SectionName}:{TenantSchemaUpgradeWorkerConfigurationKeys.LeaseSecondsKey}.");
             }
 
             return problems;

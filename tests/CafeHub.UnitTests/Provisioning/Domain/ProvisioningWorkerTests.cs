@@ -34,6 +34,16 @@ namespace CafeHub.UnitTests.Provisioning.Domain
                 LeaseDurations.Add(leaseDuration);
                 return Task.FromResult(ClaimResult);
             }
+
+            public Task<Result<bool>> TryRenewAsync(
+                Guid jobId,
+                string workerId,
+                DateTimeOffset now,
+                TimeSpan leaseDuration,
+                CancellationToken cancellationToken)
+            {
+                return Task.FromResult(Result.Success(true));
+            }
         }
 
         private sealed class FakeRunner : IProvisioningJobRunner
@@ -41,7 +51,7 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             public List<ClaimedProvisioningJob> RunJobs { get; } = [];
             public int FailuresBeforeSuccess { get; set; }
 
-            public Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken)
+            public Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken, LeaseHeartbeat? lease = null)
             {
                 RunJobs.Add(claimedJob);
                 if (RunJobs.Count <= FailuresBeforeSuccess)

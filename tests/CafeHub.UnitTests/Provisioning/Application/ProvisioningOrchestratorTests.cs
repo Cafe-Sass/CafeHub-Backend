@@ -10,6 +10,7 @@ using CafeHub.Domain.Onboarding;
 using CafeHub.Domain.Provisioning;
 using CafeHub.Domain.Tenants;
 using CafeHub.Domain.Tenants.Credentials;
+using CafeHub.UnitTests.TestSupport;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Provisioning.Application
@@ -198,13 +199,20 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public int InitializeCallCount { get; private set; }
             public Result Result { get; set; } =
                 global::CafeHub.Application.Abstractions.Results.Result.Success();
+            public Func<Task>? OnInitialize { get; set; }
 
-            public Task<Result> InitializeAsync(
+            public async Task<Result> InitializeAsync(
                 TenantInitializationRequest request,
                 CancellationToken cancellationToken)
             {
                 InitializeCallCount++;
-                return Task.FromResult(Result);
+
+                if (OnInitialize is not null)
+                {
+                    await OnInitialize();
+                }
+
+                return Result;
             }
         }
 
@@ -472,6 +480,40 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal("tenant.provisioned.succeeded", _auditWriter.Entries[0].Action);
             Assert.Equal(1, _databaseCreator.CreateCallCount);
             Assert.Equal(1, _schemaInitializer.InitializeCallCount);
+        }
+
+        [Fact]
+        public async Task RunAsync_WhenTheLeaseIsLostDuringSchema_DoesNotMarkTheTenantActiveOrWriteTheJob()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            var timeProvider = new ManualTimeProvider(FixedNow);
+            await using var heartbeat = LeaseHeartbeat.Start(
+                JobId,
+                "worker-1",
+                TimeSpan.FromSeconds(10),
+                timeProvider,
+                _ => Task.FromResult(Result.Success(false)),
+                _logger);
+            _schemaInitializer.OnInitialize = async () =>
+            {
+                timeProvider.Advance(TimeSpan.FromSeconds(10));
+                await TestWaiter.WaitUntilAsync(() => heartbeat.IsLost);
+            };
+
+            await CreateOrchestrator().RunAsync(
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None,
+                heartbeat);
+
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Running, _jobStore.Job!.Status);
+            Assert.Equal(0, _jobStore.UpdateCallCount);
+            Assert.Equal(0, _tenantStore.UpdateCallCount);
+            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(2, _attemptStore.Attempts.Count);
         }
 
         [Fact]

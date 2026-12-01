@@ -8,7 +8,12 @@ namespace CafeHub.Infrastructure.Provisioning
 
         public int LeaseSeconds { get; set; } = 300;
 
+        public int LeaseRenewalSeconds { get; set; }
+
         public string WorkerId { get; set; } = string.Empty;
+
+        public TimeSpan LeaseRenewalInterval =>
+            TimeSpan.FromSeconds(LeaseRenewalSeconds > 0 ? LeaseRenewalSeconds : LeaseSeconds / 3);
 
         public IReadOnlyList<string> Validate()
         {
@@ -27,6 +32,11 @@ namespace CafeHub.Infrastructure.Provisioning
             if (LeaseSeconds <= PollIntervalSeconds)
             {
                 problems.Add("Provisioning:Worker:LeaseSeconds must exceed Provisioning:Worker:PollIntervalSeconds.");
+            }
+
+            if (LeaseRenewalSeconds < 0 || (LeaseRenewalSeconds > 0 && LeaseRenewalSeconds >= LeaseSeconds))
+            {
+                problems.Add("Provisioning:Worker:LeaseRenewalSeconds must be positive and below Provisioning:Worker:LeaseSeconds.");
             }
 
             return problems;

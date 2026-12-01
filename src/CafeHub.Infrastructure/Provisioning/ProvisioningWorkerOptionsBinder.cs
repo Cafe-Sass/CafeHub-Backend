@@ -13,6 +13,7 @@ namespace CafeHub.Infrastructure.Provisioning
                 Enabled = ReadBoolean(section, ProvisioningWorkerConfigurationKeys.EnabledKey),
                 PollIntervalSeconds = ReadInt32(section, ProvisioningWorkerConfigurationKeys.PollIntervalSecondsKey, fallback: 5),
                 LeaseSeconds = ReadInt32(section, ProvisioningWorkerConfigurationKeys.LeaseSecondsKey, fallback: 300),
+                LeaseRenewalSeconds = ReadInt32(section, ProvisioningWorkerConfigurationKeys.LeaseRenewalSecondsKey, fallback: 0),
                 WorkerId = string.IsNullOrWhiteSpace(section?[ProvisioningWorkerConfigurationKeys.WorkerIdKey])
                     ? $"{Environment.MachineName}-{Guid.CreateVersion7():N}"
                     : section[ProvisioningWorkerConfigurationKeys.WorkerIdKey]!,
