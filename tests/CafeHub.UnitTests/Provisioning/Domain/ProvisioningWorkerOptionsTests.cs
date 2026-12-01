@@ -158,5 +158,57 @@ namespace CafeHub.UnitTests.Provisioning.Domain
 
             Assert.Throws<InvalidOperationException>(() => ProvisioningWorkerOptionsBinder.Bind(configuration));
         }
+
+        [Fact]
+        public void Validate_DerivesTheRenewalIntervalFromTheLeaseByDefault()
+        {
+            var options = new ProvisioningWorkerOptions();
+
+            Assert.Equal(0, options.LeaseRenewalSeconds);
+            Assert.Equal(TimeSpan.FromSeconds(100), options.LeaseRenewalInterval);
+        }
+
+        [Fact]
+        public void Validate_AcceptsAnExplicitRenewalIntervalBelowTheLease()
+        {
+            var options = new ProvisioningWorkerOptions
+            {
+                LeaseSeconds = 30,
+                LeaseRenewalSeconds = 10,
+            };
+
+            Assert.Empty(options.Validate());
+            Assert.Equal(TimeSpan.FromSeconds(10), options.LeaseRenewalInterval);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(300)]
+        [InlineData(301)]
+        public void Validate_RejectsARenewalIntervalOutsideRange(int leaseRenewalSeconds)
+        {
+            var options = new ProvisioningWorkerOptions
+            {
+                LeaseRenewalSeconds = leaseRenewalSeconds,
+            };
+
+            var problems = options.Validate();
+
+            Assert.Contains(problems, p => p.Contains("LeaseRenewalSeconds", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Bind_BindsTheRenewalInterval()
+        {
+            var configuration = CreateConfiguration(new Dictionary<string, string?>
+            {
+                [ProvisioningWorkerConfigurationKeys.LeaseRenewalSecondsKey] = "10",
+            });
+
+            var options = ProvisioningWorkerOptionsBinder.Bind(configuration);
+
+            Assert.Equal(10, options.LeaseRenewalSeconds);
+            Assert.Equal(TimeSpan.FromSeconds(10), options.LeaseRenewalInterval);
+        }
     }
 }

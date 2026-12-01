@@ -182,5 +182,58 @@ namespace CafeHub.UnitTests.Upgrades.Domain
             Assert.Throws<InvalidOperationException>(() =>
                 TenantSchemaUpgradeWorkerOptionsBinder.Bind(configuration));
         }
+
+        [Fact]
+        public void Validate_DerivesTheRenewalIntervalFromTheLeaseByDefault()
+        {
+            var options = new TenantSchemaUpgradeWorkerOptions();
+
+            Assert.Equal(0, options.LeaseRenewalSeconds);
+            Assert.Equal(TimeSpan.FromSeconds(100), options.LeaseRenewalInterval);
+        }
+
+        [Fact]
+        public void Validate_AcceptsAnExplicitRenewalIntervalBelowTheLease()
+        {
+            var options = new TenantSchemaUpgradeWorkerOptions
+            {
+                LeaseSeconds = 30,
+                LeaseRenewalSeconds = 10,
+            };
+
+            Assert.Empty(options.Validate());
+            Assert.Equal(TimeSpan.FromSeconds(10), options.LeaseRenewalInterval);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(300)]
+        [InlineData(301)]
+        public void Validate_RejectsARenewalIntervalOutsideRange(int leaseRenewalSeconds)
+        {
+            var options = new TenantSchemaUpgradeWorkerOptions
+            {
+                LeaseRenewalSeconds = leaseRenewalSeconds,
+            };
+
+            var problems = options.Validate();
+
+            Assert.Contains(problems, problem =>
+                problem.Contains("LeaseRenewalSeconds", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Bind_BindsTheRenewalInterval()
+        {
+            var configuration = CreateConfiguration(new Dictionary<string, string?>
+            {
+                [TenantSchemaUpgradeWorkerConfigurationKeys.LeaseRenewalSecondsKey] = "10",
+            });
+
+            var options = TenantSchemaUpgradeWorkerOptionsBinder.Bind(configuration);
+
+            Assert.Equal(10, options.LeaseRenewalSeconds);
+            Assert.Equal(TimeSpan.FromSeconds(10), options.LeaseRenewalInterval);
+        }
     }
 }
