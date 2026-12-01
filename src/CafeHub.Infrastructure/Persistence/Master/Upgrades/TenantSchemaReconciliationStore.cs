@@ -24,9 +24,18 @@ namespace CafeHub.Infrastructure.Persistence.Master.Upgrades
                 throw new ArgumentOutOfRangeException(nameof(maximumCandidates));
             }
 
+            return await BuildCandidatesQuery(latestMigrationId, failedSince, maximumCandidates)
+                .ToListAsync(cancellationToken);
+        }
+
+        internal IQueryable<TenantSchemaReconciliationCandidate> BuildCandidatesQuery(
+            string latestMigrationId,
+            DateTimeOffset failedSince,
+            int maximumCandidates)
+        {
             var runs = context.TenantSchemaUpgradeRuns.AsNoTracking();
 
-            return await context.Tenants
+            return context.Tenants
                 .AsNoTracking()
                 .Join(
                     context.TenantDatabases.AsNoTracking(),
@@ -51,8 +60,7 @@ namespace CafeHub.Infrastructure.Persistence.Master.Upgrades
                 .Take(maximumCandidates)
                 .Select(candidate => new TenantSchemaReconciliationCandidate(
                     candidate.Tenant.Id,
-                    candidate.Database.SchemaMigrationId))
-                .ToListAsync(cancellationToken);
+                    candidate.Database.SchemaMigrationId));
         }
     }
 }
