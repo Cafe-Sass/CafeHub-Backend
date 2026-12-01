@@ -30,6 +30,7 @@ namespace CafeHub.Application
             services.AddSingleton<SeedRunState>();
             services.AddSingleton<SeedTenantSession>();
             services.AddScoped<SeedRunner>();
+            services.AddScoped<SeedTenantSchemaGuard>();
             services.AddScoped<ISeedScopeFactory, SeedScopeFactory>();
             services.AddScoped<ISeedCafeSessionFactory, SeedCafeSessionFactory>();
             services.AddScoped<ISeedProvisioningWaiter, SeedProvisioningWaiter>();
