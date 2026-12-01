@@ -7,6 +7,7 @@ using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Branches.Contracts;
 using CafeHub.Application.CafeProfile.Contracts;
 using CafeHub.Application.Dashboard.Contracts;
+using CafeHub.Application.Database;
 using CafeHub.Application.Discovery;
 using CafeHub.Application.Guests.Contracts;
 using CafeHub.Application.Identity;
@@ -95,6 +96,7 @@ namespace CafeHub.Infrastructure
                 options.UseNpgsql(connectionStringResolver.Resolve());
             });
             services.AddScoped<IMasterDatabaseProbe, MasterDatabaseProbe>();
+            services.AddScoped<IMasterMigrationBackend, NpgsqlMasterMigrationBackend>();
 
             services.AddSingleton(typeof(ISecretReferenceResolver), typeof(ConfigurationSecretReferenceResolver));
             services.AddScoped<ITenantRegistryReader, TenantRegistryReader>();
