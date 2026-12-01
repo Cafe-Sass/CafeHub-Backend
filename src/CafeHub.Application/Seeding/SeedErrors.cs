@@ -14,6 +14,7 @@ namespace CafeHub.Application.Seeding
         public const string TenantNotReadyCode = "Seed.TenantNotReady";
         public const string OwnerSignInFailedCode = "Seed.OwnerSignInFailed";
         public const string ProvisioningTimedOutCode = "Seed.ProvisioningTimedOut";
+        public const string TenantSchemaBehindCode = "Seed.TenantSchemaBehind";
 
         public static Error Disabled()
         {
@@ -68,6 +69,13 @@ namespace CafeHub.Application.Seeding
             return Error.Failure(
                 OwnerSignInFailedCode,
                 $"The demo owner '{email}' could not sign in with Seed:DemoPassword, so the tenant session was not opened.");
+        }
+
+        public static Error TenantSchemaBehind(string slug)
+        {
+            return Error.Conflict(
+                TenantSchemaBehindCode,
+                $"The demo cafe '{slug}' tenant schema is behind the latest migration, so none of its tenant data was seeded. Upgrade the tenant schema and run the seed again.");
         }
 
         public static Error ProvisioningTimedOut(string slug, TimeSpan timeout)

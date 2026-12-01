@@ -10,7 +10,8 @@ namespace CafeHub.Application.Seeding
     public sealed class SeedCafeSessionFactory(
         IServiceScopeFactory scopeFactory,
         SeedTenantSession session,
-        SeedOptions options) : ISeedCafeSessionFactory
+        SeedOptions options,
+        SeedTenantSchemaGuard schemaGuard) : ISeedCafeSessionFactory
     {
         public async Task<Result<ISeedCafeSession>> OpenAsync(
             string slug,
@@ -27,6 +28,12 @@ namespace CafeHub.Application.Seeding
                     || string.IsNullOrWhiteSpace(resolved.Value.SecretReference))
                 {
                     return Result.Failure<ISeedCafeSession>(SeedErrors.TenantNotReady(slug));
+                }
+
+                var schema = await schemaGuard.EnsureReadyAsync(slug, cancellationToken);
+                if (schema.IsFailure)
+                {
+                    return Result.Failure<ISeedCafeSession>(schema.Error!);
                 }
 
                 var setter = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();

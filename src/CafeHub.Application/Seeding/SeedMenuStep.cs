@@ -1,11 +1,13 @@
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Branches.Queries;
+using CafeHub.Application.Menu;
 using CafeHub.Application.Menu.Commands;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Menu.Queries;
 using CafeHub.Application.Pagination;
 using CafeHub.Application.Stations.Queries;
 using CafeHub.Domain.Tenants;
+using MediatR;
 
 namespace CafeHub.Application.Seeding
 {
@@ -128,25 +130,9 @@ namespace CafeHub.Application.Seeding
                 else
                 {
                     var created = await session.Sender.Send(
-                        new CreateProductCommand(
+                        BuildCreateProductCommand(
                             categories.Value.ByName[definition.CategoryName],
-                            stationIds[definition.StationName],
-                            definition.Name,
-                            definition.Description,
-                            null,
-                            definition.Kind,
-                            definition.Caffeine,
-                            definition.PreparationMinutes,
-                            definition.SortOrder,
-                            definition.Sizes
-                                .Select(size => new ProductSizeInput(null, size.Name, size.Price, size.IsDefault))
-                                .ToArray(),
-                            definition.Addons
-                                .Select(addon => new ProductAddonInput(null, addon.Name, addon.Price))
-                                .ToArray(),
-                            definition.Tags
-                                .Select(tag => new ProductTagInput(null, tag))
-                                .ToArray()),
+                            definition),
                         cancellationToken);
                     if (created.IsFailure)
                     {
@@ -170,6 +156,19 @@ namespace CafeHub.Application.Seeding
                     defaultSize.Id,
                     defaultSize.Price,
                     definition.StationName));
+
+                var routed = await EnsureStationRoutingAsync(
+                    session.Sender,
+                    product.Id,
+                    mainBranch.Id,
+                    stationIds[definition.StationName],
+                    cancellationToken);
+                if (routed.IsFailure)
+                {
+                    return Result.Failure<bool>(routed.Error!);
+                }
+
+                changed |= routed.Value;
             }
 
             var availability = await session.Sender.Send(
@@ -225,6 +224,78 @@ namespace CafeHub.Application.Seeding
             changed |= importChanged.Value;
 
             return Result.Success(changed);
+        }
+
+        internal static CreateProductCommand BuildCreateProductCommand(
+            Guid categoryId,
+            SeedProductDefinition definition)
+        {
+            return new CreateProductCommand(
+                categoryId,
+                null,
+                definition.Name,
+                definition.Description,
+                null,
+                definition.Kind,
+                definition.Caffeine,
+                definition.PreparationMinutes,
+                definition.SortOrder,
+                definition.Sizes
+                    .Select(size => new ProductSizeInput(null, size.Name, size.Price, size.IsDefault))
+                    .ToArray(),
+                definition.Addons
+                    .Select(addon => new ProductAddonInput(null, addon.Name, addon.Price))
+                    .ToArray(),
+                definition.Tags
+                    .Select(tag => new ProductTagInput(null, tag))
+                    .ToArray());
+        }
+
+        internal static async Task<Result<bool>> EnsureStationRoutingAsync(
+            ISender sender,
+            Guid productId,
+            Guid branchId,
+            Guid stationId,
+            CancellationToken cancellationToken)
+        {
+            var current = await sender.Send(
+                new GetProductStationAssignmentQuery(productId, branchId),
+                cancellationToken);
+            if (current.IsFailure)
+            {
+                return IsRoutingNotReady(current.Error!)
+                    ? Result.Success(false)
+                    : Result.Failure<bool>(current.Error!);
+            }
+
+            if (current.Value.Assignment?.StationId == stationId)
+            {
+                return Result.Success(false);
+            }
+
+            var assigned = await sender.Send(
+                new SetProductStationAssignmentCommand(
+                    productId,
+                    branchId,
+                    stationId,
+                    current.Value.ConcurrencyToken),
+                cancellationToken);
+            if (assigned.IsFailure)
+            {
+                return IsRoutingNotReady(assigned.Error!)
+                    ? Result.Success(false)
+                    : Result.Failure<bool>(assigned.Error!);
+            }
+
+            return Result.Success(true);
+        }
+
+        private static bool IsRoutingNotReady(Error error)
+        {
+            return string.Equals(
+                error.Code,
+                ProductErrors.RoutingNotReadyCode,
+                StringComparison.Ordinal);
         }
 
         private static async Task<Result<CategoryResult>> EnsureCategoriesAsync(
