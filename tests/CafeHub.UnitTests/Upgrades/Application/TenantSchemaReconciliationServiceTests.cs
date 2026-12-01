@@ -4,6 +4,7 @@ using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Contracts;
 using CafeHub.Domain.Tenants;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Upgrades.Application
@@ -134,6 +135,76 @@ namespace CafeHub.UnitTests.Upgrades.Application
             }
         }
 
+        private sealed class ScopeFactoryStub : IServiceScopeFactory
+        {
+            private readonly FakeStore _store;
+            private readonly FakeQueue _queue;
+            private readonly FakeUnitOfWork _unitOfWork;
+
+            public ScopeFactoryStub(FakeStore store, FakeQueue queue, FakeUnitOfWork unitOfWork)
+            {
+                _store = store;
+                _queue = queue;
+                _unitOfWork = unitOfWork;
+            }
+
+            public int ScopeCount { get; private set; }
+
+            public IServiceScope CreateScope()
+            {
+                ScopeCount++;
+                return new ServiceScopeStub(new ServiceProviderStub(_store, _queue, _unitOfWork));
+            }
+        }
+
+        private sealed class ServiceScopeStub : IServiceScope
+        {
+            public ServiceScopeStub(IServiceProvider serviceProvider)
+            {
+                ServiceProvider = serviceProvider;
+            }
+
+            public IServiceProvider ServiceProvider { get; }
+
+            public void Dispose()
+            {
+            }
+        }
+
+        private sealed class ServiceProviderStub : IServiceProvider
+        {
+            private readonly FakeStore _store;
+            private readonly FakeQueue _queue;
+            private readonly FakeUnitOfWork _unitOfWork;
+
+            public ServiceProviderStub(FakeStore store, FakeQueue queue, FakeUnitOfWork unitOfWork)
+            {
+                _store = store;
+                _queue = queue;
+                _unitOfWork = unitOfWork;
+            }
+
+            public object? GetService(Type serviceType)
+            {
+                if (serviceType == typeof(ITenantSchemaReconciliationStore))
+                {
+                    return _store;
+                }
+
+                if (serviceType == typeof(ITenantSchemaUpgradeQueue))
+                {
+                    return _queue;
+                }
+
+                if (serviceType == typeof(IMasterUnitOfWork))
+                {
+                    return _unitOfWork;
+                }
+
+                return null;
+            }
+        }
+
         private sealed class CapturingLogger : ILogger<TenantSchemaReconciliationService>
         {
             public List<string> Messages { get; } = [];
@@ -163,6 +234,7 @@ namespace CafeHub.UnitTests.Upgrades.Application
         private readonly FakeCatalog _catalog = new();
         private readonly FakeUnitOfWork _unitOfWork = new();
         private readonly CapturingLogger _logger = new();
+        private readonly ScopeFactoryStub _scopeFactory;
         private readonly TenantSchemaReconciliationOptions _options = new()
         {
             Enabled = true,
@@ -173,15 +245,14 @@ namespace CafeHub.UnitTests.Upgrades.Application
         public TenantSchemaReconciliationServiceTests()
         {
             _queue = new FakeQueue(_store);
+            _scopeFactory = new ScopeFactoryStub(_store, _queue, _unitOfWork);
         }
 
         private TenantSchemaReconciliationService CreateService(TenantSchemaReconciliationOptions? options = null)
         {
             return new TenantSchemaReconciliationService(
-                _store,
-                _queue,
+                _scopeFactory,
                 _catalog,
-                _unitOfWork,
                 options ?? _options,
                 new FixedTimeProvider(),
                 _logger);
@@ -307,6 +378,7 @@ namespace CafeHub.UnitTests.Upgrades.Application
             Assert.Equal(2, _queue.Calls.Count);
             Assert.Equal(1, _unitOfWork.CommitCount);
             Assert.Equal(1, _unitOfWork.RollbackCount);
+            Assert.Equal(3, _scopeFactory.ScopeCount);
             Assert.Contains(_logger.Messages, message =>
                 message.Contains(failing.TenantId.ToString(), StringComparison.Ordinal) &&
                 message.Contains("InvalidOperationException", StringComparison.Ordinal));

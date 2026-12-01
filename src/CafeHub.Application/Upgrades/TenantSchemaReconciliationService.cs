@@ -1,33 +1,28 @@
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CafeHub.Application.Upgrades
 {
     public sealed class TenantSchemaReconciliationService : ITenantSchemaReconciliationRunner
     {
-        private readonly ITenantSchemaReconciliationStore store;
-        private readonly ITenantSchemaUpgradeQueue queue;
+        private readonly IServiceScopeFactory scopeFactory;
         private readonly ITenantMigrationCatalog catalog;
-        private readonly IMasterUnitOfWork unitOfWork;
         private readonly TenantSchemaReconciliationOptions options;
         private readonly TimeProvider timeProvider;
         private readonly ILogger<TenantSchemaReconciliationService> logger;
 
         public TenantSchemaReconciliationService(
-            ITenantSchemaReconciliationStore store,
-            ITenantSchemaUpgradeQueue queue,
+            IServiceScopeFactory scopeFactory,
             ITenantMigrationCatalog catalog,
-            IMasterUnitOfWork unitOfWork,
             TenantSchemaReconciliationOptions options,
             TimeProvider timeProvider,
             ILogger<TenantSchemaReconciliationService> logger)
         {
-            this.store = store ?? throw new ArgumentNullException(nameof(store));
-            this.queue = queue ?? throw new ArgumentNullException(nameof(queue));
+            this.scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
             this.catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
-            this.unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             this.options = options ?? throw new ArgumentNullException(nameof(options));
             this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
             this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -42,12 +37,16 @@ namespace CafeHub.Application.Upgrades
                 return;
             }
 
-            var failedSince = timeProvider.GetUtcNow().Subtract(options.Interval);
-            var candidates = await store.ListCandidatesAsync(
-                latestMigrationId,
-                failedSince,
-                options.MaxRunsPerTick,
-                cancellationToken);
+            IReadOnlyList<TenantSchemaReconciliationCandidate> candidates;
+            using (var scope = scopeFactory.CreateScope())
+            {
+                var store = scope.ServiceProvider.GetRequiredService<ITenantSchemaReconciliationStore>();
+                candidates = await store.ListCandidatesAsync(
+                    latestMigrationId,
+                    timeProvider.GetUtcNow().Subtract(options.Interval),
+                    options.MaxRunsPerTick,
+                    cancellationToken);
+            }
 
             var enqueued = 0;
             foreach (var candidate in candidates)
@@ -80,6 +79,10 @@ namespace CafeHub.Application.Upgrades
 
         private async Task<bool> QueueAsync(Guid tenantId, CancellationToken cancellationToken)
         {
+            using var scope = scopeFactory.CreateScope();
+            var queue = scope.ServiceProvider.GetRequiredService<ITenantSchemaUpgradeQueue>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IMasterUnitOfWork>();
+
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -108,12 +111,12 @@ namespace CafeHub.Application.Upgrades
             }
             catch
             {
-                await RollbackAsync(tenantId);
+                await RollbackAsync(tenantId, unitOfWork);
                 throw;
             }
         }
 
-        private async Task RollbackAsync(Guid tenantId)
+        private async Task RollbackAsync(Guid tenantId, IMasterUnitOfWork unitOfWork)
         {
             try
             {
