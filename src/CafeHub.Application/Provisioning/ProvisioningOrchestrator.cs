@@ -100,6 +100,7 @@ namespace CafeHub.Application.Provisioning
 
             if (tenant.LifecycleStatus == TenantLifecycleStatus.Active)
             {
+                await LogSchemaBehindAsync(tenant, cancellationToken);
                 await CompleteJobAsync(job, now, cancellationToken);
                 return;
             }
@@ -226,6 +227,46 @@ namespace CafeHub.Application.Provisioning
         {
             job.Complete(now);
             await jobStore.UpdateAsync(job, cancellationToken);
+        }
+
+        private async Task LogSchemaBehindAsync(Tenant tenant, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var tenantDatabase = await tenantDatabaseStore.FindByTenantIdAsync(
+                    tenant.Id,
+                    cancellationToken);
+                if (tenantDatabase is null)
+                {
+                    return;
+                }
+
+                var planResult = await migrationApplicator.PlanAsync(
+                    TenantDatabaseNaming.DatabaseName(tenant.Slug),
+                    TenantMigrationStage.Provisioning,
+                    cancellationToken);
+                if (planResult.IsFailure || planResult.Value!.PendingMigrationIds.Count == 0)
+                {
+                    return;
+                }
+
+                logger.LogWarning(
+                    "tenant.schema.behind {TenantId} {RecordedMigrationId} {LatestMigrationId}",
+                    tenant.Id,
+                    tenantDatabase.SchemaMigrationId,
+                    planResult.Value.TargetMigrationId);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(
+                    "The schema state of the active tenant {TenantId} could not be read ({ExceptionType}).",
+                    tenant.Id,
+                    exception.GetType().Name);
+            }
         }
 
         private async Task<Result> MarkTenantReadyAsync(
