@@ -433,9 +433,11 @@ marker table and nullable tag IDs. It preserves the old station column and tag r
 the key and create the active-label indexes. It locks product_tags before checking normalization
 and keeps the lock through the key change. A database check enforces trimmed, nonempty labels
 after finalization.
-Routine provisioning and tenant upgrades stop at Expand. A routine run against a finalized tenant
-keeps its newer schema. Apply the finalizer separately under the approved release procedure, even
-for an empty tenant. The upgrade API exposes the stages `Routine`, `Task47Finalization` and `Latest`:
+Routine tenant upgrades stop at Expand. A routine run against a finalized tenant keeps its newer
+schema. Provisioning targets the last migration known to the code, so a new tenant receives Expand
+and the finalizer in the same run and starts at the latest schema. Existing tenants still get the
+finalizer separately under the approved release procedure, even when their tag table is empty. The
+upgrade API exposes the stages `Routine`, `Task47Finalization` and `Latest`:
 `Routine` stops at Expand, `Task47Finalization` applies only the finalizer and requires Expand to be
 applied, and `Latest` advances past the finalizer only after it is applied. `Provisioning` is reserved
 for the provisioning pipeline and is rejected from the API. Every stage request is `SuperAdmin` only,
