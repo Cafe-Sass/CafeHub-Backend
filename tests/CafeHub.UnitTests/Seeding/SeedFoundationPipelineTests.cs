@@ -51,17 +51,21 @@ namespace CafeHub.UnitTests.Seeding
             {
                 new SeedPlansStep(scopes, state),
                 new SeedOnboardingRequestsStep(scopes, options, state),
+            };
+            var cafeSteps = new ISeedCafeStep[]
+            {
                 new SeedCafeFoundationStep(
-                    sessions,
                     waiter ?? new FakeProvisioningWaiter(),
                     options,
                     state),
-                new SeedStationsAndTablesStep(sessions, state, configuration),
-                new SeedCafeSettingsStep(sessions, state, configuration),
+                new SeedStationsAndTablesStep(state, configuration),
+                new SeedCafeSettingsStep(state, configuration),
             };
 
             var runner = new SeedRunner(
                 steps,
+                cafeSteps,
+                sessions,
                 options,
                 new SeedClock(),
                 summaries,
@@ -173,12 +177,13 @@ namespace CafeHub.UnitTests.Seeding
                 SeedDemoData.NagmaSlug,
                 TimeSpan.FromSeconds(options.ProvisioningTimeoutSeconds));
             var step = new SeedCafeFoundationStep(
-                new FakeCafeSessionFactory(sender),
                 new FakeProvisioningWaiter(Result.Failure(timeout)),
                 options,
                 state);
             var runner = new SeedRunner(
-                new ISeedStep[] { step },
+                Array.Empty<ISeedStep>(),
+                new ISeedCafeStep[] { step },
+                new FakeCafeSessionFactory(sender),
                 options,
                 new SeedClock(),
                 new SeedSummaryStore(),

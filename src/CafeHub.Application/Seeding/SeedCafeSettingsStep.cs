@@ -16,9 +16,8 @@ using Microsoft.Extensions.Configuration;
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedCafeSettingsStep(
-        ISeedCafeSessionFactory sessions,
         SeedRunState state,
-        IConfiguration configuration) : ISeedStep
+        IConfiguration configuration) : ISeedCafeStep
     {
         private const string ConnectorName = "Demo Connector";
         private const string AttendanceDeviceName = "Demo Fingerprint";
@@ -26,29 +25,18 @@ namespace CafeHub.Application.Seeding
 
         public string Name => "cafe-settings";
 
-        public async Task<Result<SeedStepOutcome>> ExecuteAsync(CancellationToken cancellationToken)
+        public async Task<Result<SeedStepOutcome>> ExecuteAsync(
+            ISeedCafeSession session,
+            SeedCafeDefinition cafe,
+            CancellationToken cancellationToken)
         {
-            var changed = false;
-
-            foreach (var cafe in SeedDemoData.Cafes)
+            var ensured = await EnsureCafeAsync(session, cafe, cancellationToken);
+            if (ensured.IsFailure)
             {
-                var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, cancellationToken);
-                if (opened.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(opened.Error!);
-                }
-
-                await using var session = opened.Value;
-                var ensured = await EnsureCafeAsync(session, cafe, cancellationToken);
-                if (ensured.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(ensured.Error!);
-                }
-
-                changed |= ensured.Value;
+                return Result.Failure<SeedStepOutcome>(ensured.Error!);
             }
 
-            return Result.Success(changed ? SeedStepOutcome.Created() : SeedStepOutcome.Exists());
+            return Result.Success(ensured.Value ? SeedStepOutcome.Created() : SeedStepOutcome.Exists());
         }
 
         private async Task<Result<bool>> EnsureCafeAsync(

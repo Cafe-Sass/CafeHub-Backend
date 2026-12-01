@@ -5,6 +5,8 @@ namespace CafeHub.Application.Seeding
 {
     public sealed class SeedRunner(
         IEnumerable<ISeedStep> steps,
+        IEnumerable<ISeedCafeStep> cafeSteps,
+        ISeedCafeSessionFactory sessions,
         SeedOptions options,
         SeedClock clock,
         SeedSummaryStore summaries,
@@ -28,43 +30,94 @@ namespace CafeHub.Application.Seeding
             using var scope = clock.BeginScope(startedAt);
 
             var stepReports = new List<SeedStepReport>();
+
             foreach (var step in steps)
             {
-                Result<SeedStepOutcome> result;
-                try
+                var executed = await ExecuteStepAsync(step, cancellationToken);
+                if (executed.IsFailure)
                 {
-                    result = await step.ExecuteAsync(cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogError(
-                        "Seed step {Step} failed unexpectedly ({ExceptionType}).",
-                        step.Name,
-                        exception.GetType().Name);
-
-                    return Result.Failure<SeedRunResponse>(
-                        SeedErrors.StepFailed(step.Name, "An unexpected error occurred."));
+                    return Result.Failure<SeedRunResponse>(executed.Error!);
                 }
 
-                if (result.IsFailure)
+                stepReports.Add(new SeedStepReport(step.Name, executed.Value.Status, executed.Value.Reason));
+            }
+
+            var cafeStepsToRun = cafeSteps.ToArray();
+            var cafeOutcomes = new Dictionary<string, SeedStepOutcome>(StringComparer.Ordinal);
+
+            if (cafeStepsToRun.Length > 0)
+            {
+                foreach (var cafe in SeedDemoData.Cafes)
                 {
-                    logger.LogError(
-                        "Seed step {Step} failed; later steps were not run.",
-                        step.Name);
+                    var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, cancellationToken);
+                    if (opened.IsFailure)
+                    {
+                        return Result.Failure<SeedRunResponse>(
+                            CafesStepFailed(cafe, cafeStepsToRun[0].Name, opened.Error!));
+                    }
 
-                    return Result.Failure<SeedRunResponse>(
-                        SeedErrors.StepFailed(step.Name, result.Error!.Message));
+                    await using var session = opened.Value;
+                    await session.BeginTransactionAsync(cancellationToken);
+
+                    var runningStep = cafeStepsToRun[0].Name;
+                    try
+                    {
+                        foreach (var step in cafeStepsToRun)
+                        {
+                            runningStep = step.Name;
+                            var executed = await step.ExecuteAsync(session, cafe, cancellationToken);
+                            if (executed.IsFailure)
+                            {
+                                await session.RollbackAsync(cancellationToken);
+                                logger.LogError(
+                                    "Seed step {Step} failed for {Cafe}; its tenant data was rolled back and later cafes were not run.",
+                                    step.Name,
+                                    cafe.Slug);
+
+                                return Result.Failure<SeedRunResponse>(
+                                    CafesStepFailed(cafe, step.Name, executed.Error!));
+                            }
+
+                            cafeOutcomes[step.Name] = Merge(
+                                cafeOutcomes.GetValueOrDefault(step.Name),
+                                executed.Value);
+
+                            logger.LogInformation(
+                                "Seed step {Step} finished for {Cafe} with outcome {Outcome}.",
+                                step.Name,
+                                cafe.Slug,
+                                executed.Value.Status);
+                        }
+
+                        await session.CommitAsync(cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        await RollbackQuietlyAsync(session);
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        await RollbackQuietlyAsync(session);
+                        logger.LogError(
+                            "Seed step {Step} failed unexpectedly for {Cafe} ({ExceptionType}).",
+                            runningStep,
+                            cafe.Slug,
+                            exception.GetType().Name);
+
+                        return Result.Failure<SeedRunResponse>(
+                            SeedErrors.StepFailed(runningStep, "An unexpected error occurred."));
+                    }
                 }
+            }
 
-                stepReports.Add(new SeedStepReport(step.Name, result.Value.Status, result.Value.Reason));
-                logger.LogInformation(
-                    "Seed step {Step} finished with outcome {Outcome}.",
-                    step.Name,
-                    result.Value.Status);
+            foreach (var step in cafeStepsToRun)
+            {
+                var outcome = cafeOutcomes.TryGetValue(step.Name, out var value)
+                    ? value
+                    : SeedStepOutcome.Exists();
+
+                stepReports.Add(new SeedStepReport(step.Name, outcome.Status, outcome.Reason));
             }
 
             var summary = new SeedSummary(
@@ -97,6 +150,93 @@ namespace CafeHub.Application.Seeding
                 summary,
                 options.DemoPassword!,
                 state.Secrets.ToArray()));
+        }
+
+        private async Task<Result<SeedStepOutcome>> ExecuteStepAsync(
+            ISeedStep step,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var result = await step.ExecuteAsync(cancellationToken);
+                if (result.IsFailure)
+                {
+                    logger.LogError(
+                        "Seed step {Step} failed; later steps were not run.",
+                        step.Name);
+
+                    return Result.Failure<SeedStepOutcome>(
+                        SeedErrors.StepFailed(step.Name, result.Error!.Message));
+                }
+
+                logger.LogInformation(
+                    "Seed step {Step} finished with outcome {Outcome}.",
+                    step.Name,
+                    result.Value.Status);
+
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(
+                    "Seed step {Step} failed unexpectedly ({ExceptionType}).",
+                    step.Name,
+                    exception.GetType().Name);
+
+                return Result.Failure<SeedStepOutcome>(
+                    SeedErrors.StepFailed(step.Name, "An unexpected error occurred."));
+            }
+        }
+
+        private async Task RollbackQuietlyAsync(ISeedCafeSession session)
+        {
+            try
+            {
+                await session.RollbackAsync(CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(
+                    "The seed could not roll back the transaction ({ExceptionType}).",
+                    exception.GetType().Name);
+            }
+        }
+
+        private static Error CafesStepFailed(SeedCafeDefinition cafe, string stepName, Error error)
+        {
+            var reason = error.Message.Contains(cafe.Slug, StringComparison.Ordinal)
+                ? error.Message
+                : $"{cafe.Slug}: {error.Message}";
+
+            return SeedErrors.StepFailed(stepName, reason);
+        }
+
+        private static SeedStepOutcome Merge(SeedStepOutcome? previous, SeedStepOutcome current)
+        {
+            if (previous is null)
+            {
+                return current;
+            }
+
+            if (previous.Status == SeedStepStatus.Created || current.Status == SeedStepStatus.Created)
+            {
+                return SeedStepOutcome.Created();
+            }
+
+            if (previous.Status == SeedStepStatus.Skipped && current.Status == SeedStepStatus.Skipped)
+            {
+                return SeedStepOutcome.Skipped(string.Join(
+                    " ",
+                    new[] { previous.Reason, current.Reason }
+                        .Where(reason => !string.IsNullOrWhiteSpace(reason))
+                        .Distinct(StringComparer.Ordinal)));
+            }
+
+            return current.Status == SeedStepStatus.Skipped ? current : previous;
         }
     }
 }

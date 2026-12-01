@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Seeding;
 using CafeHub.Domain.Tenants;
 
@@ -11,9 +12,9 @@ namespace CafeHub.UnitTests.Seeding
             var clock = new SeedClock();
             var state = CreateState();
             var fake = new FakeHistorySender(clock);
-            var step = new SeedOrdersHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
 
-            var result = await step.ExecuteAsync(CancellationToken.None);
+            var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
 
             Assert.True(result.IsSuccess, result.Error?.Message);
             Assert.Equal(SeedStepStatus.Created, result.Value.Status);
@@ -42,13 +43,14 @@ namespace CafeHub.UnitTests.Seeding
             var clock = new SeedClock();
             var state = CreateState();
             var fake = new FakeHistorySender(clock);
-            var step = new SeedOrdersHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
+            var sessions = new FakeHistorySessionFactory(fake);
 
-            var first = await step.ExecuteAsync(CancellationToken.None);
+            var first = await ExecuteAsync(step, sessions);
             Assert.True(first.IsSuccess, first.Error?.Message);
             var counts = (fake.OrdersCreated, fake.BillsCreated, fake.PaymentsCreated, fake.ReceiptsCreated);
 
-            var second = await step.ExecuteAsync(CancellationToken.None);
+            var second = await ExecuteAsync(step, sessions);
 
             Assert.True(second.IsSuccess, second.Error?.Message);
             Assert.Equal(SeedStepStatus.Exists, second.Value.Status);
@@ -63,15 +65,40 @@ namespace CafeHub.UnitTests.Seeding
             var clock = new SeedClock();
             var state = new SeedRunState();
             var fake = new FakeHistorySender(clock);
-            var step = new SeedOperationsHistoryStep(new FakeHistorySessionFactory(fake), state, clock);
+            var step = new SeedOperationsHistoryStep(state, clock);
 
-            var result = await step.ExecuteAsync(CancellationToken.None);
+            var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
 
             Assert.True(result.IsSuccess, result.Error?.Message);
             Assert.Equal(SeedStepStatus.Skipped, result.Value.Status);
             Assert.False(string.IsNullOrWhiteSpace(result.Value.Reason));
             Assert.Contains("print connector", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("barista", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static async Task<Result<SeedStepOutcome>> ExecuteAsync(
+            ISeedCafeStep step,
+            ISeedCafeSessionFactory sessions)
+        {
+            var result = Result.Success(SeedStepOutcome.Exists());
+
+            foreach (var cafe in SeedDemoData.Cafes)
+            {
+                var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, CancellationToken.None);
+                if (opened.IsFailure)
+                {
+                    return Result.Failure<SeedStepOutcome>(opened.Error!);
+                }
+
+                await using var session = opened.Value;
+                result = await step.ExecuteAsync(session, cafe, CancellationToken.None);
+                if (result.IsFailure)
+                {
+                    return result;
+                }
+            }
+
+            return result;
         }
 
         private static SeedRunState CreateState()

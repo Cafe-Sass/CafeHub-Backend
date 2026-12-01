@@ -19,49 +19,32 @@ using CafeHub.Domain.Tenants;
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedOperationsHistoryStep(
-        ISeedCafeSessionFactory sessions,
         SeedRunState state,
-        SeedClock clock) : ISeedStep
+        SeedClock clock) : ISeedCafeStep
     {
         private const int HistoryDays = 14;
 
         public string Name => "cafe-operations-history";
 
-        public async Task<Result<SeedStepOutcome>> ExecuteAsync(CancellationToken cancellationToken)
+        public async Task<Result<SeedStepOutcome>> ExecuteAsync(
+            ISeedCafeSession session,
+            SeedCafeDefinition cafe,
+            CancellationToken cancellationToken)
         {
-            var changed = false;
-            var skipped = new List<string>();
-
-            foreach (var cafe in SeedDemoData.Cafes)
+            var ensured = await EnsureCafeAsync(session, cafe, cancellationToken);
+            if (ensured.IsFailure)
             {
-                var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, cancellationToken);
-                if (opened.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(opened.Error!);
-                }
-
-                await using var session = opened.Value;
-                var ensured = await EnsureCafeAsync(session, cafe, cancellationToken);
-                if (ensured.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(ensured.Error!);
-                }
-
-                changed |= ensured.Value.Changed;
-                if (ensured.Value.SkippedReason is not null)
-                {
-                    skipped.Add(ensured.Value.SkippedReason);
-                }
+                return Result.Failure<SeedStepOutcome>(ensured.Error!);
             }
 
-            if (changed)
+            if (ensured.Value.Changed)
             {
                 return Result.Success(SeedStepOutcome.Created());
             }
 
-            return Result.Success(skipped.Count > 0
-                ? SeedStepOutcome.Skipped(string.Join(" ", skipped))
-                : SeedStepOutcome.Exists());
+            return Result.Success(ensured.Value.SkippedReason is null
+                ? SeedStepOutcome.Exists()
+                : SeedStepOutcome.Skipped(ensured.Value.SkippedReason));
         }
 
         private async Task<Result<OperationsOutcome>> EnsureCafeAsync(
@@ -482,17 +465,17 @@ namespace CafeHub.Application.Seeding
                     checkOutToken = issued.Value.Token;
                 }
 
-                var opened = await sessions.OpenAsync(cafe.Slug, barista.Email, cancellationToken);
-                if (opened.IsFailure)
+                var acting = await ownerSession.ActAsAsync(barista.Email, cancellationToken);
+                if (acting.IsFailure)
                 {
-                    return Result.Failure<OperationsOutcome>(opened.Error!);
+                    return Result.Failure<OperationsOutcome>(acting.Error!);
                 }
 
-                await using (opened.Value)
+                using (acting.Value)
                 {
                     using (clock.BeginScope(dayStart.AddHours(9).AddMinutes(5)))
                     {
-                        var scanned = await opened.Value.Sender.Send(
+                        var scanned = await acting.Value.Sender.Send(
                             new ScanAttendanceCommand(checkInToken),
                             cancellationToken);
                         if (scanned.IsFailure)
@@ -503,7 +486,7 @@ namespace CafeHub.Application.Seeding
 
                     using (clock.BeginScope(dayStart.AddHours(17).AddMinutes(5)))
                     {
-                        var scanned = await opened.Value.Sender.Send(
+                        var scanned = await acting.Value.Sender.Send(
                             new ScanAttendanceCommand(checkOutToken),
                             cancellationToken);
                         if (scanned.IsFailure)

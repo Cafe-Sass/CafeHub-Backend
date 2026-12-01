@@ -204,6 +204,8 @@ namespace CafeHub.UnitTests.Seeding
             var later = new CountingStep("later");
             var runner = new SeedRunner(
                 new ISeedStep[] { step, later },
+                Array.Empty<ISeedCafeStep>(),
+                new FakeCafeSessionFactory(sender),
                 CreateOptions(),
                 new SeedClock(),
                 new SeedSummaryStore(),
@@ -262,6 +264,8 @@ namespace CafeHub.UnitTests.Seeding
                     new SeedPlansStep(scopes, state),
                     new SeedOnboardingRequestsStep(scopes, options, state),
                 },
+                Array.Empty<ISeedCafeStep>(),
+                new FakeCafeSessionFactory(sender),
                 options,
                 new SeedClock(),
                 new SeedSummaryStore(),

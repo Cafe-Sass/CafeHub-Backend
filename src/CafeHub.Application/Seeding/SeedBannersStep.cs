@@ -7,35 +7,22 @@ using CafeHub.Application.Promotions.Queries;
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedBannersStep(
-        ISeedCafeSessionFactory sessions,
-        SeedClock clock) : ISeedStep
+        SeedClock clock) : ISeedCafeStep
     {
         public string Name => "cafe-banners";
 
-        public async Task<Result<SeedStepOutcome>> ExecuteAsync(CancellationToken cancellationToken)
+        public async Task<Result<SeedStepOutcome>> ExecuteAsync(
+            ISeedCafeSession session,
+            SeedCafeDefinition cafe,
+            CancellationToken cancellationToken)
         {
-            var changed = false;
-            var now = clock.GetUtcNow();
-
-            foreach (var cafe in SeedDemoData.Cafes)
+            var ensured = await EnsureCafeAsync(session, clock.GetUtcNow(), cancellationToken);
+            if (ensured.IsFailure)
             {
-                var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, cancellationToken);
-                if (opened.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(opened.Error!);
-                }
-
-                await using var session = opened.Value;
-                var ensured = await EnsureCafeAsync(session, now, cancellationToken);
-                if (ensured.IsFailure)
-                {
-                    return Result.Failure<SeedStepOutcome>(ensured.Error!);
-                }
-
-                changed |= ensured.Value;
+                return Result.Failure<SeedStepOutcome>(ensured.Error!);
             }
 
-            return Result.Success(changed ? SeedStepOutcome.Created() : SeedStepOutcome.Exists());
+            return Result.Success(ensured.Value ? SeedStepOutcome.Created() : SeedStepOutcome.Exists());
         }
 
         private static async Task<Result<bool>> EnsureCafeAsync(
