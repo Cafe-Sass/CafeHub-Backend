@@ -24,14 +24,38 @@ namespace CafeHub.UnitTests.Upgrades.Infrastructure
         ];
 
         [Fact]
-        public void Plan_Provisioning_StopsAtExpandOnAnEmptyDatabase()
+        public void Plan_Provisioning_AppliesEveryMigrationOnAnEmptyDatabase()
         {
             var plan = TenantMigrationPlanner.Plan(
-                TenantMigrationStage.Provisioning, Expand, Known, []);
+                TenantMigrationStage.Provisioning, PromoBanners, Known, []);
 
             Assert.True(plan.IsSuccess);
-            Assert.Equal(Expand, plan.Value!.TargetMigrationId);
-            Assert.Equal([Initial, Menu, Expand], plan.Value.PendingMigrationIds);
+            Assert.Equal(PromoBanners, plan.Value!.TargetMigrationId);
+            Assert.Equal(Known, plan.Value.PendingMigrationIds);
+        }
+
+        [Fact]
+        public void Plan_Provisioning_ResumesFromAPartialHistory()
+        {
+            var plan = TenantMigrationPlanner.Plan(
+                TenantMigrationStage.Provisioning,
+                PromoBanners,
+                Known,
+                [Initial, Menu, Expand]);
+
+            Assert.True(plan.IsSuccess);
+            Assert.Equal(PromoBanners, plan.Value!.TargetMigrationId);
+            Assert.Equal([Finalize, BranchAvailability, PromoBanners], plan.Value.PendingMigrationIds);
+        }
+
+        [Fact]
+        public void Plan_Provisioning_AtLatest_IsAClearNoOp()
+        {
+            var plan = TenantMigrationPlanner.Plan(
+                TenantMigrationStage.Provisioning, PromoBanners, Known, Known);
+
+            Assert.True(plan.IsSuccess);
+            Assert.Empty(plan.Value!.PendingMigrationIds);
         }
 
         [Fact]

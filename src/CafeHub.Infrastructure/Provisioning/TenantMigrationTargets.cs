@@ -14,10 +14,10 @@ namespace CafeHub.Infrastructure.Provisioning
         {
             return stage switch
             {
-                TenantMigrationStage.Provisioning => Task47ExpandMigrationId,
+                TenantMigrationStage.Provisioning or TenantMigrationStage.Latest when knownMigrationIds.Count > 0 =>
+                    knownMigrationIds[^1],
                 TenantMigrationStage.Routine => Task47ExpandMigrationId,
                 TenantMigrationStage.Task47Finalization => Task47FinalizeMigrationId,
-                TenantMigrationStage.Latest when knownMigrationIds.Count > 0 => knownMigrationIds[^1],
                 _ => string.Empty,
             };
         }
