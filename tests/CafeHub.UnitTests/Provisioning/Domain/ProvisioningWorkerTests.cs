@@ -51,7 +51,7 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             public List<ClaimedProvisioningJob> RunJobs { get; } = [];
             public int FailuresBeforeSuccess { get; set; }
 
-            public Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken)
+            public Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken, LeaseHeartbeat? lease = null)
             {
                 RunJobs.Add(claimedJob);
                 if (RunJobs.Count <= FailuresBeforeSuccess)

@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Provisioning;
 using CafeHub.Application.Upgrades;
 using CafeHub.Application.Upgrades.Contracts;
 using CafeHub.Infrastructure.Upgrades;
@@ -62,7 +63,8 @@ namespace CafeHub.UnitTests.Upgrades.Domain
 
             public async Task RunAsync(
                 ClaimedTenantSchemaUpgradeRun claimedRun,
-                CancellationToken cancellationToken)
+                CancellationToken cancellationToken,
+                LeaseHeartbeat? lease = null)
             {
                 await Gate.Task.WaitAsync(cancellationToken);
             }

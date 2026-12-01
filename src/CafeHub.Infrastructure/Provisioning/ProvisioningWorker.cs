@@ -120,7 +120,7 @@ namespace CafeHub.Infrastructure.Provisioning
 
             try
             {
-                await runner.RunAsync(claimed with { Lease = heartbeat }, cancellationToken);
+                await runner.RunAsync(claimed, cancellationToken, heartbeat);
             }
             catch (OperationCanceledException)
             {

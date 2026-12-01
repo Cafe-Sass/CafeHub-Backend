@@ -5,7 +5,7 @@ namespace CafeHub.Application.Provisioning.Contracts
     /// </summary>
     public interface IProvisioningJobRunner
     {
-        Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken);
+        Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken, LeaseHeartbeat? lease = null);
     }
 }
 

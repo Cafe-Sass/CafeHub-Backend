@@ -77,7 +77,7 @@ namespace CafeHub.Application.Provisioning
             this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        public async Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken)
+        public async Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken, LeaseHeartbeat? lease = null)
         {
             ArgumentNullException.ThrowIfNull(claimedJob);
 
@@ -100,7 +100,7 @@ namespace CafeHub.Application.Provisioning
 
             if (tenant.LifecycleStatus == TenantLifecycleStatus.Active)
             {
-                if (IsLeaseLost(claimedJob))
+                if (IsLeaseLost(lease))
                 {
                     return;
                 }
@@ -114,7 +114,7 @@ namespace CafeHub.Application.Provisioning
 
             for (var index = 0; index < Steps.Count; index++)
             {
-                if (IsLeaseLost(claimedJob) || !leaseStillValid(job, now))
+                if (IsLeaseLost(lease) || !leaseStillValid(job, now))
                 {
                     return;
                 }
@@ -136,7 +136,7 @@ namespace CafeHub.Application.Provisioning
                 var stepResult = await RunStepAsync(
                     index, tenant, request, stepNow, cancellationToken);
 
-                if (IsLeaseLost(claimedJob))
+                if (IsLeaseLost(lease))
                 {
                     return;
                 }
@@ -543,9 +543,9 @@ namespace CafeHub.Application.Provisioning
             return reason.Length <= 64 ? reason : reason[..64];
         }
 
-        private static bool IsLeaseLost(ClaimedProvisioningJob claimedJob)
+        private static bool IsLeaseLost(LeaseHeartbeat? lease)
         {
-            return claimedJob.Lease is { IsLost: true };
+            return lease is { IsLost: true };
         }
 
         private static bool leaseStillValid(ProvisioningJob job, DateTimeOffset now)

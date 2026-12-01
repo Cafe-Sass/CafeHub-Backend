@@ -643,8 +643,9 @@ namespace CafeHub.UnitTests.Upgrades.Application
             };
 
             await CreateService().RunAsync(
-                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId) { Lease = heartbeat },
-                CancellationToken.None);
+                new ClaimedTenantSchemaUpgradeRun(_runStore.Run.Id, _runStore.Run.TenantId),
+                CancellationToken.None,
+                heartbeat);
 
             Assert.Equal(TenantSchemaUpgradeRunStatus.Running, _runStore.Run.Status);
             Assert.Empty(_runStore.UpdatedRuns);

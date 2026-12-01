@@ -503,8 +503,9 @@ namespace CafeHub.UnitTests.Provisioning.Application
             };
 
             await CreateOrchestrator().RunAsync(
-                new ClaimedProvisioningJob(JobId, TenantId) { Lease = heartbeat },
-                CancellationToken.None);
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None,
+                heartbeat);
 
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);

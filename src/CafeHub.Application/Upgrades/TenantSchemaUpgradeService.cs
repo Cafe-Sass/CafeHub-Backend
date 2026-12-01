@@ -120,7 +120,8 @@ namespace CafeHub.Application.Upgrades
 
         public async Task RunAsync(
             ClaimedTenantSchemaUpgradeRun claimedRun,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            LeaseHeartbeat? lease = null)
         {
             ArgumentNullException.ThrowIfNull(claimedRun);
 
@@ -128,7 +129,7 @@ namespace CafeHub.Application.Upgrades
             if (run is null ||
                 run.TenantId != claimedRun.TenantId ||
                 run.Status != TenantSchemaUpgradeRunStatus.Running ||
-                claimedRun.Lease is { IsLost: true })
+                lease is { IsLost: true })
             {
                 return;
             }
@@ -151,7 +152,7 @@ namespace CafeHub.Application.Upgrades
                 run.TargetMigrationId,
                 cancellationToken);
 
-            if (claimedRun.Lease is { IsLost: true })
+            if (lease is { IsLost: true })
             {
                 return;
             }

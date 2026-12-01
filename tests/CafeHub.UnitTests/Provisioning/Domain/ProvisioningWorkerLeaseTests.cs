@@ -79,11 +79,16 @@ namespace CafeHub.UnitTests.Provisioning.Domain
         {
             public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public ClaimedProvisioningJob? ObservedJob { get; private set; }
+            public LeaseHeartbeat? ObservedLease { get; private set; }
             public Exception? FailureToThrow { get; set; }
 
-            public async Task RunAsync(ClaimedProvisioningJob claimedJob, CancellationToken cancellationToken)
+            public async Task RunAsync(
+                ClaimedProvisioningJob claimedJob,
+                CancellationToken cancellationToken,
+                LeaseHeartbeat? lease = null)
             {
                 ObservedJob = claimedJob;
+                ObservedLease = lease;
 
                 if (FailureToThrow is not null)
                 {
@@ -270,13 +275,13 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             var running = worker.ExecuteOnceAsync(CancellationToken.None);
             timeProvider.Advance(TimeSpan.FromSeconds(10));
             await TestWaiter.WaitUntilAsync(() =>
-                runner.ObservedJob?.Lease is { IsLost: true });
+                runner.ObservedLease is { IsLost: true });
 
             runner.Release();
             await running;
 
             Assert.False(running.IsCanceled);
-            Assert.True(runner.ObservedJob!.Lease!.IsLost);
+            Assert.True(runner.ObservedLease!.IsLost);
             Assert.Contains(logger.Messages, message =>
                 message.Contains(JobId.ToString(), StringComparison.Ordinal));
         }
@@ -301,7 +306,7 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             runner.Release();
             await running;
 
-            Assert.True(runner.ObservedJob!.Lease!.IsLost == false);
+            Assert.True(runner.ObservedLease!.IsLost == false);
         }
 
         [Fact]
