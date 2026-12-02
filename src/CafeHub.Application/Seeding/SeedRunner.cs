@@ -68,6 +68,7 @@ namespace CafeHub.Application.Seeding
                     }
 
                     await using var session = opened.Value;
+                    using var ownerScope = session.BeginOwnerScope();
                     await session.BeginTransactionAsync(cancellationToken);
 
                     var runningStep = cafeStepsToRun[0].Name;

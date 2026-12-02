@@ -13,6 +13,12 @@ namespace CafeHub.Application.Seeding
 
         ISender Sender { get; }
 
+        /// <summary>
+        /// Activates the owner identity for this async flow. Call it in the method that awaits the seed
+        /// steps: an identity activated inside an awaited async method does not flow back to the caller.
+        /// </summary>
+        IDisposable BeginOwnerScope();
+
         Task BeginTransactionAsync(CancellationToken cancellationToken);
 
         Task CommitAsync(CancellationToken cancellationToken);
@@ -22,9 +28,15 @@ namespace CafeHub.Application.Seeding
         Task<Result<ISeedActingSession>> ActAsAsync(string email, CancellationToken cancellationToken);
     }
 
-    public interface ISeedActingSession : IDisposable
+    public interface ISeedActingSession
     {
         ISender Sender { get; }
+
+        /// <summary>
+        /// Activates the acting identity for this async flow. Call it in the method that awaits the
+        /// requests, not inside <see cref="ISeedCafeSession.ActAsAsync"/>.
+        /// </summary>
+        IDisposable BeginActingScope();
     }
 
     public interface ISeedCafeSessionFactory

@@ -36,3 +36,30 @@
 - No deployment, production/demo API calls, or external database access.
 - No Nagma or Qamar database changes.
 - Pull request: the single PR from this branch targeting development.
+
+## Seed identity propagation fix
+
+- Base: development at 4fcb780919dbe4c36719e63dd3d81dd8b2eb1dd5.
+- Branch: fix/seed-identity-propagation.
+- Root cause addressed: SeedTenantSession stores the active seed identity in an AsyncLocal, but SeedCafeSessionFactory.OpenAsync and ActAsAsync called Begin inside awaited async methods. .NET does not flow AsyncLocal writes back to the awaiting caller, so SeedRunner executed every cafe step with no seed identity. ListBranchesQuery then fell back to the platform HTTP principal, which has no tenant AccountAccess, and TenantBranchScope returned Identity.Forbidden.
+- The factory now resolves and returns the owner/acting identity without activating it. ISeedCafeSession.BeginOwnerScope and ISeedActingSession.BeginActingScope activate the identity, and the callers invoke them in the same async method that awaits the steps: SeedRunner for the owner and SeedOperationsHistoryStep for the acting barista.
+- Nested scopes restore the previous identity on dispose, and the owner scope is disposed with the cafe session even when a step fails, rolls back, or throws.
+- Authorization is unchanged: TenantBranchScope still requires the owner or an active staff branch, and no query is special-cased. The legacy fakes now return a no-op scope; no production semantics are bypassed.
+
+## Files changed (seed identity propagation)
+
+- src/CafeHub.Application/Seeding/ISeedCafeSession.cs - BeginOwnerScope/BeginActingScope contracts replace owning the identity via IDisposable.
+- src/CafeHub.Application/Seeding/SeedCafeSessionFactory.cs - builds identities without activating them and exposes the scopes instead.
+- src/CafeHub.Application/Seeding/SeedRunner.cs - begins the owner scope before the cafe steps and transaction.
+- src/CafeHub.Application/Seeding/SeedOperationsHistoryStep.cs - begins the acting scope in the caller before barista requests.
+- tests/CafeHub.UnitTests/Seeding/SeedIdentityPropagationTests.cs - new regression coverage.
+- tests/CafeHub.UnitTests/Seeding/SeedTestDoubles.cs, FakeHistorySender.cs, SeedAtomicCafeTests.cs - test sessions implement the new scopes.
+
+## Validation (seed identity propagation)
+
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~SeedIdentityPropagationTests - 4 passed, 0 failed.
+- Removing the SeedRunner owner scope makes Running_a_cafe_step_sees_the_owner_identity fail with a null identity, confirming the test catches the defect.
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~Seeding - 111 passed, 1 skipped, 0 failed.
+- dotnet test CafeHub.Backend.sln - 4,178 passed, 13 skipped, 1 failed. The failure is the pre-existing Isolation.TenantContextDenialRulesTests.OnlyTenantResolutionMiddlewareDependsOnTenantContextSetter guard; the same test fails at base 4fcb780 in a clean worktree.
+- dotnet build CafeHub.Backend.sln --configuration Release - succeeded with 5 pre-existing warnings and 0 errors.
+- No deployment, production database, VPS, or configuration changes.

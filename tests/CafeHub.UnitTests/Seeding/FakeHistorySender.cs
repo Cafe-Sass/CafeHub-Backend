@@ -659,6 +659,8 @@ namespace CafeHub.UnitTests.Seeding
 
             public ISender Sender { get; } = sender;
 
+            public IDisposable BeginOwnerScope() => new SeedNoopScope();
+
             public Task BeginTransactionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
             public Task CommitAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -676,9 +678,7 @@ namespace CafeHub.UnitTests.Seeding
             {
                 public ISender Sender { get; } = sender;
 
-                public void Dispose()
-                {
-                }
+                public IDisposable BeginActingScope() => new SeedNoopScope();
             }
         }
     }

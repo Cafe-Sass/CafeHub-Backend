@@ -498,6 +498,8 @@ namespace CafeHub.UnitTests.Seeding
 
             internal RecordingSessionFactory Factory { get; } = factory;
 
+            public IDisposable BeginOwnerScope() => new SeedNoopScope();
+
             public Task BeginTransactionAsync(CancellationToken cancellationToken)
             {
                 snapshot = store.Snapshot(Slug);
@@ -532,9 +534,7 @@ namespace CafeHub.UnitTests.Seeding
             {
                 public ISender Sender => null!;
 
-                public void Dispose()
-                {
-                }
+                public IDisposable BeginActingScope() => new SeedNoopScope();
             }
         }
     }
