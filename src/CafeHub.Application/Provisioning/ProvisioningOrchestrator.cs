@@ -106,7 +106,9 @@ namespace CafeHub.Application.Provisioning
                 }
 
                 await LogSchemaBehindAsync(tenant, cancellationToken);
-                await CompleteJobAsync(job, now, cancellationToken);
+                await PersistMasterChangesAsync(
+                    () => CompleteJobAsync(job, now, cancellationToken),
+                    cancellationToken);
                 return;
             }
 
@@ -132,9 +134,12 @@ namespace CafeHub.Application.Provisioning
                     stepNow);
 
                 await attemptStore.AddAsync(attempt, cancellationToken);
+                await PersistMasterChangesAsync(
+                    () => Task.CompletedTask,
+                    cancellationToken);
 
                 var stepResult = await RunStepAsync(
-                    index, tenant, request, stepNow, cancellationToken);
+                    index, tenant, request, attempt, job, stepNow, cancellationToken);
 
                 if (IsLeaseLost(lease))
                 {
@@ -144,23 +149,34 @@ namespace CafeHub.Application.Provisioning
                 var finishedAt = timeProvider.GetUtcNow();
                 if (stepResult.IsSuccess)
                 {
-                    attempt.Complete(finishedAt);
                     attemptCount++;
 
                     if (index == Steps.Count - 1)
                     {
-                        await CompleteJobAsync(job, finishedAt, cancellationToken);
                         return;
                     }
+
+                    await PersistMasterChangesAsync(
+                        () =>
+                        {
+                            attempt.Complete(finishedAt);
+                            return Task.CompletedTask;
+                        },
+                        cancellationToken);
                 }
                 else
                 {
-                    attempt.Fail(finishedAt, SanitizeError(stepResult.Error!.Message));
                     attemptCount++;
 
                     var nextAttempt = stepNow.AddSeconds(BackoffSeconds(attemptCount));
-                    await FailOrRescheduleJobAsync(job, attemptCount, nextAttempt, cancellationToken);
-                    await WriteFailureAuditAsync(job, stepResult.Error, cancellationToken);
+                    await PersistMasterChangesAsync(
+                        async () =>
+                        {
+                            attempt.Fail(finishedAt, SanitizeError(stepResult.Error!.Message));
+                            await FailOrRescheduleJobAsync(job, attemptCount, nextAttempt, cancellationToken);
+                            await WriteFailureAuditAsync(job, stepResult.Error, cancellationToken);
+                        },
+                        cancellationToken);
                     return;
                 }
             }
@@ -170,6 +186,8 @@ namespace CafeHub.Application.Provisioning
             int index,
             Tenant tenant,
             OnboardingRequest? request,
+            ProvisioningJobAttempt attempt,
+            ProvisioningJob job,
             DateTimeOffset now,
             CancellationToken cancellationToken)
         {
@@ -177,7 +195,7 @@ namespace CafeHub.Application.Provisioning
             {
                 0 => await EnsureDatabaseAsync(tenant, cancellationToken),
                 1 => await InitializeSchemaAsync(tenant, request),
-                _ => await MarkTenantReadyAsync(tenant, request, now, cancellationToken),
+                _ => await MarkTenantReadyAsync(tenant, request, attempt, job, now, cancellationToken),
             };
         }
 
@@ -239,6 +257,23 @@ namespace CafeHub.Application.Provisioning
             await jobStore.UpdateAsync(job, cancellationToken);
         }
 
+        private async Task PersistMasterChangesAsync(
+            Func<Task> updateAsync,
+            CancellationToken cancellationToken)
+        {
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await updateAsync();
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+            }
+            catch
+            {
+                await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
+        }
+
         private async Task LogSchemaBehindAsync(Tenant tenant, CancellationToken cancellationToken)
         {
             try
@@ -282,6 +317,8 @@ namespace CafeHub.Application.Provisioning
         private async Task<Result> MarkTenantReadyAsync(
             Tenant tenant,
             OnboardingRequest? request,
+            ProvisioningJobAttempt attempt,
+            ProvisioningJob job,
             DateTimeOffset now,
             CancellationToken cancellationToken)
         {
@@ -293,12 +330,14 @@ namespace CafeHub.Application.Provisioning
                 return recordResult;
             }
 
-            await unitOfWork.BeginTransactionAsync(cancellationToken);
-            try
+            await PersistMasterChangesAsync(async () =>
             {
+                var finishedAt = timeProvider.GetUtcNow();
+                attempt.Complete(finishedAt);
+                job.Complete(finishedAt);
+                await jobStore.UpdateAsync(job, cancellationToken);
                 tenant.TransitionTo(TenantLifecycleStatus.Active, now);
                 await tenantStore.UpdateAsync(tenant, cancellationToken);
-                await unitOfWork.CommitTransactionAsync(cancellationToken);
 
                 auditWriter.Write(new PlatformAuditEntry
                 {
@@ -308,12 +347,7 @@ namespace CafeHub.Application.Provisioning
                     TargetId = tenant.Id,
                     Outcome = PlatformAuditOutcome.Succeeded,
                 });
-            }
-            catch
-            {
-                await unitOfWork.RollbackTransactionAsync(cancellationToken);
-                throw;
-            }
+            }, cancellationToken);
 
             if (firstTransition)
             {

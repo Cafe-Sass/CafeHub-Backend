@@ -24,7 +24,19 @@ namespace CafeHub.UnitTests.Provisioning.Application
 
         private sealed class FakeJobStore : IProvisioningJobStore
         {
-            public ProvisioningJob? Job { get; set; }
+            private ProvisioningJob? _job;
+
+            public ProvisioningJob? Job
+            {
+                get => _job;
+                set
+                {
+                    _job = value;
+                    PersistedStatus = value?.Status;
+                }
+            }
+
+            public ProvisioningJobStatus? PersistedStatus { get; private set; }
             public int UpdateCallCount { get; private set; }
             public List<ProvisioningJob> UpdatedJobs { get; } = [];
 
@@ -49,11 +61,14 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 UpdateCallCount++;
                 return Task.CompletedTask;
             }
+
+            public void CommitPending() => PersistedStatus = Job?.Status;
         }
 
         private sealed class FakeAttemptStore : IProvisioningJobAttemptStore
         {
             public List<ProvisioningJobAttempt> Attempts { get; } = [];
+            public Dictionary<Guid, ProvisioningJobAttemptStatus> PersistedStatuses { get; } = [];
 
             public Task AddAsync(ProvisioningJobAttempt attempt, CancellationToken cancellationToken)
             {
@@ -67,11 +82,20 @@ namespace CafeHub.UnitTests.Provisioning.Application
             {
                 return Task.FromResult<IReadOnlyList<ProvisioningJobAttempt>>(Attempts);
             }
+
+            public void CommitPending()
+            {
+                foreach (var attempt in Attempts)
+                {
+                    PersistedStatuses[attempt.Id] = attempt.Status;
+                }
+            }
         }
 
         private sealed class FakeTenantStore : ITenantStore
         {
             private Tenant? _tenant;
+            private TenantLifecycleStatus? _pendingLifecycleStatus;
 
             public Tenant? Tenant
             {
@@ -80,6 +104,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 {
                     _tenant = value;
                     PersistedLifecycleStatus = value?.LifecycleStatus;
+                    _pendingLifecycleStatus = null;
                 }
             }
 
@@ -108,15 +133,28 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public Task UpdateAsync(Tenant tenant, CancellationToken cancellationToken)
             {
                 _tenant = tenant;
-                PersistedLifecycleStatus = tenant.LifecycleStatus;
+                _pendingLifecycleStatus = tenant.LifecycleStatus;
                 UpdateCallCount++;
                 return Task.CompletedTask;
             }
+
+            public void CommitPending()
+            {
+                if (_pendingLifecycleStatus is not null)
+                {
+                    PersistedLifecycleStatus = _pendingLifecycleStatus;
+                    _pendingLifecycleStatus = null;
+                }
+            }
+
+            public void RollbackPending() => _pendingLifecycleStatus = null;
         }
 
         private sealed class FakeTenantDatabaseStore : ITenantDatabaseStore
         {
             public TenantDatabase? Database { get; set; }
+            public TenantDatabase? PendingDatabase { get; private set; }
+            public bool RequireCommitForVisibility { get; set; }
             public int AddCallCount { get; private set; }
             public int UpdateCallCount { get; private set; }
 
@@ -129,17 +167,44 @@ namespace CafeHub.UnitTests.Provisioning.Application
 
             public Task AddAsync(TenantDatabase tenantDatabase, CancellationToken cancellationToken)
             {
-                Database = tenantDatabase;
+                if (RequireCommitForVisibility)
+                {
+                    PendingDatabase = tenantDatabase;
+                }
+                else
+                {
+                    Database = tenantDatabase;
+                }
+
                 AddCallCount++;
                 return Task.CompletedTask;
             }
 
             public Task UpdateAsync(TenantDatabase tenantDatabase, CancellationToken cancellationToken)
             {
-                Database = tenantDatabase;
+                if (RequireCommitForVisibility)
+                {
+                    PendingDatabase = tenantDatabase;
+                }
+                else
+                {
+                    Database = tenantDatabase;
+                }
+
                 UpdateCallCount++;
                 return Task.CompletedTask;
             }
+
+            public void CommitPending()
+            {
+                if (PendingDatabase is not null)
+                {
+                    Database = PendingDatabase;
+                    PendingDatabase = null;
+                }
+            }
+
+            public void RollbackPending() => PendingDatabase = null;
         }
 
         private sealed class FakeOnboardingRequestStore : IOnboardingRequestStore
@@ -181,6 +246,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
         private sealed class FakeDatabaseCreator : ITenantDatabaseCreator
         {
             public int CreateCallCount { get; private set; }
+            public Action? OnEnsureDatabase { get; set; }
             public Result<TenantDatabaseInfo> Result { get; set; } =
                 global::CafeHub.Application.Abstractions.Results.Result.Success(
                     new TenantDatabaseInfo("db", "role_owner", "role_app", TenantDatabaseCredentialReference.CreateV1(TenantId)));
@@ -190,6 +256,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 CancellationToken cancellationToken)
             {
                 CreateCallCount++;
+                OnEnsureDatabase?.Invoke();
                 return Task.FromResult(Result);
             }
         }
@@ -228,6 +295,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public TenantMigrationStage? PlannedStage { get; private set; }
             public List<string> ReadDatabases { get; } = [];
             public List<string> PlannedDatabases { get; } = [];
+            public Action? OnReadLatestMigration { get; set; }
 
             public Task<Result> ApplyAsync(
                 string databaseName,
@@ -273,6 +341,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 CancellationToken cancellationToken)
             {
                 ReadDatabases.Add(databaseName);
+                OnReadLatestMigration?.Invoke();
 
                 if (FailureToThrow is not null)
                 {
@@ -285,9 +354,21 @@ namespace CafeHub.UnitTests.Provisioning.Application
 
         private sealed class FakeUnitOfWork : IMasterUnitOfWork
         {
+            public sealed record CommitSnapshot(
+                TenantLifecycleStatus? TenantStatus,
+                ProvisioningJobStatus? JobStatus,
+                ProvisioningJobAttemptStatus? LatestAttemptStatus,
+                string? SchemaMigrationId,
+                int AuditEntryCount,
+                int NotificationCount);
+
             public int BeginCount { get; private set; }
             public int CommitCount { get; private set; }
             public int RollbackCount { get; private set; }
+            public List<CommitSnapshot> CommitSnapshots { get; } = [];
+            public Action? OnCommit { get; set; }
+            public Action? OnRollback { get; set; }
+            public int? ThrowOnCommitNumber { get; set; }
 
             public Task BeginTransactionAsync(CancellationToken cancellationToken)
             {
@@ -298,12 +379,19 @@ namespace CafeHub.UnitTests.Provisioning.Application
             public Task CommitTransactionAsync(CancellationToken cancellationToken)
             {
                 CommitCount++;
+                if (CommitCount == ThrowOnCommitNumber)
+                {
+                    throw new InvalidOperationException("Simulated commit failure.");
+                }
+
+                OnCommit?.Invoke();
                 return Task.CompletedTask;
             }
 
             public Task RollbackTransactionAsync(CancellationToken cancellationToken)
             {
                 RollbackCount++;
+                OnRollback?.Invoke();
                 return Task.CompletedTask;
             }
         }
@@ -399,8 +487,31 @@ namespace CafeHub.UnitTests.Provisioning.Application
         private readonly FixedTimeProvider _timeProvider = new(FixedNow);
         private ProvisioningRetryOptions _retryOptions = new();
 
-        private ProvisioningOrchestrator CreateOrchestrator() =>
-            new(
+        private ProvisioningOrchestrator CreateOrchestrator()
+        {
+            _unitOfWork.OnCommit = () =>
+            {
+                _databaseStore.CommitPending();
+                _tenantStore.CommitPending();
+                _attemptStore.CommitPending();
+                _jobStore.CommitPending();
+                _unitOfWork.CommitSnapshots.Add(new FakeUnitOfWork.CommitSnapshot(
+                    _tenantStore.PersistedLifecycleStatus,
+                    _jobStore.PersistedStatus,
+                    _attemptStore.Attempts.Count == 0
+                        ? null
+                        : _attemptStore.PersistedStatuses[_attemptStore.Attempts.Last().Id],
+                    _databaseStore.Database?.SchemaMigrationId,
+                    _auditWriter.Entries.Count,
+                    _notificationSender.Messages.Count));
+            };
+            _unitOfWork.OnRollback = () =>
+            {
+                _databaseStore.RollbackPending();
+                _tenantStore.RollbackPending();
+            };
+
+            return new(
                 _jobStore,
                 _attemptStore,
                 _tenantStore,
@@ -416,6 +527,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
                 _timeProvider,
                 _retryOptions,
                 _logger);
+        }
 
         private static Tenant CreateTenant(TenantLifecycleStatus status = TenantLifecycleStatus.Provisioning)
         {
@@ -450,6 +562,113 @@ namespace CafeHub.UnitTests.Provisioning.Application
         }
 
         [Fact]
+        public async Task RunAsync_PersistsTenantDatabaseBeforeMarkReadyQueriesIt()
+        {
+            _databaseStore.RequireCommitForVisibility = true;
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _migrationApplicator.LatestAppliedMigrationId = "20261128205555_AddPromoBanners";
+
+            await CreateOrchestrator().RunAsync(
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None);
+
+            Assert.NotNull(_databaseStore.Database);
+            Assert.Equal(TenantLifecycleStatus.Active, _tenantStore.Tenant!.LifecycleStatus);
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.Job!.Status);
+            Assert.Equal(TenantId, _databaseStore.Database!.TenantId);
+            Assert.Equal(TenantDatabaseCredentialReference.CreateV1(TenantId), _databaseStore.Database.SecretReference);
+            Assert.Equal(TenantDatabaseStatus.Provisioned, _databaseStore.Database.Status);
+            Assert.Equal("20261128205555_AddPromoBanners", _databaseStore.Database.SchemaMigrationId);
+            Assert.Equal(3, _attemptStore.Attempts.Count);
+            Assert.All(_attemptStore.Attempts, attempt =>
+                Assert.Equal(ProvisioningJobAttemptStatus.Succeeded, attempt.Status));
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.PersistedStatus);
+            Assert.Contains(_unitOfWork.CommitSnapshots, snapshot =>
+                snapshot.TenantStatus == TenantLifecycleStatus.Active
+                && snapshot.JobStatus == ProvisioningJobStatus.Succeeded
+                && snapshot.LatestAttemptStatus == ProvisioningJobAttemptStatus.Succeeded
+                && snapshot.SchemaMigrationId is not null
+                && snapshot.AuditEntryCount == 1
+                && snapshot.NotificationCount == 0);
+            Assert.Single(_notificationSender.Messages);
+        }
+
+        [Fact]
+        public async Task RunAsync_PersistsRunningAttemptBeforeEachExternalStage()
+        {
+            var stageStartStatuses = new List<ProvisioningJobAttemptStatus>();
+            void AssertLatestAttemptWasPersistedRunning()
+            {
+                var attempt = _attemptStore.Attempts.Last();
+                Assert.True(_attemptStore.PersistedStatuses.TryGetValue(attempt.Id, out var status));
+                Assert.Equal(ProvisioningJobAttemptStatus.Running, status);
+                stageStartStatuses.Add(status);
+            }
+
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _databaseCreator.OnEnsureDatabase = AssertLatestAttemptWasPersistedRunning;
+            _schemaInitializer.OnInitialize = () =>
+            {
+                AssertLatestAttemptWasPersistedRunning();
+                return Task.CompletedTask;
+            };
+            _migrationApplicator.OnReadLatestMigration = AssertLatestAttemptWasPersistedRunning;
+
+            await CreateOrchestrator().RunAsync(
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None);
+
+            Assert.Equal(3, stageStartStatuses.Count);
+        }
+
+        [Fact]
+        public async Task RunAsync_PersistsFailureAttemptAndRescheduledJobTogether()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _schemaInitializer.Result = Result.Failure(ProvisioningErrors.MigrationFailed());
+
+            await CreateOrchestrator().RunAsync(
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None);
+
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.PersistedStatus);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed,
+                _attemptStore.PersistedStatuses[_attemptStore.Attempts.Last().Id]);
+            Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
+            Assert.Contains(_unitOfWork.CommitSnapshots, snapshot =>
+                snapshot.TenantStatus == TenantLifecycleStatus.Provisioning
+                && snapshot.JobStatus == ProvisioningJobStatus.Pending
+                && snapshot.LatestAttemptStatus == ProvisioningJobAttemptStatus.Failed
+                && snapshot.AuditEntryCount == 1);
+        }
+
+        [Fact]
+        public async Task RunAsync_DoesNotPersistActiveWhenFinalMasterCommitFails()
+        {
+            _tenantStore.Tenant = CreateTenant();
+            _jobStore.Job = CreateJobWithLease();
+            _requestStore.Request = CreateRequest();
+            _unitOfWork.ThrowOnCommitNumber = 6;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => CreateOrchestrator().RunAsync(
+                new ClaimedProvisioningJob(JobId, TenantId),
+                CancellationToken.None));
+
+            Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);
+            Assert.Empty(_notificationSender.Messages);
+            Assert.Equal(1, _unitOfWork.RollbackCount);
+            Assert.Equal(ProvisioningJobStatus.Running, _jobStore.PersistedStatus);
+            Assert.Equal(ProvisioningJobAttemptStatus.Running,
+                _attemptStore.PersistedStatuses[_attemptStore.Attempts.Last().Id]);
+        }
+
+        [Fact]
         public async Task HappyPath_RunsStepsInOrder_RecordsAttempts_MarksTenantReady()
         {
             _tenantStore.Tenant = CreateTenant();
@@ -473,9 +692,12 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(1, _databaseStore.AddCallCount);
             Assert.Equal(1, _databaseStore.UpdateCallCount);
             Assert.Equal("20261104120000_AddTenantSchemaUpgradeTracking", _databaseStore.Database.SchemaMigrationId);
-            Assert.Equal(1, _unitOfWork.CommitCount);
-            Assert.Equal(1, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.CommitCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
             Assert.Equal(0, _unitOfWork.RollbackCount);
+            Assert.Equal(ProvisioningJobStatus.Succeeded, _jobStore.PersistedStatus);
+            Assert.All(_attemptStore.PersistedStatuses.Values,
+                status => Assert.Equal(ProvisioningJobAttemptStatus.Succeeded, status));
             Assert.Single(_auditWriter.Entries);
             Assert.Equal("tenant.provisioned.succeeded", _auditWriter.Entries[0].Action);
             Assert.Equal(1, _databaseCreator.CreateCallCount);
@@ -512,7 +734,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Running, _jobStore.Job!.Status);
             Assert.Equal(0, _jobStore.UpdateCallCount);
             Assert.Equal(0, _tenantStore.UpdateCallCount);
-            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(3, _unitOfWork.BeginCount);
             Assert.Equal(2, _attemptStore.Attempts.Count);
         }
 
@@ -756,7 +978,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
-            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
             AssertValidAuditReason("provisioning_migrationstateunknown");
             Assert.Contains(_logger.Entries, entry =>
                 entry.Level == LogLevel.Warning
@@ -780,7 +1002,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
-            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
             AssertValidAuditReason("provisioning_migrationstateunknown");
         }
 
@@ -799,7 +1021,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Null(_databaseStore.Database!.SchemaMigrationId);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
-            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
             AssertValidAuditReason("provisioning_schemanotready");
             Assert.Equal(TenantMigrationStage.Provisioning, _migrationApplicator.PlannedStage);
         }
@@ -819,8 +1041,8 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
-            Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(0, _unitOfWork.CommitCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.CommitCount);
             AssertValidAuditReason("provisioning_schemanotready");
             Assert.Equal("cafehub_tenant_my_cafe", Assert.Single(_migrationApplicator.PlannedDatabases));
         }
@@ -840,7 +1062,7 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Null(_databaseStore.Database!.SchemaMigrationId);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
-            Assert.Equal(0, _unitOfWork.BeginCount);
+            Assert.Equal(6, _unitOfWork.BeginCount);
             AssertValidAuditReason("provisioning_migrationstateunknown");
             Assert.DoesNotContain(_logger.Entries, entry =>
                 entry.Message.Contains("Password=", StringComparison.Ordinal)
@@ -861,8 +1083,8 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Empty(_migrationApplicator.ReadDatabases);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.Tenant!.LifecycleStatus);
             Assert.Equal(TenantLifecycleStatus.Provisioning, _tenantStore.PersistedLifecycleStatus);
-            Assert.Equal(0, _unitOfWork.BeginCount);
-            Assert.Equal(0, _unitOfWork.CommitCount);
+            Assert.Equal(4, _unitOfWork.BeginCount);
+            Assert.Equal(4, _unitOfWork.CommitCount);
             Assert.Equal(ProvisioningJobStatus.Pending, _jobStore.Job!.Status);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
             AssertValidAuditReason("provisioning_migrationfailed");
@@ -884,6 +1106,9 @@ namespace CafeHub.UnitTests.Provisioning.Application
             Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.Job!.Status);
             Assert.Equal(3, _attemptStore.Attempts.Count);
             Assert.Equal(ProvisioningJobAttemptStatus.Failed, _attemptStore.Attempts.Last().Status);
+            Assert.Equal(ProvisioningJobStatus.Failed, _jobStore.PersistedStatus);
+            Assert.Equal(ProvisioningJobAttemptStatus.Failed,
+                _attemptStore.PersistedStatuses[_attemptStore.Attempts.Last().Id]);
             AssertValidAuditReason("provisioning_migrationstateunknown");
         }
 
