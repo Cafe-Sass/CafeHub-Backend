@@ -55,6 +55,7 @@ namespace CafeHub.UnitTests.Seeding
                 steps ?? Array.Empty<ISeedStep>(),
                 Array.Empty<ISeedCafeStep>(),
                 new FakeCafeSessionFactory(new FakeSeedSender(new FakeOnboardingStore())),
+                new FakeProvisioningWaiter(),
                 options,
                 new SeedClock(),
                 summaries,

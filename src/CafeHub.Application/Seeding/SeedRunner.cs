@@ -7,6 +7,7 @@ namespace CafeHub.Application.Seeding
         IEnumerable<ISeedStep> steps,
         IEnumerable<ISeedCafeStep> cafeSteps,
         ISeedCafeSessionFactory sessions,
+        ISeedProvisioningWaiter provisioningWaiter,
         SeedOptions options,
         SeedClock clock,
         SeedSummaryStore summaries,
@@ -49,6 +50,16 @@ namespace CafeHub.Application.Seeding
             {
                 foreach (var cafe in SeedDemoData.Cafes)
                 {
+                    var ready = await provisioningWaiter.WaitAsync(
+                        cafe.Slug,
+                        TimeSpan.FromSeconds(options.ProvisioningTimeoutSeconds),
+                        cancellationToken);
+                    if (ready.IsFailure)
+                    {
+                        return Result.Failure<SeedRunResponse>(
+                            CafesStepFailed(cafe, cafeStepsToRun[0].Name, ready.Error!));
+                    }
+
                     var opened = await sessions.OpenAsync(cafe.Slug, cafe.OwnerEmail, cancellationToken);
                     if (opened.IsFailure)
                     {
