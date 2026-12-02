@@ -471,7 +471,7 @@ namespace CafeHub.Application.Seeding
                     return Result.Failure<OperationsOutcome>(acting.Error!);
                 }
 
-                using (acting.Value)
+                using (acting.Value.BeginActingScope())
                 {
                     using (clock.BeginScope(dayStart.AddHours(9).AddMinutes(5)))
                     {

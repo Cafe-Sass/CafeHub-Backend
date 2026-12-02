@@ -63,12 +63,12 @@ namespace CafeHub.Application.Seeding
                             $"The demo user '{ownerEmail}' has no active tenant account."));
                 }
 
-                var ownerIdentity = session.Begin(new SeedTenantIdentity(
+                var ownerIdentity = new SeedTenantIdentity(
                     resolved.Value.TenantId,
                     owner.Value.Id,
                     owner.Value.Roles,
                     access.BranchId,
-                    access.IsStaff));
+                    access.IsStaff);
 
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
@@ -91,7 +91,7 @@ namespace CafeHub.Application.Seeding
 
         private sealed class SeedCafeSession(
             IServiceScope scope,
-            IDisposable identity,
+            SeedTenantIdentity ownerIdentity,
             Guid tenantId,
             string slug,
             Guid ownerUserId,
@@ -109,6 +109,8 @@ namespace CafeHub.Application.Seeding
             public Guid OwnerUserId { get; } = ownerUserId;
 
             public ISender Sender { get; } = sender;
+
+            public IDisposable BeginOwnerScope() => session.Begin(ownerIdentity);
 
             public Task BeginTransactionAsync(CancellationToken cancellationToken) =>
                 UnitOfWork.BeginTransactionAsync(cancellationToken);
@@ -141,32 +143,31 @@ namespace CafeHub.Application.Seeding
                         SeedErrors.InvalidState($"The demo user '{email}' has no active tenant account."));
                 }
 
-                var acting = session.Begin(new SeedTenantIdentity(
+                var actingIdentity = new SeedTenantIdentity(
                     TenantId,
                     signIn.Value.Id,
                     signIn.Value.Roles,
                     access.BranchId,
-                    access.IsStaff));
+                    access.IsStaff);
 
-                return Result.Success<ISeedActingSession>(new ActingSession(Sender, acting));
+                return Result.Success<ISeedActingSession>(new ActingSession(Sender, session, actingIdentity));
             }
 
             public ValueTask DisposeAsync()
             {
-                identity.Dispose();
                 scope.Dispose();
 
                 return ValueTask.CompletedTask;
             }
 
-            private sealed class ActingSession(ISender sender, IDisposable identity) : ISeedActingSession
+            private sealed class ActingSession(
+                ISender sender,
+                SeedTenantSession session,
+                SeedTenantIdentity identity) : ISeedActingSession
             {
                 public ISender Sender { get; } = sender;
 
-                public void Dispose()
-                {
-                    identity.Dispose();
-                }
+                public IDisposable BeginActingScope() => session.Begin(identity);
             }
         }
     }
