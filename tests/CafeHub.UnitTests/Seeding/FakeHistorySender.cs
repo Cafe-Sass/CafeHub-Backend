@@ -77,6 +77,8 @@ namespace CafeHub.UnitTests.Seeding
 
         public List<(string CafeSlug, string Kind, string DisplayName)> GuestNames { get; } = [];
 
+        public List<(Guid? BranchId, Guid? OrderId)> ExpiryScopes { get; } = [];
+
         public IReadOnlyList<FakeBill> AllBills => bills.Values.SelectMany(list => list).ToArray();
 
         public Task<TResponse> Send<TResponse>(
@@ -332,6 +334,8 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<IReadOnlyList<Guid>> ExpireOrders(ExpireStaleOrdersCommand command)
         {
+            ExpiryScopes.Add((command.BranchId, command.OrderId));
+
             var expired = new List<Guid>();
             if (command.OrderId is { } orderId
                 && FindOrder(orderId) is { Status: nameof(OrderStatus.Pending) } order)

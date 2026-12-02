@@ -1,4 +1,5 @@
 using CafeHub.Application.Abstractions.Results;
+using CafeHub.Application.Orders.Commands;
 using CafeHub.Application.Seeding;
 using CafeHub.Domain.Tenants;
 
@@ -89,6 +90,37 @@ namespace CafeHub.UnitTests.Seeding
             var second = await CaptureGuestNamesAsync();
 
             Assert.Equal(first, second);
+        }
+
+        [Fact]
+        public async Task ExpiredOrders_AreSentAsOrderScopedCommands()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
+
+            var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+            Assert.NotEmpty(fake.ExpiryScopes);
+            Assert.All(fake.ExpiryScopes, scope =>
+            {
+                Assert.Null(scope.BranchId);
+                Assert.NotNull(scope.OrderId);
+            });
+
+            var validator = new ExpireStaleOrdersCommandValidator();
+            Assert.All(fake.ExpiryScopes, scope =>
+                Assert.True(validator.Validate(
+                    new ExpireStaleOrdersCommand(scope.BranchId, scope.OrderId)).IsValid));
+
+            Assert.Equal(
+                fake.ExpiryScopes.Count,
+                fake.ExpiryScopes.Select(scope => scope.OrderId).Distinct().Count());
+            Assert.Equal(
+                fake.OrderStatuses.Count(status => status == nameof(OrderStatus.Expired)),
+                fake.ExpiryScopes.Count);
         }
 
         [Fact]
