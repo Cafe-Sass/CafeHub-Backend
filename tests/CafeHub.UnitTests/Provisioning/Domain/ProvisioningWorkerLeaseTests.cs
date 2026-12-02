@@ -124,14 +124,20 @@ namespace CafeHub.UnitTests.Provisioning.Domain
         {
             private readonly LeaseClaimer _claimer;
             private readonly BlockingRunner _runner;
+            private readonly Action? _onCreateScope;
 
-            public ScopeFactoryStub(LeaseClaimer claimer, BlockingRunner runner)
+            public ScopeFactoryStub(LeaseClaimer claimer, BlockingRunner runner, Action? onCreateScope)
             {
                 _claimer = claimer;
                 _runner = runner;
+                _onCreateScope = onCreateScope;
             }
 
-            public IServiceScope CreateScope() => new ServiceScopeStub(_claimer, _runner);
+            public IServiceScope CreateScope()
+            {
+                _onCreateScope?.Invoke();
+                return new ServiceScopeStub(_claimer, _runner);
+            }
         }
 
         private sealed class ServiceScopeStub : IServiceScope
@@ -189,10 +195,11 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             LeaseClaimer claimer,
             BlockingRunner runner,
             ManualTimeProvider timeProvider,
-            FakeLogger logger)
+            FakeLogger logger,
+            Action? onCreateScope = null)
         {
             return new ProvisioningWorker(
-                new ScopeFactoryStub(claimer, runner),
+                new ScopeFactoryStub(claimer, runner, onCreateScope),
                 CreateOptions(),
                 logger,
                 timeProvider);
@@ -213,7 +220,8 @@ namespace CafeHub.UnitTests.Provisioning.Domain
             var claimer = CreateClaimer(timeProvider);
             var runner = new BlockingRunner();
             var logger = new FakeLogger();
-            var worker = CreateWorker(claimer, runner, timeProvider, logger);
+            var scopeCount = 0;
+            var worker = CreateWorker(claimer, runner, timeProvider, logger, () => scopeCount++);
 
             var running = worker.ExecuteOnceAsync(CancellationToken.None);
 
@@ -225,6 +233,8 @@ namespace CafeHub.UnitTests.Provisioning.Domain
 
             timeProvider.Advance(TimeSpan.FromSeconds(10));
             await TestWaiter.WaitUntilAsync(() => claimer.RenewSuccesses == 3);
+
+            Assert.Equal(4, scopeCount);
 
             timeProvider.Advance(TimeSpan.FromSeconds(5));
             Assert.True(claimer.ExpiresAt > claimer.Now);
