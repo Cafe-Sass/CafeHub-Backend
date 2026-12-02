@@ -203,7 +203,7 @@ namespace CafeHub.Application.Seeding
                     foreach (var orderId in expired)
                     {
                         var result = await session.Sender.Send(
-                            new ExpireStaleOrdersCommand(mainBranch.Id, orderId),
+                            new ExpireStaleOrdersCommand(null, orderId),
                             cancellationToken);
                         if (result.IsFailure)
                         {

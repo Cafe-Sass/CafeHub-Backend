@@ -86,3 +86,26 @@
 - dotnet test CafeHub.Backend.sln - 4,180 passed, 13 skipped, 1 failed. The failure is the pre-existing Isolation.TenantContextDenialRulesTests.OnlyTenantResolutionMiddlewareDependsOnTenantContextSetter guard at base e01d833.
 - dotnet build CafeHub.Backend.sln --configuration Release - succeeded with 5 pre-existing warnings and 0 errors.
 - No deployment, production database, VPS, SQL, migration, or seed execution changes.
+
+## Seed expired orders command scope fix
+
+- Base: development at 824826f1e8660dac5f60f52e6fe179b8f55ab467.
+- Branch: fix/seed-expiry-order-scope.
+- Root cause addressed: SeedOrdersHistoryStep expired each stale order with ExpireStaleOrdersCommand(mainBranch.Id, orderId). ExpireStaleOrdersCommandValidator requires exactly one scope, so the command carrying both a branch and an order failed validation.
+- The per-order expiry call now sends ExpireStaleOrdersCommand(null, orderId), matching the order-specific scope the loop already uses.
+- The validator, handler, expiry store, and business rules are unchanged.
+
+## Files changed (seed expired orders scope)
+
+- src/CafeHub.Application/Seeding/SeedOrdersHistoryStep.cs - order-scoped expiry command.
+- tests/CafeHub.UnitTests/Seeding/SeedOperationalHistoryTests.cs - regression test asserting the Seed sends OrderId only and that each command passes the real validator.
+- tests/CafeHub.UnitTests/Seeding/FakeHistorySender.cs - records the branch/order scope of each expiry command.
+
+## Validation (seed expired orders scope)
+
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~ExpiredOrders_AreSentAsOrderScopedCommands - 1 passed, 0 failed; the same test failed before the fix because BranchId was not null.
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~Expire - 37 passed, 0 failed.
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~Seeding - 114 passed, 1 skipped, 0 failed.
+- dotnet test CafeHub.Backend.sln - 4,181 passed, 13 skipped, 1 failed. The failure is the pre-existing Isolation.TenantContextDenialRulesTests.OnlyTenantResolutionMiddlewareDependsOnTenantContextSetter guard at base 824826f.
+- dotnet build CafeHub.Backend.sln --configuration Release - succeeded with 5 pre-existing warnings and 0 errors.
+- No deployment, production database, VPS, SQL, migration, or seed execution changes.
