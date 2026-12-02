@@ -75,6 +75,8 @@ namespace CafeHub.UnitTests.Seeding
         public IReadOnlyList<string> OrderStatuses =>
             orders.Values.SelectMany(list => list).Select(order => order.Status).ToArray();
 
+        public List<(string CafeSlug, string Kind, string DisplayName)> GuestNames { get; } = [];
+
         public IReadOnlyList<FakeBill> AllBills => bills.Values.SelectMany(list => list).ToArray();
 
         public Task<TResponse> Send<TResponse>(
@@ -176,6 +178,7 @@ namespace CafeHub.UnitTests.Seeding
                 return Result.Success(ToResult(existing));
             }
 
+            GuestNames.Add((slug, "normal", command.GuestDisplayName));
             var order = new FakeOrder
             {
                 Id = Guid.NewGuid(),
@@ -205,6 +208,7 @@ namespace CafeHub.UnitTests.Seeding
                 return Result.Success(ToResult(existing));
             }
 
+            GuestNames.Add((slug, "assisted", command.GuestDisplayName));
             var order = new FakeOrder
             {
                 Id = Guid.NewGuid(),
@@ -238,6 +242,7 @@ namespace CafeHub.UnitTests.Seeding
                 return Result.Success(ToResult(existing));
             }
 
+            GuestNames.Add((slug, "wifi", command.GuestDisplayName));
             var order = new FakeOrder
             {
                 Id = Guid.NewGuid(),

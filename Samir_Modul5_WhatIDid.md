@@ -63,3 +63,26 @@
 - dotnet test CafeHub.Backend.sln - 4,178 passed, 13 skipped, 1 failed. The failure is the pre-existing Isolation.TenantContextDenialRulesTests.OnlyTenantResolutionMiddlewareDependsOnTenantContextSetter guard; the same test fails at base 4fcb780 in a clean worktree.
 - dotnet build CafeHub.Backend.sln --configuration Release - succeeded with 5 pre-existing warnings and 0 errors.
 - No deployment, production database, VPS, or configuration changes.
+
+## Seed orders guest name validation fix
+
+- Base: development at e01d83319623a3dc7a126174895ccf53fb9c5b41.
+- Branch: fix/seed-orders-guest-names.
+- Root cause addressed: SeedOrdersHistoryStep built guest names as "Guest {slug} d{day} o{index}". SubmitOrderCommandValidator and SubmitWifiOrderCommandValidator reject any guest name containing a digit, so the first cafe-orders-history order failed validation.
+- Guest names now come from two fixed word lists, one for the history day and one for the order index, producing names such as "Guest Amber Acorn". The words contain no digits, are deterministic, and give 14 x 15 distinct names per cafe.
+- The same display name is passed to the normal, assisted, and WiFi submission paths, so all three now satisfy the existing rules. No validator, domain rule, or authorization check was changed.
+- Generate the name with GuestNameFor(day, index); the idempotency key and ordering behavior are unchanged.
+
+## Files changed (seed orders guest names)
+
+- src/CafeHub.Application/Seeding/SeedOrdersHistoryStep.cs - fixed day/order word lists and GuestNameFor, replacing the digit-bearing generated name.
+- tests/CafeHub.UnitTests/Seeding/SeedOperationalHistoryTests.cs - regression coverage for digit-free names, domain validation, per-cafe uniqueness, all order paths, and determinism.
+- tests/CafeHub.UnitTests/Seeding/FakeHistorySender.cs - records the guest names submitted through each order path.
+
+## Validation (seed orders guest names)
+
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~GeneratedGuestNames - 2 passed, 0 failed; the digit assertion failed before the fix.
+- dotnet test tests/CafeHub.UnitTests/CafeHub.UnitTests.csproj --filter FullyQualifiedName~Seeding - 113 passed, 1 skipped, 0 failed.
+- dotnet test CafeHub.Backend.sln - 4,180 passed, 13 skipped, 1 failed. The failure is the pre-existing Isolation.TenantContextDenialRulesTests.OnlyTenantResolutionMiddlewareDependsOnTenantContextSetter guard at base e01d833.
+- dotnet build CafeHub.Backend.sln --configuration Release - succeeded with 5 pre-existing warnings and 0 errors.
+- No deployment, production database, VPS, SQL, migration, or seed execution changes.
