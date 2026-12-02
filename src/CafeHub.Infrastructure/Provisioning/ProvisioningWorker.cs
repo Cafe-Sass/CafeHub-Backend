@@ -1,3 +1,4 @@
+using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Provisioning;
 using CafeHub.Application.Provisioning.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -110,12 +111,7 @@ namespace CafeHub.Infrastructure.Provisioning
                 _workerId,
                 _options.LeaseRenewalInterval,
                 _timeProvider,
-                token => claimer.TryRenewAsync(
-                    claimed.JobId,
-                    _workerId,
-                    _timeProvider.GetUtcNow(),
-                    TimeSpan.FromSeconds(_options.LeaseSeconds),
-                    token),
+                token => RenewLeaseAsync(claimed.JobId, _workerId, token),
                 _logger);
 
             try
@@ -130,6 +126,21 @@ namespace CafeHub.Infrastructure.Provisioning
             {
                 _logger.LogError(ex, "Provisioning job {JobId} failed during execution.", claimed.JobId);
             }
+        }
+
+        private async Task<Result<bool>> RenewLeaseAsync(
+            Guid jobId,
+            string workerId,
+            CancellationToken cancellationToken)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var claimer = scope.ServiceProvider.GetRequiredService<IProvisioningJobClaimer>();
+            return await claimer.TryRenewAsync(
+                jobId,
+                workerId,
+                _timeProvider.GetUtcNow(),
+                TimeSpan.FromSeconds(_options.LeaseSeconds),
+                cancellationToken);
         }
     }
 }
