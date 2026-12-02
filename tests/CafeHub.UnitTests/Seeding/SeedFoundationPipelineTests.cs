@@ -35,7 +35,6 @@ namespace CafeHub.UnitTests.Seeding
         }
 
         private static (SeedRunner Runner, FakeSeedSender Sender, SeedSummaryStore Summaries) CreatePipeline(
-            ISeedProvisioningWaiter? waiter = null,
             SeedOptions? options = null)
         {
             options ??= CreateOptions();
@@ -55,7 +54,6 @@ namespace CafeHub.UnitTests.Seeding
             var cafeSteps = new ISeedCafeStep[]
             {
                 new SeedCafeFoundationStep(
-                    waiter ?? new FakeProvisioningWaiter(),
                     options,
                     state),
                 new SeedStationsAndTablesStep(state, configuration),
@@ -66,6 +64,7 @@ namespace CafeHub.UnitTests.Seeding
                 steps,
                 cafeSteps,
                 sessions,
+                new FakeProvisioningWaiter(),
                 options,
                 new SeedClock(),
                 summaries,
@@ -176,14 +175,15 @@ namespace CafeHub.UnitTests.Seeding
             var timeout = SeedErrors.ProvisioningTimedOut(
                 SeedDemoData.NagmaSlug,
                 TimeSpan.FromSeconds(options.ProvisioningTimeoutSeconds));
+            var sessions = new FakeCafeSessionFactory(sender);
             var step = new SeedCafeFoundationStep(
-                new FakeProvisioningWaiter(Result.Failure(timeout)),
                 options,
                 state);
             var runner = new SeedRunner(
                 Array.Empty<ISeedStep>(),
                 new ISeedCafeStep[] { step },
-                new FakeCafeSessionFactory(sender),
+                sessions,
+                new FakeProvisioningWaiter(Result.Failure(timeout)),
                 options,
                 new SeedClock(),
                 new SeedSummaryStore(),
@@ -198,6 +198,7 @@ namespace CafeHub.UnitTests.Seeding
                 SeedConfigurationKeys.ProvisioningWorkerEnabledPath,
                 result.Error.Message,
                 StringComparison.Ordinal);
+            Assert.Empty(sessions.OpenedSlugs);
             Assert.Equal(0, sender.BranchCreations);
         }
     }

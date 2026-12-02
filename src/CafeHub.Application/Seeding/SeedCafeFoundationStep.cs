@@ -8,7 +8,6 @@ using CafeHub.Application.Staff.Queries;
 namespace CafeHub.Application.Seeding
 {
     public sealed class SeedCafeFoundationStep(
-        ISeedProvisioningWaiter waiter,
         SeedOptions options,
         SeedRunState state) : ISeedCafeStep
     {
@@ -19,15 +18,6 @@ namespace CafeHub.Application.Seeding
             SeedCafeDefinition cafe,
             CancellationToken cancellationToken)
         {
-            var ready = await waiter.WaitAsync(
-                cafe.Slug,
-                TimeSpan.FromSeconds(options.ProvisioningTimeoutSeconds),
-                cancellationToken);
-            if (ready.IsFailure)
-            {
-                return Result.Failure<SeedStepOutcome>(ready.Error!);
-            }
-
             var ensured = await EnsureCafeAsync(session, cafe, cancellationToken);
             if (ensured.IsFailure)
             {

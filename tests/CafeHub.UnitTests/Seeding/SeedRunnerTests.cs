@@ -33,6 +33,7 @@ namespace CafeHub.UnitTests.Seeding
                 steps,
                 cafeSteps ?? Array.Empty<ISeedCafeStep>(),
                 sessions ?? new FakeCafeSessionFactory(new FakeSeedSender(new FakeOnboardingStore())),
+                new FakeProvisioningWaiter(),
                 options ?? CreateOptions(),
                 clock ?? new SeedClock(),
                 summaries ?? new SeedSummaryStore(),
