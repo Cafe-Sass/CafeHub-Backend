@@ -60,6 +60,38 @@ namespace CafeHub.UnitTests.Seeding
         }
 
         [Fact]
+        public async Task GeneratedGuestNames_AreDigitFreeValidAndUniquePerCafeAcrossAllOrderPaths()
+        {
+            var names = await CaptureGuestNamesAsync();
+
+            Assert.NotEmpty(names);
+            Assert.Contains(names, entry => entry.Kind == "normal");
+            Assert.Contains(names, entry => entry.Kind == "assisted");
+            Assert.Contains(names, entry => entry.Kind == "wifi");
+
+            Assert.All(names, entry =>
+            {
+                Assert.DoesNotContain(entry.DisplayName, char.IsDigit);
+                Assert.True(Order.IsValidGuestDisplayName(entry.DisplayName), entry.DisplayName);
+            });
+
+            foreach (var cafe in names.GroupBy(entry => entry.CafeSlug))
+            {
+                Assert.Equal(14 * 15, cafe.Count());
+                Assert.Equal(cafe.Count(), cafe.Select(entry => entry.DisplayName).Distinct().Count());
+            }
+        }
+
+        [Fact]
+        public async Task GeneratedGuestNames_AreDeterministicAcrossRuns()
+        {
+            var first = await CaptureGuestNamesAsync();
+            var second = await CaptureGuestNamesAsync();
+
+            Assert.Equal(first, second);
+        }
+
+        [Fact]
         public async Task AnUnreachableOperationsState_IsReportedAsSkippedWithItsReason()
         {
             var clock = new SeedClock();
@@ -74,6 +106,20 @@ namespace CafeHub.UnitTests.Seeding
             Assert.False(string.IsNullOrWhiteSpace(result.Value.Reason));
             Assert.Contains("print connector", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("barista", result.Value.Reason, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static async Task<List<(string CafeSlug, string Kind, string DisplayName)>>
+            CaptureGuestNamesAsync()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
+
+            var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+            return fake.GuestNames;
         }
 
         private static async Task<Result<SeedStepOutcome>> ExecuteAsync(

@@ -25,6 +25,14 @@ namespace CafeHub.Application.Seeding
         private static readonly string[] MenuNames =
             ["Latte", "Iced Latte", "Club Sandwich", "Cheesecake"];
 
+        private static readonly string[] GuestDayNames =
+            ["Amber", "Birch", "Cedar", "Dune", "Ember", "Fern", "Grove",
+             "Harbor", "Iris", "Jade", "Kelp", "Lark", "Maple", "Nectar"];
+
+        private static readonly string[] GuestOrderNames =
+            ["Acorn", "Bloom", "Coral", "Daisy", "Echo", "Frost", "Glade",
+             "Hazel", "Ivory", "Juniper", "Kite", "Lotus", "Meadow", "Nova", "Orchid"];
+
         public string Name => "cafe-orders-history";
 
         public async Task<Result<SeedStepOutcome>> ExecuteAsync(
@@ -135,7 +143,7 @@ namespace CafeHub.Application.Seeding
                     var tableIndex = TableIndexFor(kind, index);
                     var table = tables.Value[tableIndex];
                     var product = products[index % products.Length];
-                    var displayName = $"Guest {cafe.Slug} d{day} o{index}";
+                    var displayName = GuestNameFor(day, index);
                     var idempotencyKey = $"seed-order-{cafe.Slug}-d{day}-o{index}";
 
                     var submitted = await SubmitAsync(
@@ -248,6 +256,9 @@ namespace CafeHub.Application.Seeding
 
             return Result.Success(changed);
         }
+
+        private static string GuestNameFor(int day, int index) =>
+            $"Guest {GuestDayNames[day]} {GuestOrderNames[index]}";
 
         private static string KindFor(SeedCafeDefinition cafe, int index)
         {
