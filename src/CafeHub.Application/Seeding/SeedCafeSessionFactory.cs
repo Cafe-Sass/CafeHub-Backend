@@ -20,6 +20,7 @@ namespace CafeHub.Application.Seeding
             CancellationToken cancellationToken)
         {
             var scope = scopeFactory.CreateScope();
+            var scopeTransferred = false;
             try
             {
                 var resolver = scope.ServiceProvider.GetRequiredService<ITenantResolver>();
@@ -72,7 +73,7 @@ namespace CafeHub.Application.Seeding
 
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-                return Result.Success<ISeedCafeSession>(new SeedCafeSession(
+                var seedSession = new SeedCafeSession(
                     scope,
                     ownerIdentity,
                     resolved.Value.TenantId,
@@ -80,12 +81,17 @@ namespace CafeHub.Application.Seeding
                     owner.Value.Id,
                     sender,
                     session,
-                    options));
+                    options);
+                scopeTransferred = true;
+
+                return Result.Success<ISeedCafeSession>(seedSession);
             }
-            catch
+            finally
             {
-                scope.Dispose();
-                throw;
+                if (!scopeTransferred)
+                {
+                    scope.Dispose();
+                }
             }
         }
 
