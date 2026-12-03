@@ -42,8 +42,8 @@ namespace CafeHub.Infrastructure.Guests
                     .Where(mute => mute.BranchId == branchId
                         && mute.DeviceId == deviceId
                         && mute.LiftedAt == null
-                        && mute.ExpiresAt > now))
-                .OrderByDescending(entry => entry.CreatedAt)
+                        && mute.ExpiresAt > now)
+                    .OrderByDescending(mute => mute.CreatedAt))
                 .FirstOrDefaultAsync(cancellationToken);
 
         public async Task<GuestMuteEntry?> FindAsync(
@@ -51,13 +51,13 @@ namespace CafeHub.Infrastructure.Guests
             Guid muteId,
             CancellationToken cancellationToken)
         {
-            var entries = Project(context.GuestMutes.AsNoTracking()).Where(entry => entry.Id == muteId);
+            var entries = context.GuestMutes.AsNoTracking().Where(mute => mute.Id == muteId);
             if (branchId is { } branch)
             {
-                entries = entries.Where(entry => entry.BranchId == branch);
+                entries = entries.Where(mute => mute.BranchId == branch);
             }
 
-            return await entries.SingleOrDefaultAsync(cancellationToken);
+            return await Project(entries).SingleOrDefaultAsync(cancellationToken);
         }
 
         public async Task<GuestMuteListPage> ListAsync(
@@ -66,28 +66,28 @@ namespace CafeHub.Infrastructure.Guests
         {
             ArgumentNullException.ThrowIfNull(request);
 
-            var entries = Project(context.GuestMutes.AsNoTracking())
-                .Where(entry => entry.BranchId == request.BranchId);
+            var entries = context.GuestMutes.AsNoTracking()
+                .Where(mute => mute.BranchId == request.BranchId);
 
             if (request.MutedByUserId is { } mutedByUserId)
             {
-                entries = entries.Where(entry => entry.MutedByUserId == mutedByUserId);
+                entries = entries.Where(mute => mute.MutedByUserId == mutedByUserId);
             }
 
             if (request.IsActive is { } isActive)
             {
                 entries = isActive
-                    ? entries.Where(entry => entry.LiftedAt == null && entry.ExpiresAt > request.Now)
-                    : entries.Where(entry => entry.LiftedAt != null || entry.ExpiresAt <= request.Now);
+                    ? entries.Where(mute => mute.LiftedAt == null && mute.ExpiresAt > request.Now)
+                    : entries.Where(mute => mute.LiftedAt != null || mute.ExpiresAt <= request.Now);
             }
 
             int? totalCount = request.IncludeTotalCount
                 ? await entries.CountAsync(cancellationToken)
                 : null;
 
-            var rows = await entries
-                .OrderByDescending(entry => entry.CreatedAt)
-                .ThenBy(entry => entry.Id)
+            var rows = await Project(entries
+                    .OrderByDescending(mute => mute.CreatedAt)
+                    .ThenBy(mute => mute.Id))
                 .Skip((request.Page - 1) * request.PageSize)
                 .Take(request.PageSize + 1)
                 .ToListAsync(cancellationToken);

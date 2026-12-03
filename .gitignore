@@ -47,6 +47,9 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+# Local runtime media written by the development seed
+/src/private/
+
 # Build results on 'Bin' directories
 **/[Bb]in/*
 # Uncomment if you have tasks that rely on *.refresh files to move binaries
@@ -428,7 +431,6 @@ FodyWeavers.xsd
 #*.lscache
 
 # CafeHub local exclusions
-/Docs/
 .idea/
 TestResults/
 coverage/

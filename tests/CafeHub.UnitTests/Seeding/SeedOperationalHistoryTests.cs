@@ -42,12 +42,30 @@ namespace CafeHub.UnitTests.Seeding
 
             Assert.NotEmpty(fake.PaymentQueries);
             Assert.All(fake.PaymentQueries, query => Assert.NotNull(query.BranchId));
+
+            Assert.NotEmpty(fake.CloseBillCommands);
+            Assert.All(
+                fake.CloseBillCommands,
+                command => Assert.True(Bill.IsValidCloseReason(command.Reason)));
         }
 
         [Fact]
         public void TheSeedUsesASupportedPrintFailureCode()
         {
             Assert.True(PrintFailureCodes.IsSupported(SeedOperationsHistoryStep.DemoPrintFailureCode));
+        }
+
+        [Theory]
+        [InlineData("Open", "InReview", true)]
+        [InlineData("Open", "Open", false)]
+        [InlineData("Approved", "InReview", false)]
+        [InlineData("Rejected", "Rejected", false)]
+        public void ARerunOnlyAdvancesRefundsThatAreStillOpen(
+            string currentStatus,
+            string target,
+            bool expected)
+        {
+            Assert.Equal(expected, SeedOperationsHistoryStep.ShouldAdvanceRefund(currentStatus, target));
         }
 
         [Fact]

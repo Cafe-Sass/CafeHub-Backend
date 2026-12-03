@@ -76,6 +76,8 @@ namespace CafeHub.UnitTests.Seeding
         public IReadOnlyList<string> OrderStatuses =>
             orders.Values.SelectMany(list => list).Select(order => order.Status).ToArray();
 
+        public List<CloseBillCommand> CloseBillCommands { get; } = [];
+
         public List<(string CafeSlug, string Kind, string DisplayName)> GuestNames { get; } = [];
 
         public List<GetPaymentsQuery> PaymentQueries { get; } = [];
@@ -531,6 +533,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<BillDetail> CloseBill(CloseBillCommand command)
         {
+            CloseBillCommands.Add(command);
             var bill = bills[CurrentCafeSlug].First(item => item.Id == command.BillId);
             if (bill.Status == nameof(BillStatus.Open))
             {
