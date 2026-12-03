@@ -137,7 +137,8 @@ namespace CafeHub.Infrastructure.Menu
 
             var roots = categories.Where(category => category.ParentId == null);
             // The page and its children use one statement. An optional separate count shares its snapshot.
-            await using var transaction = includeTotalCount
+            var ownsTransaction = includeTotalCount && context.Database.CurrentTransaction is null;
+            await using var transaction = ownsTransaction
                 ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
                 : null;
             var totalCount = includeTotalCount ? await roots.CountAsync(cancellationToken) : (int?)null;

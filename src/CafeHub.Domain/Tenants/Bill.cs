@@ -5,6 +5,7 @@ namespace CafeHub.Domain.Tenants
         public const int PublicReferenceLength = 22;
         public const int MinimumCloseReasonLength = 3;
         public const int MaximumCloseReasonLength = 256;
+        public const string AutomaticCloseReason = "Paid in full";
 
         private Bill()
         {
@@ -95,7 +96,7 @@ namespace CafeHub.Domain.Tenants
             }
 
             var trimmedReason = reason?.Trim();
-            if (trimmedReason is not null && !IsValidCloseReason(trimmedReason))
+            if (!IsValidCloseReason(trimmedReason))
             {
                 throw new ArgumentException(
                     "The close reason must be 3 to 256 characters with no control characters.",
