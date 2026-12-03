@@ -77,6 +77,21 @@ namespace CafeHub.UnitTests.Billing
             Assert.Contains(result.Errors, error => error.PropertyName == nameof(CloseBillCommand.Reason));
         }
 
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("ab")]
+        public void Close_TheDomainRefusesAReasonThatWouldBreakTheClosePairConstraint(string? reason)
+        {
+            var bill = OpenBill();
+
+            Assert.Throws<ArgumentException>(() => bill.Close(reason, UserId, Now));
+            Assert.Equal(BillStatus.Open, bill.Status);
+            Assert.Null(bill.ClosedAt);
+            Assert.Null(bill.ClosedByUserId);
+            Assert.Null(bill.CloseReason);
+        }
+
         [Fact]
         public void Close_AReasonOfThreeToTwoHundredFiftySixCharactersIsAccepted()
         {

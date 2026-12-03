@@ -268,7 +268,7 @@ namespace CafeHub.UnitTests.Billing
             var closed = Assert.Single(bills.Closed);
             Assert.Equal(BillStatus.Closed, closed.Status);
             Assert.Equal(UserId, closed.ClosedByUserId);
-            Assert.Null(closed.CloseReason);
+            Assert.Equal(Bill.AutomaticCloseReason, closed.CloseReason);
             Assert.Equal(0m, Assert.Single(bills.ClosedRemaining));
             Assert.Single(receipts.Issued);
         }

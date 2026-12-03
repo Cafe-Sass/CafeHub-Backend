@@ -24,7 +24,7 @@ namespace CafeHub.Application.Billing.Commands
                 return Result.Success();
             }
 
-            bill.Close(null, actorId, now);
+            bill.Close(Bill.AutomaticCloseReason, actorId, now);
             var closed = await billStore.SaveCloseAsync(bill, remainingAmount, actorId, cancellationToken);
             if (closed.IsFailure)
             {
