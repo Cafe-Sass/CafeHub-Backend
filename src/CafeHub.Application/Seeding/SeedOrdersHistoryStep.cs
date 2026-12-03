@@ -521,7 +521,7 @@ namespace CafeHub.Application.Seeding
             DateTimeOffset at,
             CancellationToken cancellationToken)
         {
-            var payments = await GetPaymentsAsync(session, bill.Id, cancellationToken);
+            var payments = await GetPaymentsAsync(session, bill, cancellationToken);
             if (payments.IsFailure)
             {
                 return Result.Failure<bool>(payments.Error!);
@@ -609,7 +609,7 @@ namespace CafeHub.Application.Seeding
                 return await CloseAsync(session, bill.Id, cancellationToken);
             }
 
-            var payments = await GetPaymentsAsync(session, bill.Id, cancellationToken);
+            var payments = await GetPaymentsAsync(session, bill, cancellationToken);
             if (payments.IsFailure)
             {
                 return Result.Failure<bool>(payments.Error!);
@@ -879,13 +879,14 @@ namespace CafeHub.Application.Seeding
 
         private static async Task<Result<OffsetPageResult>> GetPaymentsAsync(
             ISeedCafeSession session,
-            Guid billId,
+            BillListItem bill,
             CancellationToken cancellationToken)
         {
             var payments = await session.Sender.Send(
                 new GetPaymentsQuery
                 {
-                    BillId = billId,
+                    BranchId = bill.BranchId,
+                    BillId = bill.Id,
                     Page = 1,
                     PageSize = 100,
                 },

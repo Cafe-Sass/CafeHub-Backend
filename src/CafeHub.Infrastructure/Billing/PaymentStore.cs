@@ -34,6 +34,8 @@ namespace CafeHub.Infrastructure.Billing
             await context.LockBillAsync(bill.Id, cancellationToken);
 
             var orders = await context.Orders.AsNoTracking()
+                .Include(order => order.Items)
+                .ThenInclude(item => item.Addons)
                 .Where(order => order.BillId == billId)
                 .OrderBy(order => order.OrderNumber)
                 .ToListAsync(cancellationToken);
@@ -60,6 +62,8 @@ namespace CafeHub.Infrastructure.Billing
             await context.LockBillAsync(bill.Id, cancellationToken);
 
             var orders = await context.Orders.AsNoTracking()
+                .Include(order => order.Items)
+                .ThenInclude(item => item.Addons)
                 .Where(order => order.BillId == bill.Id)
                 .OrderBy(order => order.OrderNumber)
                 .ToListAsync(cancellationToken);
@@ -100,6 +104,8 @@ namespace CafeHub.Infrastructure.Billing
             await context.LockBillAsync(bill.Id, cancellationToken);
 
             var orders = await context.Orders.AsNoTracking()
+                .Include(order => order.Items)
+                .ThenInclude(item => item.Addons)
                 .Where(order => order.BillId == bill.Id)
                 .OrderBy(order => order.OrderNumber)
                 .ToListAsync(cancellationToken);
