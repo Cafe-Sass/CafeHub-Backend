@@ -1,3 +1,4 @@
+using System.Data;
 using CafeHub.Application.Identity;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Contracts;
@@ -70,7 +71,10 @@ namespace CafeHub.Infrastructure.Orders
                 return staleIds;
             }
 
-            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            var ownsTransaction = context.Database.CurrentTransaction is null;
+            await using var transaction = ownsTransaction
+                ? await context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
             var expiredIds = await ReadIdsAsync(expireSql, scope, now, cancellationToken);
             if (expiredIds.Count == 0)
             {
@@ -110,7 +114,11 @@ namespace CafeHub.Infrastructure.Orders
             }
 
             await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
             return expiredIds;
         }
 
@@ -121,27 +129,43 @@ namespace CafeHub.Infrastructure.Orders
             CancellationToken cancellationToken)
         {
             var connection = context.Database.GetDbConnection();
-            var command = connection.CreateCommand();
-            command.CommandText = sql;
-            command.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
-
-            var nowParameter = command.CreateParameter();
-            nowParameter.ParameterName = "now";
-            nowParameter.Value = now;
-            command.Parameters.Add(nowParameter);
-            var scopeParameter = command.CreateParameter();
-            scopeParameter.ParameterName = "scope";
-            scopeParameter.Value = scope;
-            command.Parameters.Add(scopeParameter);
-
-            var ids = new List<Guid>();
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
+            var openedHere = connection.State != ConnectionState.Open;
+            if (openedHere)
             {
-                ids.Add(reader.GetGuid(0));
+                await connection.OpenAsync(cancellationToken);
             }
 
-            return ids;
+            try
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
+
+                var nowParameter = command.CreateParameter();
+                nowParameter.ParameterName = "now";
+                nowParameter.Value = now;
+                command.Parameters.Add(nowParameter);
+                var scopeParameter = command.CreateParameter();
+                scopeParameter.ParameterName = "scope";
+                scopeParameter.Value = scope;
+                command.Parameters.Add(scopeParameter);
+
+                var ids = new List<Guid>();
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    ids.Add(reader.GetGuid(0));
+                }
+
+                return ids;
+            }
+            finally
+            {
+                if (openedHere)
+                {
+                    await connection.CloseAsync();
+                }
+            }
         }
 
         private async Task<IReadOnlyList<MissHolderCandidate>> ListHolderCandidatesAsync(
