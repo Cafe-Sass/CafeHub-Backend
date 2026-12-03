@@ -13,7 +13,8 @@ namespace CafeHub.UnitTests.Seeding
             services.AddApplication();
 
             var descriptor = Assert.Single(
-                services.Where(service => service.ServiceType == typeof(SeedRunState)));
+                services,
+                service => service.ServiceType == typeof(SeedRunState));
 
             Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
         }
