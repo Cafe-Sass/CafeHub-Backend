@@ -25,21 +25,53 @@ namespace CafeHub.UnitTests.Orders.Persistence
             var bar = Station.Create(Guid.CreateVersion7(), branch.Id, "Bar", 0, now);
             var kitchen = Station.Create(Guid.CreateVersion7(), branch.Id, "Kitchen", 1, now);
             var otherBranch = Branch.Create(Guid.CreateVersion7(), "South", BranchLifecycleStatus.Active, null, null, null, now);
+            var actorId = Guid.CreateVersion7();
+            var actor = TenantUser.Create(
+                actorId,
+                TenantUserKind.Owner,
+                "demo-owner",
+                "DEMO-OWNER",
+                "Demo Owner",
+                "owner@example.test",
+                "OWNER@EXAMPLE.TEST",
+                null,
+                "password-hash",
+                "security-stamp",
+                "concurrency-stamp",
+                now);
+            var category = MenuCategory.Create(Guid.CreateVersion7(), null, "Drinks", 0, now, actorId);
+            var size = ProductSize.Create(Guid.CreateVersion7(), "Regular", 15.00m, true, now, actorId);
+            var product = Product.Create(
+                Guid.CreateVersion7(),
+                category.Id,
+                bar.Id,
+                "Latte",
+                null,
+                null,
+                ProductKind.Drink,
+                false,
+                null,
+                0,
+                [size],
+                [],
+                [],
+                now,
+                actorId);
 
             var first = CreateOrder(Guid.CreateVersion7(), branch.Id, table.Id, 1, now.AddMinutes(-10),
             [
-                OrderItem.Create(Guid.CreateVersion7(), 1, Guid.CreateVersion7(), Guid.CreateVersion7(), bar.Id,
+                OrderItem.Create(Guid.CreateVersion7(), 1, product.Id, size.Id, bar.Id,
                     "Latte", "Regular", 15.00m, 2,
                     [OrderItemAddon.Create(Guid.CreateVersion7(), null, "Milk", 2m, now, null)], now, null),
-                OrderItem.Create(Guid.CreateVersion7(), 2, Guid.CreateVersion7(), Guid.CreateVersion7(), null,
+                OrderItem.Create(Guid.CreateVersion7(), 2, product.Id, size.Id, null,
                     "Water", "Small", 5.00m, 1, [], now, null),
             ]);
             var second = CreateOrder(Guid.CreateVersion7(), branch.Id, table.Id, 2, now.AddMinutes(-5),
             [
-                OrderItem.Create(Guid.CreateVersion7(), 1, Guid.CreateVersion7(), Guid.CreateVersion7(), kitchen.Id,
+                OrderItem.Create(Guid.CreateVersion7(), 1, product.Id, size.Id, kitchen.Id,
                     "Cake", "Slice", 8.00m, 1, [], now, null),
             ]);
-            context.AddRange(branch, otherBranch, table, bar, kitchen, first, second);
+            context.AddRange(branch, otherBranch, table, bar, kitchen, actor, category, product, first, second);
             await context.SaveChangesAsync();
 
             var store = new OrderFeedStore(context, TimeProvider.System);
