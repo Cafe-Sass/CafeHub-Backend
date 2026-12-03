@@ -86,6 +86,21 @@ namespace CafeHub.UnitTests.Seeding
 
         public IReadOnlyList<FakeBill> AllBills => bills.Values.SelectMany(list => list).ToArray();
 
+        public Guid SeedOpenBill(string cafeSlug, int tableNumber, DateTimeOffset openedAt)
+        {
+            var bill = new FakeBill
+            {
+                Id = Guid.NewGuid(),
+                BranchId = branchIds[cafeSlug],
+                TableNumber = tableNumber,
+                Status = nameof(BillStatus.Open),
+                PublicReference = Reference("BILL"),
+                OpenedAt = openedAt,
+            };
+            bills[cafeSlug].Add(bill);
+            return bill.Id;
+        }
+
         public Task<TResponse> Send<TResponse>(
             IRequest<TResponse> request,
             CancellationToken cancellationToken = default)
@@ -357,6 +372,7 @@ namespace CafeHub.UnitTests.Seeding
         {
             var items = bills[CurrentCafeSlug]
                 .Where(bill => query.TableId is null || bill.TableNumber == TableNumber(query.TableId.Value))
+                .Where(bill => query.Status is null || bill.Status == query.Status.ToString())
                 .Select(bill => new BillListItem(
                     bill.Id,
                     bill.BranchId,

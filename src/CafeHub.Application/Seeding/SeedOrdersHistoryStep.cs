@@ -1,3 +1,4 @@
+using System.Globalization;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Billing.Commands;
 using CafeHub.Application.Billing.DTOs;
@@ -144,7 +145,8 @@ namespace CafeHub.Application.Seeding
                     var table = tables.Value[tableIndex];
                     var product = products[index % products.Length];
                     var displayName = GuestNameFor(day, index);
-                    var idempotencyKey = $"seed-order-{cafe.Slug}-d{day}-o{index}";
+                    var keyDate = date.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                    var idempotencyKey = $"seed-order-{cafe.Slug}-{keyDate}-o{index}";
 
                     var submitted = await SubmitAsync(
                         session,
@@ -241,6 +243,38 @@ namespace CafeHub.Application.Seeding
                         session,
                         bill.Value,
                         TargetFor(day, tableIndex),
+                        day,
+                        history,
+                        clock.GetUtcNow(),
+                        cancellationToken);
+                    if (settled.IsFailure)
+                    {
+                        return Result.Failure<bool>(settled.Error!);
+                    }
+
+                    changed |= settled.Value;
+                }
+
+                var branchBills = await FindOpenBranchBillsAsync(
+                    session,
+                    mainBranch.Id,
+                    cancellationToken);
+                if (branchBills.IsFailure)
+                {
+                    return Result.Failure<bool>(branchBills.Error!);
+                }
+
+                foreach (var branchBill in branchBills.Value)
+                {
+                    if (history.GuestBillReference is null)
+                    {
+                        history.GuestBillReference = branchBill.PublicReference;
+                    }
+
+                    var settled = await SettleAsync(
+                        session,
+                        branchBill,
+                        SettlementTarget.Cash,
                         day,
                         history,
                         clock.GetUtcNow(),
@@ -508,8 +542,39 @@ namespace CafeHub.Application.Seeding
                 return Result.Failure<BillListItem?>(bills.Error!);
             }
 
-            return Result.Success<BillListItem?>(bills.Value.Items.FirstOrDefault(
-                item => item.OpenedAt.UtcDateTime.Date == date.UtcDateTime.Date));
+            // Reuse an open bill only once its own day has been reached; the last day may stay open.
+            // This settles a carried-over bill instead of skipping the later day's target, and stays
+            // idempotent on a re-run because a future-dated open bill is never pulled backwards.
+            return Result.Success<BillListItem?>(
+                bills.Value.Items.FirstOrDefault(
+                    item => item.Status == nameof(BillStatus.Open)
+                        && item.OpenedAt.UtcDateTime.Date <= date.UtcDateTime.Date)
+                ?? bills.Value.Items.FirstOrDefault(
+                    item => item.OpenedAt.UtcDateTime.Date == date.UtcDateTime.Date));
+        }
+
+        private static async Task<Result<IReadOnlyList<BillListItem>>> FindOpenBranchBillsAsync(
+            ISeedCafeSession session,
+            Guid branchId,
+            CancellationToken cancellationToken)
+        {
+            var bills = await session.Sender.Send(
+                new GetBillsQuery
+                {
+                    BranchId = branchId,
+                    Status = BillStatus.Open,
+                    Page = 1,
+                    PageSize = 50,
+                },
+                cancellationToken);
+            if (bills.IsFailure)
+            {
+                return Result.Failure<IReadOnlyList<BillListItem>>(bills.Error!);
+            }
+
+            // A missing table id marks a branch or WiFi bill, which the table loop never reaches.
+            return Result.Success<IReadOnlyList<BillListItem>>(
+                bills.Value.Items.Where(item => item.TableNumber is null).ToArray());
         }
 
         private static async Task<Result<bool>> SettleAsync(
@@ -576,7 +641,7 @@ namespace CafeHub.Application.Seeding
                 {
                     BillId = bill.Id,
                     Amount = bill.RemainingAmount,
-                    IdempotencyKey = $"seed-cash-{bill.Id:N}-{day}",
+                    IdempotencyKey = $"seed-cash-{bill.Id:N}-{bill.OpenedAt.UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
                 },
                 cancellationToken);
             if (cash.IsFailure)
@@ -687,7 +752,7 @@ namespace CafeHub.Application.Seeding
                     {
                         BillId = bill.Id,
                         Amount = half,
-                        IdempotencyKey = $"seed-cash-{bill.Id:N}-{day}",
+                        IdempotencyKey = $"seed-cash-{bill.Id:N}-{bill.OpenedAt.UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
                     },
                     cancellationToken);
                 if (cash.IsFailure)
@@ -823,7 +888,7 @@ namespace CafeHub.Application.Seeding
                     ClaimedAmount = amount,
                     Note = "Demo InstaPay proof.",
                     Content = SeedMedia.CreatePngStream(),
-                    IdempotencyKey = $"seed-proof-{bill.Id:N}-{day}",
+                    IdempotencyKey = $"seed-proof-{bill.Id:N}-{bill.OpenedAt.UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}",
                 },
                 cancellationToken);
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Attendance.Commands;
 using CafeHub.Application.Attendance.DTOs;
@@ -573,16 +574,17 @@ namespace CafeHub.Application.Seeding
                 }
 
                 var events = new List<AttendanceDeviceEventInput>();
+                var eventDate = dayStart.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
                 foreach (var person in mapped)
                 {
                     events.Add(new AttendanceDeviceEventInput(
-                        $"seed-att-{cafe.Slug}-{day}-{person.Code}-in",
+                        $"seed-att-{cafe.Slug}-{eventDate}-{person.Code}-in",
                         person.Code,
                         dayStart.AddHours(9),
                         "In"));
                     events.Add(new AttendanceDeviceEventInput(
-                        $"seed-att-{cafe.Slug}-{day}-{person.Code}-out",
+                        $"seed-att-{cafe.Slug}-{eventDate}-{person.Code}-out",
                         person.Code,
                         dayStart.AddHours(17),
                         "Out"));

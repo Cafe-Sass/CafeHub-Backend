@@ -29,6 +29,9 @@ namespace CafeHub.UnitTests.Seeding
             Assert.NotEmpty(closed);
             Assert.All(closed, bill => Assert.Equal(bill.Total, bill.Paid));
             Assert.Equal(closed.Length, fake.ReceiptsCreated);
+            Assert.DoesNotContain(
+                fake.AllBills,
+                bill => bill.TableNumber is null && bill.Status == nameof(BillStatus.Open));
 
             Assert.All(state.Cafes, cafe =>
             {
@@ -86,6 +89,54 @@ namespace CafeHub.UnitTests.Seeding
             Assert.Equal(
                 counts,
                 (fake.OrdersCreated, fake.BillsCreated, fake.PaymentsCreated, fake.ReceiptsCreated));
+        }
+
+        [Fact]
+        public async Task AnOpenBillFromAnEarlierDayIsSettledOnTheCurrentDay()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
+            var openedAt = new DateTimeOffset(2026, 11, 18, 10, 0, 0, TimeSpan.Zero);
+            var seededId = fake.SeedOpenBill(SeedDemoData.NagmaSlug, 1, openedAt);
+
+            using (clock.BeginScope(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero)))
+            {
+                var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+                Assert.True(result.IsSuccess, result.Error?.Message);
+            }
+
+            var bill = fake.AllBills.Single(item => item.Id == seededId);
+            Assert.Equal(nameof(BillStatus.Closed), bill.Status);
+            Assert.Equal(new DateTimeOffset(2026, 11, 18, 10, 0, 0, TimeSpan.Zero), bill.ClosedAt);
+        }
+
+        [Fact]
+        public async Task ALaterCalendarDayCreatesANewOrderHistoryWindow()
+        {
+            var clock = new SeedClock();
+            var state = CreateState();
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOrdersHistoryStep(state, clock);
+
+            using (clock.BeginScope(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero)))
+            {
+                var first = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+                Assert.True(first.IsSuccess, first.Error?.Message);
+            }
+
+            var firstCount = fake.OrdersCreated;
+            Assert.True(firstCount > 0);
+
+            using (clock.BeginScope(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero)))
+            {
+                var second = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+                Assert.True(second.IsSuccess, second.Error?.Message);
+            }
+
+            // The next calendar day adds one new day of orders for each demo cafe; older days stay deduplicated.
+            Assert.Equal(firstCount + (15 * SeedDemoData.Cafes.Count), fake.OrdersCreated);
         }
 
         [Fact]
