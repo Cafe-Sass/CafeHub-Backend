@@ -36,6 +36,34 @@ namespace CafeHub.UnitTests.Seeding
                 Assert.False(string.IsNullOrWhiteSpace(cafe.History.GuestOrderReference));
                 Assert.False(string.IsNullOrWhiteSpace(cafe.History.GuestBillReference));
             });
+
+            Assert.NotEmpty(fake.PaymentQueries);
+            Assert.All(fake.PaymentQueries, query => Assert.NotNull(query.BranchId));
+        }
+
+        [Fact]
+        public void TheSeedUsesASupportedPrintFailureCode()
+        {
+            Assert.True(PrintFailureCodes.IsSupported(SeedOperationsHistoryStep.DemoPrintFailureCode));
+        }
+
+        [Fact]
+        public async Task TheDemoMuteTargetsTheMostRecentRejectedOrder()
+        {
+            var clock = new SeedClock();
+            var state = new SeedRunState();
+            var nagma = state.GetOrAddCafe(SeedDemoData.NagmaSlug, SeedDemoData.NagmaName);
+            var older = Guid.NewGuid();
+            var newer = Guid.NewGuid();
+            nagma.History.RejectedOrders.Add(new SeedHistoryOrderRef(older, clock.GetUtcNow().AddDays(-14)));
+            nagma.History.RejectedOrders.Add(new SeedHistoryOrderRef(newer, clock.GetUtcNow()));
+            var fake = new FakeHistorySender(clock);
+            var step = new SeedOperationsHistoryStep(state, clock);
+
+            var result = await ExecuteAsync(step, new FakeHistorySessionFactory(fake));
+
+            Assert.True(result.IsSuccess, result.Error?.Message);
+            Assert.Equal([newer], fake.MutedOrderIds);
         }
 
         [Fact]

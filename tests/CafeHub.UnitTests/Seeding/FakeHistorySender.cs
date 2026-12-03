@@ -7,6 +7,7 @@ using CafeHub.Application.Billing.DTOs;
 using CafeHub.Application.Billing.Queries;
 using CafeHub.Application.Branches.DTOs;
 using CafeHub.Application.Branches.Queries;
+using CafeHub.Application.Guests.Commands;
 using CafeHub.Application.Guests.Queries;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Commands;
@@ -77,6 +78,10 @@ namespace CafeHub.UnitTests.Seeding
 
         public List<(string CafeSlug, string Kind, string DisplayName)> GuestNames { get; } = [];
 
+        public List<GetPaymentsQuery> PaymentQueries { get; } = [];
+
+        public List<Guid> MutedOrderIds { get; } = [];
+
         public List<(Guid? BranchId, Guid? OrderId)> ExpiryScopes { get; } = [];
 
         public IReadOnlyList<FakeBill> AllBills => bills.Values.SelectMany(list => list).ToArray();
@@ -115,6 +120,7 @@ namespace CafeHub.UnitTests.Seeding
                     Array.Empty<CafeHub.Application.Guests.DTOs.GuestMuteListItem>(),
                     query.Page,
                     query.PageSize),
+                MuteGuestDeviceCommand command => MuteGuest(command),
                 ListPrintConnectorsQuery => Result.Success<
                     IReadOnlyList<CafeHub.Application.Printing.DTOs.PrintConnectorResponse>>([]),
                 GetAttendanceHistoryQuery query => Page(
@@ -377,6 +383,7 @@ namespace CafeHub.UnitTests.Seeding
 
         private Result<OffsetPage<PaymentListItem>> GetPayments(GetPaymentsQuery query)
         {
+            PaymentQueries.Add(query);
             var items = payments.Values
                 .Where(payment => payment.BillId == query.BillId)
                 .Select(payment => new PaymentListItem(
@@ -392,6 +399,23 @@ namespace CafeHub.UnitTests.Seeding
                 .ToArray();
 
             return Result.Success(OffsetPage<PaymentListItem>.Create(items, 1, 100, items.Length));
+        }
+
+        private Result<CafeHub.Application.Guests.DTOs.GuestMuteResult> MuteGuest(
+            MuteGuestDeviceCommand command)
+        {
+            MutedOrderIds.Add(command.OrderId);
+            var now = clock.GetUtcNow();
+
+            return Result.Success(new CafeHub.Application.Guests.DTOs.GuestMuteResult(
+                Guid.NewGuid(),
+                command.OrderId,
+                1,
+                command.Reason,
+                now,
+                now.AddHours(command.ExpiryHours ?? GuestMute.DefaultExpiryHours),
+                null,
+                Guid.NewGuid()));
         }
 
         private Result<ConfirmCashPaymentResult> ConfirmCash(ConfirmCashPaymentCommand command)

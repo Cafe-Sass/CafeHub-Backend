@@ -118,6 +118,8 @@ namespace CafeHub.UnitTests.Seeding
                 logger.Messages,
                 message => message.Contains("Password", StringComparison.Ordinal)
                     || message.Contains("Host=", StringComparison.Ordinal));
+            var logged = Assert.Single(logger.Exceptions);
+            Assert.IsType<InvalidOperationException>(logged);
         }
 
         [Fact]
@@ -251,6 +253,8 @@ namespace CafeHub.UnitTests.Seeding
         {
             public List<string> Messages { get; } = [];
 
+            public List<Exception?> Exceptions { get; } = [];
+
             public IDisposable? BeginScope<TState>(TState state)
                 where TState : notnull => null;
 
@@ -261,8 +265,11 @@ namespace CafeHub.UnitTests.Seeding
                 EventId eventId,
                 TState state,
                 Exception? exception,
-                Func<TState, Exception?, string> formatter) =>
+                Func<TState, Exception?, string> formatter)
+            {
                 Messages.Add(formatter(state, exception));
+                Exceptions.Add(exception);
+            }
         }
     }
 }

@@ -23,6 +23,7 @@ namespace CafeHub.Application.Seeding
         SeedClock clock) : ISeedCafeStep
     {
         private const int HistoryDays = 14;
+        internal const string DemoPrintFailureCode = PrintFailureCodes.PaperOut;
 
         public string Name => "cafe-operations-history";
 
@@ -211,7 +212,7 @@ namespace CafeHub.Application.Seeding
             SeedClock clock,
             CancellationToken cancellationToken)
         {
-            var rejected = history.RejectedOrders.FirstOrDefault();
+            var rejected = history.RejectedOrders.LastOrDefault();
             if (rejected is null)
             {
                 return Result.Success(false);
@@ -335,7 +336,7 @@ namespace CafeHub.Application.Seeding
                 else if (failureCount > 0)
                 {
                     var reported = await session.Sender.Send(
-                        new ReportPrintJobFailedCommand(claimed.Value.Id, branchId, "DEMO_FAIL"),
+                        new ReportPrintJobFailedCommand(claimed.Value.Id, branchId, DemoPrintFailureCode),
                         cancellationToken);
                     if (reported.IsFailure)
                     {

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using CafeHub.Application.Abstractions.Correlation;
 using CafeHub.Application.Abstractions.Results;
 using Microsoft.Extensions.Logging;
 
@@ -12,7 +14,8 @@ namespace CafeHub.Application.Seeding
         SeedClock clock,
         SeedSummaryStore summaries,
         SeedRunState state,
-        ILogger<SeedRunner> logger)
+        ILogger<SeedRunner> logger,
+        ICorrelationIdAccessor? correlationIds = null)
     {
         public async Task<Result<SeedRunResponse>> RunAsync(
             string environmentName,
@@ -32,9 +35,11 @@ namespace CafeHub.Application.Seeding
 
             var stepReports = new List<SeedStepReport>();
 
+            var operationSequence = 0;
             foreach (var step in steps)
             {
-                var executed = await ExecuteStepAsync(step, cancellationToken);
+                operationSequence++;
+                var executed = await ExecuteStepAsync(step, operationSequence, cancellationToken);
                 if (executed.IsFailure)
                 {
                     return Result.Failure<SeedRunResponse>(executed.Error!);
@@ -72,19 +77,27 @@ namespace CafeHub.Application.Seeding
                     await session.BeginTransactionAsync(cancellationToken);
 
                     var runningStep = cafeStepsToRun[0].Name;
+                    var runningSequence = 0;
                     try
                     {
+                        var stepSequence = 0;
                         foreach (var step in cafeStepsToRun)
                         {
+                            stepSequence++;
                             runningStep = step.Name;
+                            runningSequence = stepSequence;
                             var executed = await step.ExecuteAsync(session, cafe, cancellationToken);
                             if (executed.IsFailure)
                             {
                                 await session.RollbackAsync(cancellationToken);
                                 logger.LogError(
-                                    "Seed step {Step} failed for {Cafe}; its tenant data was rolled back and later cafes were not run.",
+                                    "Seed step {Step} failed for {Cafe} at sequence {Sequence} with {ErrorCode}; its tenant data was rolled back and later cafes were not run. TraceId {TraceId} CorrelationId {CorrelationId}.",
                                     step.Name,
-                                    cafe.Slug);
+                                    cafe.Slug,
+                                    runningSequence,
+                                    executed.Error!.Code,
+                                    Activity.Current?.TraceId,
+                                    correlationIds?.CorrelationId);
 
                                 return Result.Failure<SeedRunResponse>(
                                     CafesStepFailed(cafe, step.Name, executed.Error!));
@@ -112,10 +125,13 @@ namespace CafeHub.Application.Seeding
                     {
                         await RollbackQuietlyAsync(session);
                         logger.LogError(
-                            "Seed step {Step} failed unexpectedly for {Cafe} ({ExceptionType}).",
+                            exception,
+                            "Seed step {Step} failed unexpectedly for {Cafe} at sequence {Sequence}. TraceId {TraceId} CorrelationId {CorrelationId}.",
                             runningStep,
                             cafe.Slug,
-                            exception.GetType().Name);
+                            runningSequence,
+                            Activity.Current?.TraceId,
+                            correlationIds?.CorrelationId);
 
                         return Result.Failure<SeedRunResponse>(
                             SeedErrors.StepFailed(runningStep, "An unexpected error occurred."));
@@ -166,6 +182,7 @@ namespace CafeHub.Application.Seeding
 
         private async Task<Result<SeedStepOutcome>> ExecuteStepAsync(
             ISeedStep step,
+            int sequence,
             CancellationToken cancellationToken)
         {
             try
@@ -174,8 +191,12 @@ namespace CafeHub.Application.Seeding
                 if (result.IsFailure)
                 {
                     logger.LogError(
-                        "Seed step {Step} failed; later steps were not run.",
-                        step.Name);
+                        "Seed step {Step} failed at sequence {Sequence} with {ErrorCode}; later steps were not run. TraceId {TraceId} CorrelationId {CorrelationId}.",
+                        step.Name,
+                        sequence,
+                        result.Error!.Code,
+                        Activity.Current?.TraceId,
+                        correlationIds?.CorrelationId);
 
                     return Result.Failure<SeedStepOutcome>(
                         SeedErrors.StepFailed(step.Name, result.Error!.Message));
@@ -195,9 +216,12 @@ namespace CafeHub.Application.Seeding
             catch (Exception exception)
             {
                 logger.LogError(
-                    "Seed step {Step} failed unexpectedly ({ExceptionType}).",
+                    exception,
+                    "Seed step {Step} failed unexpectedly at sequence {Sequence}. TraceId {TraceId} CorrelationId {CorrelationId}.",
                     step.Name,
-                    exception.GetType().Name);
+                    sequence,
+                    Activity.Current?.TraceId,
+                    correlationIds?.CorrelationId);
 
                 return Result.Failure<SeedStepOutcome>(
                     SeedErrors.StepFailed(step.Name, "An unexpected error occurred."));
@@ -213,8 +237,10 @@ namespace CafeHub.Application.Seeding
             catch (Exception exception)
             {
                 logger.LogError(
-                    "The seed could not roll back the transaction ({ExceptionType}).",
-                    exception.GetType().Name);
+                    exception,
+                    "The seed could not roll back the transaction. TraceId {TraceId} CorrelationId {CorrelationId}.",
+                    Activity.Current?.TraceId,
+                    correlationIds?.CorrelationId);
             }
         }
 
