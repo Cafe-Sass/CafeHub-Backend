@@ -30,7 +30,7 @@ namespace CafeHub.Application
             services.AddSingleton(MasterMigrationOptionsBinder.Bind(configuration));
             services.AddScoped<IMasterMigrationApplier, MasterMigrationApplier>();
             services.AddSingleton<SeedSummaryStore>();
-            services.AddSingleton<SeedRunState>();
+            services.AddScoped<SeedRunState>();
             services.AddSingleton<SeedTenantSession>();
             services.AddScoped<SeedRunner>();
             services.AddScoped<SeedTenantSchemaGuard>();

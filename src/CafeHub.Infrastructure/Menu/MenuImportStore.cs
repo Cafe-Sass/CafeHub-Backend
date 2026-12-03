@@ -26,7 +26,8 @@ namespace CafeHub.Infrastructure.Menu
             int page, int pageSize, bool includeTotalCount, CancellationToken cancellationToken)
         {
             var sessions = context.MenuImportSessions.AsNoTracking();
-            await using var transaction = includeTotalCount
+            var ownsTransaction = includeTotalCount && context.Database.CurrentTransaction is null;
+            await using var transaction = ownsTransaction
                 ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
                 : null;
             var totalCount = includeTotalCount ? await sessions.CountAsync(cancellationToken) : (int?)null;

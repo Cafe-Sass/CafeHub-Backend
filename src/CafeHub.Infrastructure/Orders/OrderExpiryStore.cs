@@ -86,6 +86,16 @@ namespace CafeHub.Infrastructure.Orders
                 .Where(order => expiredIds.Contains(order.Id))
                 .Select(order => new { order.Id, order.BranchId })
                 .ToListAsync(cancellationToken);
+            if (expiredOrders.Count == 0)
+            {
+                if (transaction is not null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+
+                return expiredIds;
+            }
+
             var itemStations = await context.OrderItems
                 .AsNoTracking()
                 .Where(item => expiredIds.Contains(item.OrderId))
