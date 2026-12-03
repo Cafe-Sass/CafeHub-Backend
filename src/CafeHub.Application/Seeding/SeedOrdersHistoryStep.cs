@@ -928,7 +928,7 @@ namespace CafeHub.Application.Seeding
             CancellationToken cancellationToken)
         {
             var closed = await session.Sender.Send(
-                new CloseBillCommand { BillId = billId },
+                new CloseBillCommand { BillId = billId, Reason = Bill.AutomaticCloseReason },
                 cancellationToken);
             if (closed.IsFailure)
             {

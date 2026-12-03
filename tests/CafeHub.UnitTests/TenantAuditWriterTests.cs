@@ -170,6 +170,35 @@ namespace CafeHub.UnitTests
         }
 
         [Fact]
+        public async Task WriteAsync_CapturesRefundRequestStatusAndAssignmentSnapshots()
+        {
+            var (writer, context) = CreateWriter();
+            using (context)
+            {
+                var result = await writer.WriteAsync(new TenantAuditEntry
+                {
+                    Action = "refund_requests.status_changed.succeeded",
+                    TargetType = "refund_requests",
+                    TargetId = Guid.NewGuid(),
+                    Changes = TenantAuditChanges.Update(
+                    [
+                        new TenantAuditChanges.FieldChange("status", "Open", "InReview"),
+                        new TenantAuditChanges.FieldChange(
+                            "assigned_user_id",
+                            null,
+                            Guid.NewGuid().ToString("D")),
+                    ]),
+                }, CancellationToken.None);
+
+                Assert.True(result.IsSuccess, result.Error?.Message);
+                var record = Assert.Single(context.ChangeTracker.Entries<TenantAuditRecord>()).Entity;
+                using var after = JsonDocument.Parse(record.AfterState!);
+                Assert.Equal("InReview", after.RootElement.GetProperty("status").GetString());
+                Assert.True(after.RootElement.TryGetProperty("assigned_user_id", out _));
+            }
+        }
+
+        [Fact]
         public async Task WriteAsync_InvalidDuplicateSnapshotFields_ReturnsFailureWithoutAddingRecord()
         {
             var (writer, context) = CreateWriter();

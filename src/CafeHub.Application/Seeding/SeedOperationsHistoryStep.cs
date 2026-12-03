@@ -157,8 +157,7 @@ namespace CafeHub.Application.Seeding
                 }
 
                 var target = targets[index];
-                if (string.Equals(submitted.Value.Status, target, StringComparison.Ordinal)
-                    || target == "Open")
+                if (!ShouldAdvanceRefund(submitted.Value.Status, target))
                 {
                     continue;
                 }
@@ -205,6 +204,10 @@ namespace CafeHub.Application.Seeding
 
             return Result.Success(changed);
         }
+
+        internal static bool ShouldAdvanceRefund(string currentStatus, string target) =>
+            !string.Equals(target, "Open", StringComparison.Ordinal)
+            && string.Equals(currentStatus, "Open", StringComparison.Ordinal);
 
         private static async Task<Result<bool>> EnsureMuteAsync(
             ISeedCafeSession session,
@@ -283,17 +286,24 @@ namespace CafeHub.Application.Seeding
                 return Result.Failure<OperationsOutcome>((succeeded.IsFailure ? succeeded : failed).Error!);
             }
 
-            if (succeeded.Value.Count > 0 && failed.Value.Count > 0)
-            {
-                return Result.Success(new OperationsOutcome(false, null));
-            }
-
             var queued = await session.Sender.Send(
                 new ListPrintJobsQuery(branchId, "Queued", null, null),
                 cancellationToken);
             if (queued.IsFailure)
             {
                 return Result.Failure<OperationsOutcome>(queued.Error!);
+            }
+
+            // A failed report is retried until MaxAttempts, so a queued job that
+            // already carries the demo failure code counts as the demo failure.
+            var hasDemoFailure = failed.Value.Count > 0
+                || queued.Value.Any(job => string.Equals(
+                    job.LastErrorCode,
+                    DemoPrintFailureCode,
+                    StringComparison.Ordinal));
+            if (succeeded.Value.Count > 0 && hasDemoFailure)
+            {
+                return Result.Success(new OperationsOutcome(false, null));
             }
 
             if (queued.Value.Count == 0)
@@ -307,7 +317,11 @@ namespace CafeHub.Application.Seeding
             var successCount = succeeded.Value.Count == 0 ? 3 : 0;
             var failureCount = failed.Value.Count == 0 ? 2 : 0;
 
-            foreach (var job in queued.Value.Take(successCount + failureCount).ToArray())
+            var claimable = queued.Value
+                .Where(job => !string.Equals(job.LastErrorCode, DemoPrintFailureCode, StringComparison.Ordinal))
+                .Take(successCount + failureCount)
+                .ToArray();
+            foreach (var job in claimable)
             {
                 var claimed = await session.Sender.Send(
                     new ClaimPrintJobCommand(connector.Id, branchId),
