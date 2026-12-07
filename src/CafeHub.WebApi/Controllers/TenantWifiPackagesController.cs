@@ -56,6 +56,7 @@ namespace CafeHub.WebApi.Controllers
         [TenantAuthorize(TenantPermissions.WifiManage)]
         [ProducesResponseType<WifiPackageResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<WifiPackageResponse>> Create(
+            [FromRoute] string slug,
             [FromBody] CreateWifiPackageRequest request,
             CancellationToken cancellationToken)
         {
@@ -71,7 +72,7 @@ namespace CafeHub.WebApi.Controllers
                 cancellationToken);
 
             return result.IsSuccess
-                ? CreatedAtAction(nameof(Get), new { packageId = result.Value.Id }, result.Value)
+                ? CreatedAtAction(nameof(Get), new { slug, packageId = result.Value.Id }, result.Value)
                 : result.ToProblemResult(HttpContext, correlationIdAccessor);
         }
 
