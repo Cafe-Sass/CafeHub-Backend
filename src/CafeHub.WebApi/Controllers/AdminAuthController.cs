@@ -54,6 +54,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost("logout")]
         [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> Logout([FromBody] LogoutAdminCommand command, CancellationToken cancellationToken)
         {
             var result = await sender.Send(command, cancellationToken);

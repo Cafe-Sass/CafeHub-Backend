@@ -57,6 +57,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost("void")]
         [TenantAuthorize(TenantPermissions.WifiManage)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> Void(
             Guid packageId,
             [FromBody] VoidWifiVoucherRequest request,
