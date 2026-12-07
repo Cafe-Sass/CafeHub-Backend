@@ -19,6 +19,11 @@ RUN dotnet publish src/CafeHub.WebApi/CafeHub.WebApi.csproj \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
+ARG VCS_REF=unknown
+ARG VCS_URL=https://github.com/Cafe-Sass/CafeHub-Backend
+LABEL org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.source="${VCS_URL}"
+
 WORKDIR /app
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
