@@ -279,6 +279,7 @@ namespace CafeHub.WebApi
                 options.AddDocumentTransformer(new ProblemDetailsDocumentTransformer());
                 options.AddDocumentTransformer(bearerSecurityTransformer);
                 options.AddOperationTransformer(bearerSecurityTransformer);
+                options.AddOperationTransformer(new RequiredQueryParameterTransformer());
             });
 
             return services;
