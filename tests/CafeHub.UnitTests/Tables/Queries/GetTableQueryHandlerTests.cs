@@ -14,6 +14,7 @@ namespace CafeHub.UnitTests.Tables.Queries
         private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         private static readonly Guid ActorId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         private static readonly Guid BranchId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        private static readonly Guid OtherBranchId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         private static readonly Guid TableId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
 
         private readonly FakeTableStore store = new();
@@ -30,7 +31,7 @@ namespace CafeHub.UnitTests.Tables.Queries
             access.AccountAccess = new TenantAccountAccess(true, null, true) { BranchId = BranchId };
             var handler = new GetTableQueryHandler(store, access);
 
-            var result = await handler.Handle(new GetTableQuery(TableId), default);
+            var result = await handler.Handle(new GetTableQuery(TableId, BranchId), default);
 
             Assert.True(result.IsSuccess);
             Assert.Equal(TableId, result.Value.Id);
@@ -42,13 +43,13 @@ namespace CafeHub.UnitTests.Tables.Queries
         [Fact]
         public async Task Get_ForAnotherBranchReturnsUniformNotFound()
         {
-            access.AccountAccess = new TenantAccountAccess(true, null, true) { BranchId = Guid.NewGuid() };
+            access.AccountAccess = new(false, null, false);
             var handler = new GetTableQueryHandler(store, access);
 
-            var result = await handler.Handle(new GetTableQuery(TableId), default);
+            var result = await handler.Handle(new GetTableQuery(TableId, OtherBranchId), default);
 
             Assert.Equal(TablesErrors.NotFound(), result.Error);
-            Assert.Single(store.GetByIdRequests);
+            Assert.Equal(OtherBranchId, Assert.Single(store.GetByIdRequests).ScopeBranchId);
         }
 
         [Fact]
@@ -57,7 +58,7 @@ namespace CafeHub.UnitTests.Tables.Queries
             access.AccountAccess = new TenantAccountAccess(true, null, true) { BranchId = BranchId };
             var handler = new GetTableQueryHandler(store, access);
 
-            var result = await handler.Handle(new GetTableQuery(TableId), default);
+            var result = await handler.Handle(new GetTableQuery(TableId, BranchId), default);
 
             Assert.True(result.IsSuccess);
             Assert.Equal(BranchId, Assert.Single(store.GetByIdRequests).ScopeBranchId);
@@ -69,7 +70,7 @@ namespace CafeHub.UnitTests.Tables.Queries
             store.GetByIdResponse = null;
             var handler = new GetTableQueryHandler(store, access);
 
-            var result = await handler.Handle(new GetTableQuery(TableId), default);
+            var result = await handler.Handle(new GetTableQuery(TableId, BranchId), default);
 
             Assert.Equal(TablesErrors.NotFound(), result.Error);
         }
@@ -80,10 +81,10 @@ namespace CafeHub.UnitTests.Tables.Queries
             access.AccountAccess = new(false, null, false);
             var handler = new GetTableQueryHandler(store, access);
 
-            var result = await handler.Handle(new GetTableQuery(TableId), default);
+            var result = await handler.Handle(new GetTableQuery(TableId, BranchId), default);
 
             Assert.True(result.IsSuccess);
-            Assert.Null(Assert.Single(store.GetByIdRequests).ScopeBranchId);
+            Assert.Equal(BranchId, Assert.Single(store.GetByIdRequests).ScopeBranchId);
         }
 
         private static TableResponse TableResponse(Guid id, int number, BranchTableStatus status) =>

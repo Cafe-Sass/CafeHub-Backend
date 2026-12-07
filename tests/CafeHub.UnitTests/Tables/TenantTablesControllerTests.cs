@@ -325,9 +325,10 @@ namespace CafeHub.UnitTests.Tables
             var response = CreateTableResponse();
             var sender = new RecordingSender { Response = Result.Success(response) };
             var controller = CreateController(sender, StaffUser(), StaffWithManagePermissions());
+            var branchId = Guid.NewGuid();
             var tableId = Guid.NewGuid();
 
-            var actionResult = await controller.Get("fixture-cafe", Guid.NewGuid(), tableId, CancellationToken.None);
+            var actionResult = await controller.Get("fixture-cafe", branchId, tableId, CancellationToken.None);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
             var returnedTable = Assert.IsType<TableResponse>(okResult.Value);

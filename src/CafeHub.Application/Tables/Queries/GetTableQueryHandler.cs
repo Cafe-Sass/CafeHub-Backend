@@ -28,7 +28,13 @@ namespace CafeHub.Application.Tables.Queries
                 return Result.Failure<TableResponse>(scope.Error!);
             }
 
-            var table = await tableStore.GetByIdAsync(query.TableId, scope.Value, cancellationToken);
+            if (scope.Value is { } scopeBranchId && scopeBranchId != query.BranchId)
+            {
+                return Result.Failure<TableResponse>(TablesErrors.NotFound());
+            }
+
+            var branchId = scope.Value ?? query.BranchId;
+            var table = await tableStore.GetByIdAsync(query.TableId, branchId, cancellationToken);
             return table is null
                 ? Result.Failure<TableResponse>(TablesErrors.NotFound())
                 : Result.Success(table);

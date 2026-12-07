@@ -143,7 +143,7 @@ namespace CafeHub.WebApi.Controllers
             [FromRoute] Guid tableId,
             CancellationToken cancellationToken)
         {
-            var result = await sender.Send(new GetTableQuery(tableId), cancellationToken);
+            var result = await sender.Send(new GetTableQuery(tableId, branchId), cancellationToken);
 
             if (result.IsSuccess)
             {
