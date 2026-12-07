@@ -31,6 +31,8 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [AllowAnonymous]
+        [ProducesResponseType<OwnerRegistrationResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType<OwnerRegistrationResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<OwnerRegistrationResponse>> Post(
             RegisterOwnerCommand command,
             CancellationToken cancellationToken)

@@ -20,6 +20,8 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpPost("claim")]
+        [ProducesResponseType<PrintJobResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult<PrintJobResponse>> Claim(CancellationToken cancellationToken)
         {
             var connector = HttpContext.GetPrintConnector();

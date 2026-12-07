@@ -54,6 +54,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [TenantAuthorize(TenantPermissions.WifiManage)]
+        [ProducesResponseType<WifiPackageResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<WifiPackageResponse>> Create(
             [FromBody] CreateWifiPackageRequest request,
             CancellationToken cancellationToken)
