@@ -300,11 +300,29 @@ namespace CafeHub.Infrastructure.Tables
             return Result.Success(new TableBulkResult(count, fromNumber, toNumber));
         }
 
-        public Task<TableResponse?> GetByIdAsync(
+        public async Task<TableResponse?> GetByIdAsync(
             Guid tableId,
             Guid? scopeBranchId,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<TableResponse?>(null);
+            CancellationToken cancellationToken)
+        {
+            var row = await context.BranchTables
+                .AsNoTracking()
+                .Where(table => table.Id == tableId
+                    && (scopeBranchId == null || table.BranchId == scopeBranchId))
+                .Select(table => new
+                {
+                    Table = table,
+                    ConcurrencyToken = EF.Property<uint>(table, "xmin"),
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+
+            return row is null
+                ? null
+                : TableResponse.From(
+                    row.Table,
+                    row.ConcurrencyToken.ToString(CultureInfo.InvariantCulture),
+                    row.Table.QrCode);
+        }
 
         public async Task<TableListPage> ListAsync(
             TableListRequest request,

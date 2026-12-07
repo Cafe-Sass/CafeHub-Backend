@@ -132,7 +132,7 @@ namespace CafeHub.UnitTests.Tables.Queries
         public void TableId_IsRequiredForGet()
         {
             var validator = new GetTableQueryValidator();
-            var result = validator.Validate(new GetTableQuery(Guid.Empty));
+            var result = validator.Validate(new GetTableQuery(Guid.Empty, Guid.NewGuid()));
             Assert.False(result.IsValid);
         }
 
@@ -140,7 +140,7 @@ namespace CafeHub.UnitTests.Tables.Queries
         public void GetTableQuery_AcceptsAValidTableId()
         {
             var validator = new GetTableQueryValidator();
-            var result = validator.Validate(new GetTableQuery(Guid.NewGuid()));
+            var result = validator.Validate(new GetTableQuery(Guid.NewGuid(), Guid.NewGuid()));
             Assert.True(result.IsValid);
         }
     }
