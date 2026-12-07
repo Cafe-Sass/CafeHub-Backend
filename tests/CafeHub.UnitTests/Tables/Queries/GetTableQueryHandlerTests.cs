@@ -87,6 +87,18 @@ namespace CafeHub.UnitTests.Tables.Queries
             Assert.Equal(BranchId, Assert.Single(store.GetByIdRequests).ScopeBranchId);
         }
 
+        [Fact]
+        public async Task Get_WhenTheStaffBranchDiffersFromTheRouteBranchReturnsUniformNotFound()
+        {
+            access.AccountAccess = new TenantAccountAccess(true, null, true) { BranchId = OtherBranchId };
+            var handler = new GetTableQueryHandler(store, access);
+
+            var result = await handler.Handle(new GetTableQuery(TableId, BranchId), default);
+
+            Assert.Equal(TablesErrors.NotFound(), result.Error);
+            Assert.Empty(store.GetByIdRequests);
+        }
+
         private static TableResponse TableResponse(Guid id, int number, BranchTableStatus status) =>
             new()
             {

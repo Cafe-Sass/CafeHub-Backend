@@ -338,6 +338,7 @@ namespace CafeHub.UnitTests.Tables
             Assert.Equal(response.QrCode, returnedTable.QrCode);
             var query = Assert.IsType<GetTableQuery>(sender.LastRequest);
             Assert.Equal(tableId, query.TableId);
+            Assert.Equal(branchId, query.BranchId);
         }
 
         [Fact]
