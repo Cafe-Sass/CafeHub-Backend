@@ -278,6 +278,7 @@ namespace CafeHub.WebApi
             {
                 options.AddDocumentTransformer(new ProblemDetailsDocumentTransformer());
                 options.AddDocumentTransformer(bearerSecurityTransformer);
+                options.AddSchemaTransformer(new ProductItemIdSchemaTransformer());
                 options.AddOperationTransformer(bearerSecurityTransformer);
                 options.AddOperationTransformer(new RequiredQueryParameterTransformer());
                 options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
