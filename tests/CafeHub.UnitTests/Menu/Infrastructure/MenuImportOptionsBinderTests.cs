@@ -36,7 +36,7 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var problem = Assert.Single(exception.Problems);
             Assert.Contains(MenuImportConfigurationKeys.ProviderPath, problem, StringComparison.Ordinal);
-            Assert.Contains("Use 'None' or 'Fake'", problem, StringComparison.Ordinal);
+            Assert.Contains("Use 'None', 'Fake' or 'MenuExtractionApi'", problem, StringComparison.Ordinal);
         }
 
         private static IConfiguration Configuration(string provider) =>
