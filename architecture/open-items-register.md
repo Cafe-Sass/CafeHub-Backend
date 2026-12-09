@@ -33,7 +33,7 @@ Every TBD of the product requirements, with its current status and the Proposed 
 | TBD-19 | Backup retention, frequency, RPO, RTO, restoration-test cadence | Open | No default. No backup or restoration procedure is configured by the code. |
 | TBD-20 | Data retention and tamper-resistance for audit logs | Open, partial implementation | Tenant audit entries are written per sensitive action; no retention window, immutability, or tamper-resistance mechanism exists. |
 | TBD-21 | Customer review URL behaviour and the fallback when a branch has no review URL | Open | No default. A review URL is not modelled in code. |
-| TBD-22 | AI provider/model, approved data context, confidence thresholds, cost controls, failure behaviour | Open, defaults in code | `Ai:Insights:Provider=None`, `Ai:Discovery:Provider=None`, `Ai:MenuImport:Provider=None`; only the deterministic rule-based or local fake paths are reachable, and any other value stops startup. |
+| TBD-22 | AI provider/model, approved data context, confidence thresholds, cost controls, failure behaviour | Open, defaults in code | `Ai:Insights:Provider=None`, `Ai:Discovery:Provider=None`, `Ai:MenuImport:Provider=None`; menu import also accepts `Fake` or `MenuExtractionApi`. The latter reads JPG, PNG and WebP only (a PDF marks the session `Failed`), and the service's confidence and review metadata are not stored. Any other value stops startup. |
 
 ## Decisions pending (owner confirmation)
 
