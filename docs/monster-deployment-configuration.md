@@ -114,7 +114,9 @@ Run each worker in one host per environment unless the lease-based claim is the 
 | `Notifications:Worker:WorkerId` | `Notifications__Worker__WorkerId` | Optional | `<machine>-<guid>` | Worker identity recorded on a claimed attempt. | Generated when unset. | Default | No |
 | `Ai:Insights:Provider` | `Ai__Insights__Provider` | Optional | `None` | Business insight provider. Only the deterministic `None` fallback is implemented. | Any other value stops the host at startup. | `None` | No |
 | `Ai:Discovery:Provider` | `Ai__Discovery__Provider` | Optional | `None` | Product discovery provider. Only `None` (keyword fallback) is implemented. | Any other value stops the host at startup. | `None` | No |
-| `Ai:MenuImport:Provider` | `Ai__MenuImport__Provider` | Conditional | `None` | Menu import extraction. `None` returns `MenuImports.ProviderNotConfigured`; `Fake` returns deterministic local rows. | Any other value stops the host at startup. | `Fake` while running the development seed or demoing menu import; otherwise `None` | No |
+| `Ai:MenuImport:Provider` | `Ai__MenuImport__Provider` | Conditional | `None` | Menu import extraction. `None` returns `MenuImports.ProviderNotConfigured`; `Fake` returns deterministic local rows; `MenuExtractionApi` calls the Menu Extraction API. | Any other value stops the host at startup. | `MenuExtractionApi` once the service is published; `Fake` for demos; otherwise `None` | No |
+| `Ai:MenuImport:Api:BaseUrl` | `Ai__MenuImport__Api__BaseUrl` | Required when the provider is `MenuExtractionApi` | empty | Absolute `https` URL of the Menu Extraction API. | A missing or invalid value stops the host at startup. | The published service URL | No |
+| `Ai:MenuImport:Api:TimeoutSeconds` | `Ai__MenuImport__Api__TimeoutSeconds` | No | `60` | Timeout of one extraction call. | A value outside 1 to 300 stops the host at startup. | `60` | No |
 
 Print connectors and attendance devices authenticate with keys created through the API and stored in the database. They do not use host configuration.
 
@@ -175,7 +177,7 @@ The seed never runs automatically at startup. It runs only through `POST /api/v1
 | `TenantConnections:<secretReference>` | `TenantConnections__<secretReference>` | Legacy resolver is not registered; runtime tenant connections come from the registry plus `Provisioning:CredentialMasterKey`. |
 | `Seed:AllowInProduction` with any value other than an explicit temporary `true` | `Seed__AllowInProduction` | Leaving it true after seeding re-opens the Production override. Turn it off with `Seed:Enabled`. |
 | `Payments:Mock:AllowOutsideDevelopment` once a real provider is added | `Payments__Mock__AllowOutsideDevelopment` | The mock gateway must not be reachable in the final live environment. |
-| `Ai:*:Provider` values other than the implemented ones | `Ai__Insights__Provider`, `Ai__Discovery__Provider`, `Ai__MenuImport__Provider` | Unsupported values stop the host. Use `None` (or `Fake` only for demo menu import). |
+| `Ai:*:Provider` values other than the implemented ones | `Ai__Insights__Provider`, `Ai__Discovery__Provider`, `Ai__MenuImport__Provider` | Unsupported values stop the host. Use `None` (or `Fake` for demo menu import, or `MenuExtractionApi` with `Ai__MenuImport__Api__BaseUrl`). |
 | `ASPNETCORE_ENVIRONMENT` = `Development` | `ASPNETCORE_ENVIRONMENT` | Disables HTTPS enforcement and changes OpenAPI/seed behaviour; the current deployment must stay `Production`. |
 
 ## Duplicate, obsolete, and conflicting entries

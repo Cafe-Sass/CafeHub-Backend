@@ -4,5 +4,6 @@ namespace CafeHub.Infrastructure.Menu
     {
         public const string None = "None";
         public const string Fake = "Fake";
+        public const string MenuExtractionApi = "MenuExtractionApi";
     }
 }

@@ -303,15 +303,7 @@ namespace CafeHub.Infrastructure
             services.AddScoped<IProductDiscoveryProvider, NotConfiguredProductDiscoveryProvider>();
             var menuImportOptions = MenuImportOptionsBinder.Bind(configuration);
             services.AddSingleton(menuImportOptions);
-            if (string.Equals(
-                menuImportOptions.Provider, MenuImportProviders.Fake, StringComparison.OrdinalIgnoreCase))
-            {
-                services.AddScoped<IMenuExtractionProvider, FakeMenuExtractionProvider>();
-            }
-            else
-            {
-                services.AddScoped<IMenuExtractionProvider, NotConfiguredMenuExtractionProvider>();
-            }
+            MenuExtractionProviderRegistration.Register(services, menuImportOptions);
             services.AddSingleton<INotificationSender, LoggingNotificationSender>();
             services.AddScoped<ISlugAvailability, SlugAvailability>();
             services.AddSingleton<IDuplicateRegistrationDetector, DuplicateRegistrationDetector>();
