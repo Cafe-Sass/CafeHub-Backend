@@ -303,7 +303,11 @@ namespace CafeHub.UnitTests.Billing
 
             Assert.True(found.IsSuccess, found.Error?.Code);
             Assert.Equal("image/png", found.Value!.ContentType);
-            await found.Value.Content.DisposeAsync();
+            await using var returned = found.Value.Content;
+            Assert.Equal(0, returned.Position);
+            using var copy = new MemoryStream();
+            await returned.CopyToAsync(copy);
+            Assert.Equal(Png, copy.ToArray());
             Assert.False(foreign.IsSuccess);
             Assert.Equal(BillingErrors.PaymentNotFoundCode, foreign.Error!.Code);
         }

@@ -53,6 +53,7 @@ namespace CafeHub.Application.Billing.Queries
                 return Result.Failure<PaymentProofFile>(BillingErrors.PaymentNotFound());
             }
 
+            content.Position = 0;
             return Result.Success(new PaymentProofFile(
                 content,
                 MediaContentTypes.ToContentType(detected.Value)));

@@ -54,6 +54,7 @@ namespace CafeHub.Application.Refunds.Queries
                 return Result.Failure<RefundRequestAttachmentFile>(RefundRequestErrors.NotFound());
             }
 
+            content.Position = 0;
             return Result.Success(new RefundRequestAttachmentFile(
                 content,
                 MediaContentTypes.ToContentType(detected.Value)));
