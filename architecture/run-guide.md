@@ -103,6 +103,33 @@ dotnet run --project src/CafeHub.WebApi
 
 It starts and listens (launch profile `http` binds `http://localhost:5088`). Local secrets are not required for start-up; connection strings are resolved lazily when database work is actually exercised, and a missing setting then fails closed with a clear exception naming the missing key.
 
+## Container image
+
+Build from the repository root, passing the commit the image contains:
+
+```bash
+docker build \
+  --build-arg VCS_REF="$(git rev-parse --short HEAD)" \
+  --tag cafehub-api:local .
+```
+
+The Dockerfile builds with `mcr.microsoft.com/dotnet/sdk:10.0`, publishes in Release without an app host, and runs the publish output on `mcr.microsoft.com/dotnet/aspnet:10.0` as the image's non-root `app` user. Project files are copied before the source, so a source-only change reuses the restore layer.
+
+Run it with the settings as environment variables (`__` separates sections):
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e ConnectionStrings__Master="<master-connection-string>" \
+  -e Jwt__Issuer="<jwt-issuer>" \
+  -e Jwt__Audience="<jwt-audience>" \
+  -e Jwt__SigningKey="<jwt-signing-key>" \
+  -e Public__AppBaseUrl="<https-public-app-origin>" \
+  -v cafehub-media:/private/media \
+  cafehub-api:local
+```
+
+The container listens on `http://+:8080`; the image healthcheck calls `GET /health/live`, which answers without touching a dependency, and `GET /health/ready` checks the Master database. The media volume is mounted at `/private/media` because `Program.cs` derives `Media:RootPath` from the content root. No setting is baked into the image: required settings come from the environment, and a missing or weak one stops the host with the existing validation message.
+
 ## Provisioning worker
 
 The provisioning worker creates tenant databases and provisions cafes from approved onboarding requests. Run it from the host (it is a hosted service registered in `CafeHub.Infrastructure`). Run it twice with no duplicates to verify idempotency (see the final verification report for the observed result).
