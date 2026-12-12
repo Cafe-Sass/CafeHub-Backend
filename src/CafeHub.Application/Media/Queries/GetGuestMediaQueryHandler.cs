@@ -48,6 +48,7 @@ namespace CafeHub.Application.Media.Queries
                 return Result.Failure<GuestMediaFile>(GuestQrErrors.NotFound());
             }
 
+            content.Position = 0;
             return Result.Success(new GuestMediaFile(
                 content,
                 MediaContentTypes.ToContentType(detected.Value)));
