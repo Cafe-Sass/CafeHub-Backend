@@ -8,6 +8,10 @@ namespace CafeHub.Application.Orders
             Products.FirstOrDefault(product => product.Id == productId);
     }
 
+    /// <summary>
+    /// <paramref name="AssignedStationId"/> is the branch assignment (preferred routing);
+    /// <paramref name="StationId"/> is the legacy scalar kept for rows not yet migrated.
+    /// </summary>
     public sealed record OrderCatalogProduct(
         Guid Id,
         string Name,
@@ -16,7 +20,8 @@ namespace CafeHub.Application.Orders
         bool IsVisible,
         bool IsAvailableInBranch,
         IReadOnlyList<OrderCatalogSize> Sizes,
-        IReadOnlyList<OrderCatalogAddon> Addons)
+        IReadOnlyList<OrderCatalogAddon> Addons,
+        Guid? AssignedStationId = null)
     {
         public OrderCatalogSize? FindSize(Guid sizeId) =>
             Sizes.FirstOrDefault(size => size.Id == sizeId);

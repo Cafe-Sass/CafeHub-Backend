@@ -102,7 +102,7 @@ namespace CafeHub.Application.Orders
                     product.Id,
                     size.Id,
                     null,
-                    product.StationId,
+                    product.AssignedStationId ?? product.StationId,
                     product.Name,
                     size.Name,
                     null,
