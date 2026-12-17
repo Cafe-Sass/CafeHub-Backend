@@ -168,7 +168,7 @@ namespace CafeHub.Infrastructure.Menu
             string.IsNullOrWhiteSpace(search)
                 ? query
                 : query.Where(product => EF.Functions.ILike(
-                    product.Name, $"%{EscapeLike(search.Trim())}%", @"\\"));
+                    product.Name, $"%{EscapeLike(search.Trim())}%", @"\"));
 
         private async Task<IReadOnlyList<GuestMenuProductSummary>> WithPricesAsync(
             IReadOnlyList<GuestMenuProductSummary> products,
@@ -249,7 +249,7 @@ namespace CafeHub.Infrastructure.Menu
             };
         }
 
-        private static string EscapeLike(string value)
+        internal static string EscapeLike(string value)
         {
             return value
                 .Replace(@"\", @"\\")
