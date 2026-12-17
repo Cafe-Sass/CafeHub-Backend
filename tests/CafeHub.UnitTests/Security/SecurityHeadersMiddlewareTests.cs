@@ -113,6 +113,45 @@ namespace CafeHub.UnitTests.Security
             Assert.Equal(2097152, feature.MaxRequestBodySize);
         }
 
+        [Theory]
+        [InlineData("PUT", "/t/cafe-one/api/v1/cafe-profile/logo")]
+        [InlineData("POST", "/t/cafe-one/api/v1/promotions/banners")]
+        [InlineData("POST", "/t/cafe-one/api/v1/guest/bills/BILL-REF/payment-proofs")]
+        [InlineData("POST", "/t/cafe-one/api/v1/guest/bills/BILL-REF/refund-requests")]
+        [InlineData("POST", "/t/cafe-one/api/v1/menu/imports")]
+        public async Task InvokeAsync_OnUploadEndpoints_SetsTheUploadBodyLimit(string method, string path)
+        {
+            var feature = new FakeMaxRequestBodySizeFeature { IsReadOnly = false };
+            var context = CreateContext(path, feature);
+            context.Request.Method = method;
+            var options = new RequestLimitsOptions { MaxBodyBytes = 1048576, UploadMaxBodyBytes = 6291456 };
+            var middleware = new SecurityHeadersMiddleware(async ctx =>
+            {
+                await ctx.Response.StartAsync(CancellationToken.None);
+            }, new FakeHostEnvironment("Development"), options);
+
+            await middleware.InvokeAsync(context);
+
+            Assert.Equal(6291456, feature.MaxRequestBodySize);
+        }
+
+        [Fact]
+        public async Task InvokeAsync_OnANonUploadPath_KeepsTheDefaultBodyLimit()
+        {
+            var feature = new FakeMaxRequestBodySizeFeature { IsReadOnly = false };
+            var context = CreateContext("/t/cafe-one/api/v1/orders/assisted", feature);
+            context.Request.Method = "POST";
+            var options = new RequestLimitsOptions { MaxBodyBytes = 1048576, UploadMaxBodyBytes = 6291456 };
+            var middleware = new SecurityHeadersMiddleware(async ctx =>
+            {
+                await ctx.Response.StartAsync(CancellationToken.None);
+            }, new FakeHostEnvironment("Development"), options);
+
+            await middleware.InvokeAsync(context);
+
+            Assert.Equal(1048576, feature.MaxRequestBodySize);
+        }
+
         [Fact]
         public async Task InvokeAsync_LeavesReadOnlyBodySizeFeatureUntouched()
         {

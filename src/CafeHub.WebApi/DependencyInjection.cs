@@ -303,6 +303,7 @@ namespace CafeHub.WebApi
                 options.AddOperationTransformer(bearerSecurityTransformer);
                 options.AddOperationTransformer(new RequiredQueryParameterTransformer());
                 options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
+                options.AddOperationTransformer(new UploadLimitsOperationTransformer());
             });
 
             return services;

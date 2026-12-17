@@ -1,8 +1,10 @@
+using CafeHub.Application.Media;
+
 namespace CafeHub.Infrastructure.Media
 {
     public sealed class MediaOptions
     {
-        public const int DefaultMaxBytes = 5242880;
+        public const int DefaultMaxBytes = MediaUploadLimits.MaxFileBytes;
         public const int MinMaxBytes = 1024;
         public const int MaxMaxBytes = 20971520;
 
