@@ -28,7 +28,8 @@ builder.Logging.ProtectTableQrLogs();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<IdempotencyKeyActionFilter>();
-});
+})
+.AddApiSerialization();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddApplication(builder.Configuration);
