@@ -6,7 +6,7 @@ namespace CafeHub.WebApi.Security
 {
     /// <summary>
     /// Writes the agreed security response headers on every response and applies the configured maximum
-    /// request body size per request. CSP and Cache-Control are applied only to API and tenant paths; in
+    /// request body size per request, using the upload limit only on file-upload endpoints. CSP and Cache-Control are applied only to API and tenant paths; in
     /// Development the documentation routes are exempt so Swagger UI still renders. Headers are written
     /// before the downstream handler runs so they also appear on error responses produced by the exception
     /// handler.
@@ -41,7 +41,11 @@ namespace CafeHub.WebApi.Security
             var bodySizeFeature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (bodySizeFeature is not null && !bodySizeFeature.IsReadOnly)
             {
-                bodySizeFeature.MaxRequestBodySize = options.MaxBodyBytes;
+                bodySizeFeature.MaxRequestBodySize = UploadRequestLimitPolicy.UsesUploadBodyLimit(
+                    context.Request.Method,
+                    context.Request.Path.Value)
+                    ? options.UploadMaxBodyBytes
+                    : options.MaxBodyBytes;
             }
 
             WriteHeaders(context.Response, context.Request.Path.Value ?? string.Empty);

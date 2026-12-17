@@ -8,6 +8,7 @@ namespace CafeHub.WebApi.Security
     public sealed class RequestLimitsOptions
     {
         public const int DefaultMaxBodyBytes = 1048576;
+        public const int DefaultUploadMaxBodyBytes = 6 * 1024 * 1024;
         public const int MinMaxBodyBytes = 1024;
         public const int MaxMaxBodyBytes = 33554432;
         public const int DefaultMaxHeadersTotalBytes = 32768;
@@ -15,6 +16,8 @@ namespace CafeHub.WebApi.Security
         public const int MaxMaxHeadersTotalBytes = 131072;
 
         public int MaxBodyBytes { get; set; } = DefaultMaxBodyBytes;
+
+        public int UploadMaxBodyBytes { get; set; } = DefaultUploadMaxBodyBytes;
 
         public int MaxHeadersTotalBytes { get; set; } = DefaultMaxHeadersTotalBytes;
 
@@ -26,6 +29,12 @@ namespace CafeHub.WebApi.Security
             {
                 problems.Add(
                     $"{RequestLimitsConfigurationKeys.MaxBodyBytesPath} must be between {MinMaxBodyBytes} and {MaxMaxBodyBytes}.");
+            }
+
+            if (UploadMaxBodyBytes < MinMaxBodyBytes || UploadMaxBodyBytes > MaxMaxBodyBytes)
+            {
+                problems.Add(
+                    $"{RequestLimitsConfigurationKeys.UploadMaxBodyBytesPath} must be between {MinMaxBodyBytes} and {MaxMaxBodyBytes}.");
             }
 
             if (MaxHeadersTotalBytes < MinMaxHeadersTotalBytes || MaxHeadersTotalBytes > MaxMaxHeadersTotalBytes)
