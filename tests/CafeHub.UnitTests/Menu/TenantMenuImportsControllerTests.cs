@@ -82,7 +82,7 @@ namespace CafeHub.UnitTests.Menu
             Verify(nameof(TenantMenuImportsController.Create), typeof(MenuImportSessionResponse), 201, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.List), typeof(OffsetPage<MenuImportSessionResponse>), 200, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.Get), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404);
-            Verify(nameof(TenantMenuImportsController.Extract), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
+            Verify(nameof(TenantMenuImportsController.Extract), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409, 503);
             Verify(nameof(TenantMenuImportsController.GetItems), typeof(IReadOnlyList<MenuImportDraftItemResponse>), 200, 400, 401, 403, 404);
             Verify(nameof(TenantMenuImportsController.UpdateItem), typeof(MenuImportDraftItemResponse), 200, 400, 401, 403, 404, 409);
             Verify(nameof(TenantMenuImportsController.Discard), typeof(MenuImportSessionResponse), 200, 400, 401, 403, 404, 409);
@@ -164,6 +164,46 @@ namespace CafeHub.UnitTests.Menu
 
             Assert.IsType<OkObjectResult>(response.Result);
             Assert.Equal(new ExtractMenuImportCommand(Id), Assert.IsType<ExtractMenuImportCommand>(sender.LastRequest));
+        }
+
+        [Fact]
+        public async Task Extract_WhenProviderIsUnavailable_Returns503SafeProblemDetails()
+        {
+            var sender = new RecordingSender
+            {
+                Response = Result.Failure<MenuImportSessionResponse>(MenuImportErrors.ExtractionUnavailable()),
+            };
+            var controller = CreateController(sender);
+
+            var response = await controller.Extract(Id, default);
+
+            var objectResult = Assert.IsType<ObjectResult>(response.Result);
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, problem.Status);
+            Assert.Equal("Service Unavailable", problem.Title);
+            Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.6.4", problem.Type);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailableCode, problem.Extensions["code"]);
+            Assert.Equal(
+                "Menu extraction is temporarily unavailable. Try again later.",
+                problem.Detail);
+        }
+
+        [Fact]
+        public async Task Extract_WhenProviderIsNotConfigured_Returns409ProblemDetails()
+        {
+            var sender = new RecordingSender
+            {
+                Response = Result.Failure<MenuImportSessionResponse>(MenuImportErrors.ProviderNotConfigured()),
+            };
+            var controller = CreateController(sender);
+
+            var response = await controller.Extract(Id, default);
+
+            var objectResult = Assert.IsType<ObjectResult>(response.Result);
+            Assert.Equal(StatusCodes.Status409Conflict, objectResult.StatusCode);
+            var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
+            Assert.Equal(MenuImportErrors.ProviderNotConfiguredCode, problem.Extensions["code"]);
         }
 
         [Fact]

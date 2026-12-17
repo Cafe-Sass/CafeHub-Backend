@@ -4,13 +4,15 @@ using CafeHub.Application.Menu.Contracts;
 using CafeHub.Application.Menu.DTOs;
 using CafeHub.Application.Menu.Extraction;
 using CafeHub.Domain.Tenants;
+using Microsoft.Extensions.Logging;
 
 namespace CafeHub.Application.Menu.Commands
 {
     public sealed class ExtractMenuImportCommandHandler(
         IMenuImportStore store,
         IMenuExtractionProvider provider,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ILogger<ExtractMenuImportCommandHandler>? logger = null)
         : ICommandHandler<ExtractMenuImportCommand, MenuImportSessionResponse>
     {
         public async Task<Result<MenuImportSessionResponse>> Handle(
@@ -27,7 +29,28 @@ namespace CafeHub.Application.Menu.Commands
                 return Result.Failure<MenuImportSessionResponse>(MenuImportErrors.NotReviewable());
             }
 
-            var extraction = await provider.ExtractAsync(session.MediaKey, cancellationToken);
+            Result<MenuExtractionResult> extraction;
+            try
+            {
+                extraction = await provider.ExtractAsync(session.MediaKey, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger?.LogError(
+                    exception,
+                    "Menu extraction provider failed for session {SessionId}.",
+                    session.Id);
+                return await MarkFailedAsync(
+                    session,
+                    MenuImportErrors.ExtractionUnavailableCode,
+                    MenuImportErrors.ExtractionUnavailable(),
+                    cancellationToken);
+            }
+
             var now = timeProvider.GetUtcNow();
             if (extraction.IsFailure)
             {
@@ -36,11 +59,25 @@ namespace CafeHub.Application.Menu.Commands
                     return Result.Failure<MenuImportSessionResponse>(extraction.Error);
                 }
 
-                session.MarkFailed(MenuImportErrors.ExtractionFailedCode, now);
-                var failed = await store.SaveAsync(session, cancellationToken);
-                return failed.IsSuccess
-                    ? Result.Failure<MenuImportSessionResponse>(MenuImportErrors.ExtractionFailed())
-                    : Result.Failure<MenuImportSessionResponse>(failed.Error!);
+                logger?.LogWarning(
+                    "Menu extraction provider returned error {ErrorCode} for session {SessionId}.",
+                    extraction.Error.Code,
+                    session.Id);
+
+                if (extraction.Error.Code == MenuImportErrors.ExtractionFailedCode)
+                {
+                    return await MarkFailedAsync(
+                        session,
+                        MenuImportErrors.ExtractionFailedCode,
+                        MenuImportErrors.ExtractionFailed(),
+                        cancellationToken);
+                }
+
+                return await MarkFailedAsync(
+                    session,
+                    MenuImportErrors.ExtractionUnavailableCode,
+                    MenuImportErrors.ExtractionUnavailable(),
+                    cancellationToken);
             }
 
             var activeProductNames = await store.ListActiveProductNamesAsync(cancellationToken);
@@ -48,6 +85,19 @@ namespace CafeHub.Application.Menu.Commands
                 session.Id, extraction.Value, activeProductNames, now);
             session.MarkExtracted(now);
             return await store.ReplaceDraftsAsync(session, drafts, cancellationToken);
+        }
+
+        private async Task<Result<MenuImportSessionResponse>> MarkFailedAsync(
+            MenuImportSession session,
+            string failureCode,
+            Error responseError,
+            CancellationToken cancellationToken)
+        {
+            session.MarkFailed(failureCode, timeProvider.GetUtcNow());
+            var failed = await store.SaveAsync(session, cancellationToken);
+            return failed.IsSuccess
+                ? Result.Failure<MenuImportSessionResponse>(responseError)
+                : Result.Failure<MenuImportSessionResponse>(failed.Error!);
         }
     }
 }

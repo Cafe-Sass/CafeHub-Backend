@@ -8,5 +8,6 @@ namespace CafeHub.Application.Abstractions.Results
         Conflict = 3,
         Unauthorized = 4,
         Forbidden = 5,
+        ServiceUnavailable = 6,
     }
 }

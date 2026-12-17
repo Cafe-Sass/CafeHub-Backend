@@ -5,6 +5,7 @@ using CafeHub.Application.Menu.Extraction;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Menu;
 using CafeHub.UnitTests.Branches;
+using Microsoft.Extensions.Logging;
 
 namespace CafeHub.UnitTests.Menu.Commands
 {
@@ -76,11 +77,88 @@ namespace CafeHub.UnitTests.Menu.Commands
 
             var result = await Handler().Handle(new ExtractMenuImportCommand(session.Id), default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
+            Assert.Equal(ErrorType.ServiceUnavailable, result.Error!.Type);
             Assert.Equal(MenuImportSessionStatus.Failed, session.Status);
-            Assert.Equal(MenuImportErrors.ExtractionFailedCode, session.FailureCode);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailableCode, session.FailureCode);
             Assert.Single(store.Saved);
             Assert.Empty(store.Replaced);
+        }
+
+        [Fact]
+        public async Task ProviderException_MapsToUnavailable_MarksRetryableFailed_AndHidesDetails()
+        {
+            const string secretDetail = "https://ocr.internal/v1/menus/extract?key=super-secret-key";
+            var session = UploadedSession();
+            store.Session = session;
+            var logger = new RecordingLogger<ExtractMenuImportCommandHandler>();
+            var throwing = new ThrowingMenuExtractionProvider(new InvalidOperationException(secretDetail));
+
+            var result = await Handler(throwing, logger).Handle(new ExtractMenuImportCommand(session.Id), default);
+
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
+            Assert.Equal(ErrorType.ServiceUnavailable, result.Error!.Type);
+            Assert.DoesNotContain(secretDetail, result.Error.Message, StringComparison.Ordinal);
+            Assert.Equal(MenuImportSessionStatus.Failed, session.Status);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailableCode, session.FailureCode);
+            Assert.Single(store.Saved);
+            Assert.Contains(logger.Entries, entry => entry.Exception is InvalidOperationException);
+            Assert.Contains(
+                logger.Entries,
+                entry => entry.Exception?.Message.Contains(secretDetail, StringComparison.Ordinal) == true);
+
+            provider.Extraction = Success(new MenuExtractionItem("Drinks", null, "Tea", "Regular", 2.00m));
+            var retried = await Handler().Handle(new ExtractMenuImportCommand(session.Id), default);
+
+            Assert.True(retried.IsSuccess);
+            Assert.Equal(MenuImportSessionStatus.Extracted, session.Status);
+            Assert.Single(store.DraftsFor(session.Id));
+        }
+
+        [Fact]
+        public async Task ProviderTimeout_MapsToUnavailable_AndMarksRetryableFailed()
+        {
+            var session = UploadedSession();
+            store.Session = session;
+            var timingOut = new ThrowingMenuExtractionProvider(new TaskCanceledException("timed out"));
+
+            var result = await Handler(timingOut).Handle(new ExtractMenuImportCommand(session.Id), default);
+
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
+            Assert.Equal(MenuImportSessionStatus.Failed, session.Status);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailableCode, session.FailureCode);
+            Assert.Single(store.Saved);
+        }
+
+        [Fact]
+        public async Task ProviderUnavailableResult_MapsToUnavailable_AndMarksRetryableFailed()
+        {
+            var session = UploadedSession();
+            store.Session = session;
+            provider.Extraction = Result.Failure<MenuExtractionResult>(MenuImportErrors.ExtractionUnavailable());
+
+            var result = await Handler().Handle(new ExtractMenuImportCommand(session.Id), default);
+
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
+            Assert.Equal(MenuImportSessionStatus.Failed, session.Status);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailableCode, session.FailureCode);
+            Assert.Single(store.Saved);
+        }
+
+        [Fact]
+        public async Task CallerCancellation_IsNotSwallowedByTheHandler()
+        {
+            var session = UploadedSession();
+            store.Session = session;
+            using var cts = new CancellationTokenSource();
+            await cts.CancelAsync();
+            var cancelling = new ThrowingMenuExtractionProvider(new OperationCanceledException(cts.Token));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => Handler(cancelling).Handle(new ExtractMenuImportCommand(session.Id), cts.Token));
+
+            Assert.Equal(MenuImportSessionStatus.Uploaded, session.Status);
+            Assert.Empty(store.Saved);
         }
 
         [Fact]
@@ -145,7 +223,10 @@ namespace CafeHub.UnitTests.Menu.Commands
             Assert.Single(store.Replaced);
         }
 
-        private ExtractMenuImportCommandHandler Handler() => new(store, provider, new FixedTimeProvider(Now));
+        private ExtractMenuImportCommandHandler Handler(
+            IMenuExtractionProvider? extractionProvider = null,
+            ILogger<ExtractMenuImportCommandHandler>? logger = null) =>
+            new(store, extractionProvider ?? provider, new FixedTimeProvider(Now), logger);
 
         private static MenuImportSession UploadedSession() => MenuImportSession.Create(
             Guid.NewGuid(), $"tenants/{TenantId:D}/menu-import", ActorId, Now);
@@ -155,5 +236,31 @@ namespace CafeHub.UnitTests.Menu.Commands
 
         private static Result<MenuExtractionResult> Success(params MenuExtractionItem[] items) =>
             Result.Success(new MenuExtractionResult(items));
+
+        private sealed class ThrowingMenuExtractionProvider(Exception exception) : IMenuExtractionProvider
+        {
+            public Task<Result<MenuExtractionResult>> ExtractAsync(
+                string mediaKey, CancellationToken cancellationToken) =>
+                Task.FromException<Result<MenuExtractionResult>>(exception);
+        }
+
+        private sealed class RecordingLogger<T> : ILogger<T>
+        {
+            public List<LogEntry> Entries { get; } = new();
+
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter) =>
+                Entries.Add(new LogEntry(formatter(state, exception), exception));
+        }
+
+        private sealed record LogEntry(string Message, Exception? Exception);
     }
 }

@@ -157,7 +157,7 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var result = await Provider().ExtractAsync(MediaKey, default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
         }
 
         [Fact]
@@ -167,7 +167,17 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var result = await Provider().ExtractAsync(MediaKey, default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
+        }
+
+        [Fact]
+        public async Task EmptyResponseBody_FailsWithTheUnavailableError()
+        {
+            handler.Respond = _ => Ok(string.Empty);
+
+            var result = await Provider().ExtractAsync(MediaKey, default);
+
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
         }
 
         [Fact]
@@ -177,7 +187,7 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var result = await Provider().ExtractAsync(MediaKey, default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
         }
 
         [Fact]
@@ -198,7 +208,7 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var result = await Provider().ExtractAsync(MediaKey, default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
         }
 
         [Fact]
@@ -208,7 +218,7 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
             var result = await Provider().ExtractAsync(MediaKey, default);
 
-            Assert.Equal(MenuImportErrors.ExtractionFailed(), result.Error);
+            Assert.Equal(MenuImportErrors.ExtractionUnavailable(), result.Error);
         }
 
         [Fact]
