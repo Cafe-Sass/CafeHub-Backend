@@ -17,9 +17,34 @@ namespace CafeHub.WebApi.Controllers
         public ActionResult<IReadOnlyList<TenantRolePreset>> Presets() => Ok(new TenantRolePreset[]
         {
             new("Manager", [TenantPermissions.StaffRead, TenantPermissions.StaffManage]),
-            new("Captain", []),
-            new("Cashier", []),
-            new("Barista", []),
+            new(
+                "Captain",
+                [
+                    TenantPermissions.OrdersView,
+                    TenantPermissions.OrdersDecide,
+                    TenantPermissions.OrdersCaptain,
+                    TenantPermissions.MissesView,
+                    TenantPermissions.TablesManage,
+                ]),
+            new(
+                "Cashier",
+                [
+                    TenantPermissions.OrdersView,
+                    TenantPermissions.BillsView,
+                    TenantPermissions.BillsClose,
+                    TenantPermissions.PaymentsCashConfirm,
+                    TenantPermissions.PaymentsOnlineReview,
+                    TenantPermissions.RefundsView,
+                    TenantPermissions.RefundsManage,
+                ]),
+            new(
+                "Barista",
+                [
+                    TenantPermissions.OrdersView,
+                    TenantPermissions.OrdersDecide,
+                    TenantPermissions.MissesView,
+                    TenantPermissions.MenuAvailability,
+                ]),
         });
     }
 }
