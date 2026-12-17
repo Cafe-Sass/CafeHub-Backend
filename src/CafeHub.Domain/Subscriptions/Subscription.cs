@@ -83,6 +83,7 @@ namespace CafeHub.Domain.Subscriptions
                 throw new ArgumentException("The tenant id is required.", nameof(tenantId));
             }
 
+            OnboardingRequestId = null;
             TenantId = tenantId;
             UpdatedAt = now;
             UpdatedBy = null;

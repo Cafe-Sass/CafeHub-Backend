@@ -66,6 +66,29 @@ namespace CafeHub.UnitTests.Subscriptions.Domain
                     SubscriptionStatus.Active,
                     DateTimeOffset.UtcNow));
         }
+
+        [Fact]
+        public void LinkToTenant_MovesTheOwnerAnchorFromTheRequestToTheTenant()
+        {
+            var requestId = Guid.CreateVersion7();
+            var tenantId = Guid.CreateVersion7();
+            var createdAt = new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero);
+            var linkedAt = new DateTimeOffset(2026, 10, 22, 11, 0, 0, TimeSpan.Zero);
+            var subscription = Subscription.Create(
+                Guid.CreateVersion7(),
+                requestId,
+                null,
+                SubscriptionStatus.Active,
+                createdAt,
+                Guid.CreateVersion7());
+
+            subscription.LinkToTenant(tenantId, linkedAt);
+
+            Assert.Null(subscription.OnboardingRequestId);
+            Assert.Equal(tenantId, subscription.TenantId);
+            Assert.Equal(linkedAt, subscription.UpdatedAt);
+            Assert.Null(subscription.UpdatedBy);
+        }
     }
 
     public sealed class SubscriptionPeriodTests

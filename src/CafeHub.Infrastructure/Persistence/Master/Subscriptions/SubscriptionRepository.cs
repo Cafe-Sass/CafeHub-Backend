@@ -35,5 +35,13 @@ namespace CafeHub.Infrastructure.Persistence.Master.Subscriptions
                 initialPeriod.CreatedAt));
             return Task.CompletedTask;
         }
+
+        public Task UpdateAsync(
+            Subscription subscription,
+            CancellationToken cancellationToken)
+        {
+            context.Subscriptions.Update(subscription);
+            return Task.CompletedTask;
+        }
     }
 }

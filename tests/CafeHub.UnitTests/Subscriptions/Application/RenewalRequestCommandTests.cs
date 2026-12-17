@@ -242,6 +242,9 @@ namespace CafeHub.UnitTests.Subscriptions.Application
                 Subscription = Subscription.Create(
                     SubscriptionId, OnboardingRequestId, null, SubscriptionStatus.Suspended, Now);
                 Subscription.LinkToTenant(TenantId, Now);
+                typeof(Subscription)
+                    .GetProperty(nameof(Subscription.OnboardingRequestId))!
+                    .SetValue(Subscription, OnboardingRequestId);
                 Store = new FakeStore(Subscription);
                 PlanVersion = AddPlanVersion(49.99m, "usd", BillingPeriod.Monthly);
             }
