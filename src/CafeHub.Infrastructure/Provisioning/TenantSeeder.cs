@@ -112,6 +112,11 @@ namespace CafeHub.Infrastructure.Provisioning
                         now));
                 }
 
+                if (!await context.ProductRoutingReadiness.AnyAsync(cancellationToken))
+                {
+                    context.ProductRoutingReadiness.Add(ProductRoutingReadiness.Create(now));
+                }
+
                 if (!await context.TenantAuditRecords
                     .AnyAsync(a => a.ActionCode == ProvisionedActionCode, cancellationToken))
                 {
