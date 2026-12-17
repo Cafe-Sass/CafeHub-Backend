@@ -24,6 +24,9 @@ namespace CafeHub.UnitTests
         [InlineData(ErrorType.Forbidden, null, "A human readable test message.")]
         [InlineData(ErrorType.Forbidden, "", "A human readable test message.")]
         [InlineData(ErrorType.Forbidden, "   ", "A human readable test message.")]
+        [InlineData(ErrorType.ServiceUnavailable, null, "A human readable test message.")]
+        [InlineData(ErrorType.ServiceUnavailable, "", "A human readable test message.")]
+        [InlineData(ErrorType.ServiceUnavailable, "   ", "A human readable test message.")]
         public void Factories_Throw_WhenCodeIsNullOrWhitespace(ErrorType errorType, string? code, string message)
         {
             var exception = Record.Exception(() => CreateErrorFor(errorType, code!, message));
@@ -50,6 +53,9 @@ namespace CafeHub.UnitTests
         [InlineData(ErrorType.Forbidden, "Test.Code", null)]
         [InlineData(ErrorType.Forbidden, "Test.Code", "")]
         [InlineData(ErrorType.Forbidden, "Test.Code", "   ")]
+        [InlineData(ErrorType.ServiceUnavailable, "Test.Code", null)]
+        [InlineData(ErrorType.ServiceUnavailable, "Test.Code", "")]
+        [InlineData(ErrorType.ServiceUnavailable, "Test.Code", "   ")]
         public void Factories_Throw_WhenMessageIsNullOrWhitespace(ErrorType errorType, string code, string? message)
         {
             var exception = Record.Exception(() => CreateErrorFor(errorType, code, message!));
@@ -64,6 +70,7 @@ namespace CafeHub.UnitTests
         [InlineData(ErrorType.Conflict)]
         [InlineData(ErrorType.Unauthorized)]
         [InlineData(ErrorType.Forbidden)]
+        [InlineData(ErrorType.ServiceUnavailable)]
         public void Factories_SetMatchingErrorType_AndRoundtripCodeAndMessage(ErrorType errorType)
         {
             var error = CreateErrorFor(errorType, "Test.Code", "A human readable test message.");
@@ -83,6 +90,7 @@ namespace CafeHub.UnitTests
                 ErrorType.Conflict => Error.Conflict(code, message),
                 ErrorType.Unauthorized => Error.Unauthorized(code, message),
                 ErrorType.Forbidden => Error.Forbidden(code, message),
+                ErrorType.ServiceUnavailable => Error.ServiceUnavailable(code, message),
                 var unrecognized => throw new UnreachableException($"An unhandled error type was used: {unrecognized}."),
             };
         }

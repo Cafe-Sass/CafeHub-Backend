@@ -64,6 +64,7 @@ namespace CafeHub.WebApi.Controllers
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
         public async Task<ActionResult<MenuImportSessionResponse>> Extract(
             [FromRoute] Guid id, CancellationToken cancellationToken)
         {

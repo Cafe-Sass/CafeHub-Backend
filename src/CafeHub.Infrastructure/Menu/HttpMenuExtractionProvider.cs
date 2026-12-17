@@ -68,7 +68,7 @@ namespace CafeHub.Infrastructure.Menu
                 {
                     logger.LogWarning(
                         "Menu extraction service returned status {StatusCode}.", (int)response.StatusCode);
-                    return Failed();
+                    return Unavailable();
                 }
 
                 await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -77,7 +77,7 @@ namespace CafeHub.Infrastructure.Menu
                 if (parsed?.Menu?.Categories is null)
                 {
                     logger.LogWarning("Menu extraction service returned a response without a menu.");
-                    return Failed();
+                    return Unavailable();
                 }
 
                 var result = MenuExtractionApiMapper.Map(parsed);
@@ -92,22 +92,25 @@ namespace CafeHub.Infrastructure.Menu
             catch (HttpRequestException exception)
             {
                 logger.LogWarning(exception, "Menu extraction service could not be reached.");
-                return Failed();
+                return Unavailable();
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning("Menu extraction service timed out.");
-                return Failed();
+                return Unavailable();
             }
             catch (JsonException exception)
             {
                 logger.LogWarning(exception, "Menu extraction service returned malformed JSON.");
-                return Failed();
+                return Unavailable();
             }
         }
 
         private static Result<MenuExtractionResult> Failed() =>
             Result.Failure<MenuExtractionResult>(MenuImportErrors.ExtractionFailed());
+
+        private static Result<MenuExtractionResult> Unavailable() =>
+            Result.Failure<MenuExtractionResult>(MenuImportErrors.ExtractionUnavailable());
 
         private static string FileNameFor(MediaContentType contentType) => contentType switch
         {

@@ -54,5 +54,10 @@ namespace CafeHub.Application.Abstractions.Results
         {
             return new Error(code, message, ErrorType.Forbidden);
         }
+
+        public static Error ServiceUnavailable(string code, string message)
+        {
+            return new Error(code, message, ErrorType.ServiceUnavailable);
+        }
     }
 }

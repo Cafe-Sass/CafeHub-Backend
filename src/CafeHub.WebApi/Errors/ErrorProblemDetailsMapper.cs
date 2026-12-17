@@ -7,7 +7,8 @@ namespace CafeHub.WebApi.Errors
     /// <summary>
     /// Maps every <see cref="Error"/> to exactly one RFC 9457 ProblemDetails shape. Mapping table, the single
     /// source of truth for error responses: ErrorType.Validation to 400, ErrorType.Unauthorized to 401,
-    /// ErrorType.Forbidden to 403, ErrorType.NotFound to 404, ErrorType.Conflict to 409, ErrorType.Failure to 500.
+    /// ErrorType.Forbidden to 403, ErrorType.NotFound to 404, ErrorType.Conflict to 409, ErrorType.Failure to 500,
+    /// ErrorType.ServiceUnavailable to 503.
     /// Each body carries the machine-readable "code" extension (the Error.Code) and a "traceId" extension;
     /// a "correlationId" extension is added when the caller passes the request's correlation identifier and is
     /// omitted when none exists; validation failures become a ValidationProblemDetails whose Errors dictionary
@@ -22,6 +23,7 @@ namespace CafeHub.WebApi.Errors
         private const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
         private const string ConflictType = "https://tools.ietf.org/html/rfc9110#section-15.5.10";
         private const string InternalServerErrorType = "https://tools.ietf.org/html/rfc9110#section-15.6.1";
+        private const string ServiceUnavailableType = "https://tools.ietf.org/html/rfc9110#section-15.6.4";
 
         private const string BadRequestTitle = "Bad Request";
         private const string UnauthorizedTitle = "Unauthorized";
@@ -29,6 +31,7 @@ namespace CafeHub.WebApi.Errors
         private const string NotFoundTitle = "Not Found";
         private const string ConflictTitle = "Conflict";
         private const string InternalServerErrorTitle = "Internal Server Error";
+        private const string ServiceUnavailableTitle = "Service Unavailable";
 
         public static ProblemDetails Map(Error error, string traceIdentifier, string? correlationId = null)
         {
@@ -54,6 +57,7 @@ namespace CafeHub.WebApi.Errors
                 ErrorType.NotFound => MapStandard(error, traceIdentifier, correlationId, StatusCodes.Status404NotFound),
                 ErrorType.Conflict => MapStandard(error, traceIdentifier, correlationId, StatusCodes.Status409Conflict),
                 ErrorType.Validation => MapStandard(error, traceIdentifier, correlationId, StatusCodes.Status400BadRequest),
+                ErrorType.ServiceUnavailable => MapStandard(error, traceIdentifier, correlationId, StatusCodes.Status503ServiceUnavailable),
                 _ => MapStandard(error, traceIdentifier, correlationId, StatusCodes.Status500InternalServerError),
             };
         }
@@ -143,6 +147,7 @@ namespace CafeHub.WebApi.Errors
                 StatusCodes.Status404NotFound => (NotFoundType, NotFoundTitle),
                 StatusCodes.Status409Conflict => (ConflictType, ConflictTitle),
                 StatusCodes.Status500InternalServerError => (InternalServerErrorType, InternalServerErrorTitle),
+                StatusCodes.Status503ServiceUnavailable => (ServiceUnavailableType, ServiceUnavailableTitle),
                 _ => throw new InvalidOperationException($"No documented ProblemDetails mapping exists for status {statusCode}."),
             };
         }
