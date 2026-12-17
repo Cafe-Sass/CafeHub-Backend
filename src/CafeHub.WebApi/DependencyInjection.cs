@@ -300,6 +300,8 @@ namespace CafeHub.WebApi
                 options.AddDocumentTransformer(bearerSecurityTransformer);
                 options.AddSchemaTransformer(new ProductItemIdSchemaTransformer());
                 options.AddSchemaTransformer(new CloseBillRequestSchemaTransformer());
+                options.AddSchemaTransformer(new EnumSchemaTransformer());
+                options.AddSchemaTransformer(new OnboardingStatusSchemaTransformer());
                 options.AddOperationTransformer(bearerSecurityTransformer);
                 options.AddOperationTransformer(new RequiredQueryParameterTransformer());
                 options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
