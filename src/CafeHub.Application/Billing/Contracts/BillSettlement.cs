@@ -10,5 +10,8 @@ namespace CafeHub.Application.Billing.Contracts
     public sealed record BillSettlement(
         Bill Bill,
         IReadOnlyList<Order> AcceptedOrders,
-        IReadOnlyList<Payment> Payments);
+        IReadOnlyList<Payment> Payments)
+    {
+        public Guid? ReceiptId { get; init; }
+    }
 }

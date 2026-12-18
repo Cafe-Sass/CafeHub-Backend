@@ -153,6 +153,34 @@ namespace CafeHub.UnitTests.Billing
             Assert.Empty(store.SavedCloses);
         }
 
+        [Fact]
+        public async Task Close_ReturnsTheReceiptIdWhenTheBillAlreadyHasAReceipt()
+        {
+            var bill = OpenBill();
+            bill.Close("Staff shift ended", UserId, Now.AddMinutes(-10));
+            var receiptId = Guid.CreateVersion7();
+            var store = new FakeBillStore(new BillSettlement(bill, [], []) { ReceiptId = receiptId });
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = "Second attempt" }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(receiptId, result.Value!.ReceiptId);
+        }
+
+        [Fact]
+        public async Task Close_ReturnsNullReceiptIdWhenNoReceiptExists()
+        {
+            var bill = OpenBill();
+            var store = new FakeBillStore(new BillSettlement(bill, [], []));
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = "Guest left early" }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Null(result.Value!.ReceiptId);
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]
