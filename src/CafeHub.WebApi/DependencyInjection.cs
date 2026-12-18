@@ -294,15 +294,20 @@ namespace CafeHub.WebApi
 
             services.AddSingleton<OpenApiExposurePolicy>();
             var bearerSecurityTransformer = new BearerSecurityTransformer();
+            var guestDisplayNameTransformer = new GuestDisplayNameRequestTransformer();
             services.AddOpenApi(options =>
             {
                 options.AddDocumentTransformer(new ProblemDetailsDocumentTransformer());
                 options.AddDocumentTransformer(bearerSecurityTransformer);
                 options.AddSchemaTransformer(new ProductItemIdSchemaTransformer());
                 options.AddSchemaTransformer(new CloseBillRequestSchemaTransformer());
+                options.AddSchemaTransformer(new SetBranchWifiNetworkRequestSchemaTransformer());
+                options.AddSchemaTransformer(new SetBranchProductAvailabilityRequestSchemaTransformer());
+                options.AddSchemaTransformer(guestDisplayNameTransformer);
                 options.AddSchemaTransformer(new EnumSchemaTransformer());
                 options.AddSchemaTransformer(new OnboardingStatusSchemaTransformer());
                 options.AddOperationTransformer(bearerSecurityTransformer);
+                options.AddOperationTransformer(guestDisplayNameTransformer);
                 options.AddOperationTransformer(new RequiredQueryParameterTransformer());
                 options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
                 options.AddOperationTransformer(new UploadLimitsOperationTransformer());
