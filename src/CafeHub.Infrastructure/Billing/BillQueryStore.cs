@@ -87,7 +87,11 @@ namespace CafeHub.Infrastructure.Billing
                 .OrderBy(payment => payment.CreatedAt)
                 .ThenBy(payment => payment.Id)
                 .ToListAsync(cancellationToken);
-            return new BillSettlement(bill, orders, payments);
+            var receiptId = await context.Receipts.AsNoTracking()
+                .Where(receipt => receipt.BillId == billId)
+                .Select(receipt => (Guid?)receipt.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+            return new BillSettlement(bill, orders, payments) { ReceiptId = receiptId };
         }
     }
 }

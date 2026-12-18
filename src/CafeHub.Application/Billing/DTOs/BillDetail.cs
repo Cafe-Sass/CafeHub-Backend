@@ -27,6 +27,8 @@ namespace CafeHub.Application.Billing.DTOs
     {
         public const string NeutralGuestName = "Guest";
 
+        public Guid? ReceiptId { get; init; }
+
         public static BillDetail From(BillSettlement settlement)
         {
             ArgumentNullException.ThrowIfNull(settlement);
@@ -54,7 +56,10 @@ namespace CafeHub.Application.Billing.DTOs
                 settlement.Payments.Any(payment => payment.Status == PaymentStatus.Confirmed)
                     ? Payment.ResolveSettlementType(settlement.Payments).ToString()
                     : null,
-                groups);
+                groups)
+            {
+                ReceiptId = settlement.ReceiptId,
+            };
         }
 
         private static string NormalizeGuestName(string? guestDisplayName) =>
