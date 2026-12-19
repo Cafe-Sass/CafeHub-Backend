@@ -60,6 +60,17 @@ namespace CafeHub.WebApi.Cors
                 throw new ArgumentNullException(nameof(applicationBuilder));
             }
 
+            applicationBuilder.Use((context, next) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers.Append(HeaderNames.Vary, "Origin");
+                    return Task.CompletedTask;
+                });
+
+                return next(context);
+            });
+
             return applicationBuilder.UseCors(PolicyName);
         }
     }

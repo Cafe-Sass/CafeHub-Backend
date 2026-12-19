@@ -73,6 +73,7 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<TenantDatabaseOptions>();
 
 app.UseForwardedHeaders();
+app.UseConfiguredCors();
 app.UseCorrelationId();
 app.UseSecurityHeaders();
 app.ConfigureTenantApi();
