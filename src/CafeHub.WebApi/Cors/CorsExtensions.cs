@@ -1,3 +1,4 @@
+using CafeHub.WebApi.Correlation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -39,7 +40,10 @@ namespace CafeHub.WebApi.Cors
                         builder.WithMethods(options.AllowedMethods.ToArray());
                         builder.WithHeaders(options.AllowedHeaders.ToArray());
                         builder.WithExposedHeaders(options.ExposedHeaders
+                            .Append(HeaderNames.Location)
                             .Append(HeaderNames.RetryAfter)
+                            .Append(HeaderNames.ContentDisposition)
+                            .Append(CorrelationIdConstants.HeaderName)
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .ToArray());
                         if (options.AllowCredentials)

@@ -14,9 +14,9 @@ namespace CafeHub.WebApi.Cors
         public CorsOptions()
         {
             AllowedOrigins = Array.Empty<string>();
-            AllowedMethods = new[] { "GET", "POST", "PUT", "PATCH", "DELETE" };
-            AllowedHeaders = new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id" };
-            ExposedHeaders = new[] { "X-Correlation-Id", "Retry-After" };
+            AllowedMethods = new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" };
+            AllowedHeaders = new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Guest-Device", "X-Correlation-Id" };
+            ExposedHeaders = new[] { "Location", "Retry-After", "X-Correlation-Id", "Content-Disposition" };
         }
 
         public IReadOnlyList<string> AllowedOrigins { get; set; }

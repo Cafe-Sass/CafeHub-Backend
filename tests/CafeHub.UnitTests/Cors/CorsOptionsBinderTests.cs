@@ -42,9 +42,13 @@ namespace CafeHub.UnitTests.Cors
             var options = CorsOptionsBinder.Bind(configuration);
 
             Assert.Equal(new[] { "https://cafehub-eight.vercel.app" }, options.AllowedOrigins);
-            Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE" }, options.AllowedMethods);
-            Assert.Equal(new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id" }, options.AllowedHeaders);
-            Assert.Equal(new[] { "X-Correlation-Id", "Retry-After" }, options.ExposedHeaders);
+            Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" }, options.AllowedMethods);
+            Assert.Equal(
+                new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Guest-Device", "X-Correlation-Id" },
+                options.AllowedHeaders);
+            Assert.Equal(
+                new[] { "Location", "Retry-After", "X-Correlation-Id", "Content-Disposition" },
+                options.ExposedHeaders);
             Assert.False(options.AllowCredentials);
             Assert.Equal(600, options.MaxAgeSeconds);
         }
