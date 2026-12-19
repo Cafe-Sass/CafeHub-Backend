@@ -373,12 +373,12 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `RateLimiting:Global` | `PermitLimit` | Global rate limit permits | `300` | No |
 | `RateLimiting:Global` | `WindowSeconds` | Global rate limit window | `60` | No |
 | `Public` | `AppBaseUrl` | Required public app origin for printed QR links. HTTPS with no credentials, path prefix, query, or fragment. Development also accepts HTTP loopback. Startup validates this setting. | Required | No |
-| `Cors` | `AllowedOrigins` | CORS allowed origins | `[]` | No |
-| `Cors` | `AllowedMethods` | CORS allowed methods. Explicit deployment overrides must include `DELETE` for cross-origin role retirement. | GET, POST, PUT, PATCH, DELETE | No |
-| `Cors` | `AllowedHeaders` | CORS allowed headers | Authorization, Content-Type, Idempotency-Key, X-Correlation-Id | No |
-| `Cors` | `ExposedHeaders` | CORS exposed headers. The policy always exposes `Retry-After` to allowed origins. | X-Correlation-Id, Retry-After | No |
-| `Cors` | `AllowCredentials` | CORS allow credentials | `false` | No |
-| `Cors` | `MaxAgeSeconds` | CORS max age | `600` | No |
+| `Cors` | `AllowedOrigins` | CORS allowed origins. Origins are normalized to lower-case scheme/host without default port or trailing slash. Wildcards, paths, trailing slashes, and non-HTTPS origins outside Development fail startup. The shipped configuration allows the frontend origin `https://cafehub-eight.vercel.app`. | `["https://cafehub-eight.vercel.app"]` | No |
+| `Cors` | `AllowedMethods` | CORS allowed methods. Explicit deployment overrides must include `DELETE` for cross-origin role retirement. | GET, POST, PUT, PATCH, DELETE, OPTIONS | No |
+| `Cors` | `AllowedHeaders` | CORS allowed headers | Authorization, Content-Type, Idempotency-Key, X-Guest-Device, X-Correlation-Id | No |
+| `Cors` | `ExposedHeaders` | CORS exposed headers. The policy always exposes `Location`, `Retry-After`, `X-Correlation-Id`, and `Content-Disposition` to allowed origins. | Location, Retry-After, X-Correlation-Id, Content-Disposition | No |
+| `Cors` | `AllowCredentials` | CORS allow credentials. Keep `false`; browser sessions use bearer tokens, not cookies. | `false` | No |
+| `Cors` | `MaxAgeSeconds` | CORS preflight cache max age in seconds (0–86400) | `600` | No |
 | `RequestLimits` | `MaxBodyBytes` | Max request body size | `1048576` | No |
 | `RequestLimits` | `MaxHeadersTotalBytes` | Max request headers size | `32768` | No |
 | `Transport:Hsts` | `MaxAgeDays` | HSTS max age | `365` | No |

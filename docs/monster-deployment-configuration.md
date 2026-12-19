@@ -125,10 +125,10 @@ Print connectors and attendance devices authenticate with keys created through t
 | Configuration Key | Environment Variable | Required? | Default | Purpose | Failure Impact | MonsterASP Value | Secret? |
 |---|---|---|---|---|---|---|---|
 | `OpenApi:ExposeOutsideDevelopment` | `OpenApi__ExposeOutsideDevelopment` | Optional | `false` | Exposes `/openapi/v1.json` and `/swagger` outside Development. | Missing/invalid behaves as `false`. | Keep `false` on MonsterASP unless deliberately exposing API docs | No |
-| `Cors:AllowedOrigins` | `Cors__AllowedOrigins__0`, `...__1`, ... | Required for browser clients | `[]` | Exact allowed origins; wildcard rejected. | With no origins, browser cross-origin calls fail CORS preflight. Invalid origin stops the host at startup. | The deployed frontend origin(s), e.g. `https://<frontend-origin>` | No |
-| `Cors:AllowedMethods` | `Cors__AllowedMethods__0`, ... | Optional | GET, POST, PUT, PATCH, DELETE | Allowed methods. | Missing keeps defaults. | Default; keep `DELETE` | No |
-| `Cors:AllowedHeaders` | `Cors__AllowedHeaders__0`, ... | Optional | Authorization, Content-Type, Idempotency-Key, X-Correlation-Id | Allowed request headers. | Missing keeps defaults. | Default | No |
-| `Cors:ExposedHeaders` | `Cors__ExposedHeaders__0`, ... | Optional | X-Correlation-Id, Retry-After | Response headers readable by browsers. | Missing keeps defaults. | Default | No |
+| `Cors:AllowedOrigins` | `Cors__AllowedOrigins__0`, `...__1`, ... | Required for browser clients | `[]` in code; shipped config sets `https://cafehub-eight.vercel.app` | Exact allowed origins; wildcard rejected. Origins are normalized to lower-case scheme/host without default port or trailing slash. | With no origins, browser cross-origin calls fail CORS preflight. Invalid origin or non-HTTPS origin outside Development stops the host at startup. | `https://cafehub-eight.vercel.app` | No |
+| `Cors:AllowedMethods` | `Cors__AllowedMethods__0`, ... | Optional | GET, POST, PUT, PATCH, DELETE, OPTIONS | Allowed methods. | Missing keeps defaults. | Default; keep `DELETE` | No |
+| `Cors:AllowedHeaders` | `Cors__AllowedHeaders__0`, ... | Optional | Authorization, Content-Type, Idempotency-Key, X-Guest-Device, X-Correlation-Id | Allowed request headers. | Missing keeps defaults. | Default | No |
+| `Cors:ExposedHeaders` | `Cors__ExposedHeaders__0`, ... | Optional | Location, Retry-After, X-Correlation-Id, Content-Disposition | Response headers readable by browsers. | Missing keeps defaults. | Default | No |
 | `Cors:AllowCredentials` | `Cors__AllowCredentials` | Optional | `false` | Sends credentials in CORS. | `true` requires at least one allowed origin or startup fails. | `false` (bearer tokens do not need cookies) | No |
 | `Cors:MaxAgeSeconds` | `Cors__MaxAgeSeconds` | Optional | `600` | Preflight cache lifetime (0–86400). | Out-of-range value stops the host. | Default | No |
 | `RequestLimits:MaxBodyBytes` | `RequestLimits__MaxBodyBytes` | Optional | `1048576` | Maximum request body (1024–33554432). | Out-of-range value stops the host. | Default; raise only if uploads require it | No |
@@ -210,7 +210,7 @@ The seed never runs automatically at startup. It runs only through `POST /api/v1
 4. Set the remaining required values:
    - `Jwt__Issuer`, `Jwt__Audience`, `Jwt__SigningKey`, `Jwt__Tenant__Audience`
    - `PlatformSeed__SuperAdminEmail`, `PlatformSeed__SuperAdminPassword` (only if the Master database is fresh)
-   - `Cors__AllowedOrigins__0` (the deployed frontend origin)
+   - `Cors__AllowedOrigins__0=https://cafehub-eight.vercel.app` (the deployed frontend origin)
    - `Payments__Mock__AllowOutsideDevelopment=true` for this demo environment
 5. For the demo seed:
    - `Seed__Enabled=true`

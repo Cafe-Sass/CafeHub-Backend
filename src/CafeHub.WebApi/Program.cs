@@ -57,7 +57,7 @@ builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddConnectorRateLimiting();
 builder.Services.AddTransportSecurity(builder.Configuration);
 builder.Services.AddRequestLimits(builder.Configuration);
-builder.Services.AddConfiguredCors(builder.Configuration);
+builder.Services.AddConfiguredCors(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddGlobalRateLimiting(builder.Configuration);
 builder.Services.AddPlatformAuthentication();
 builder.Services.AddTenantAuthentication();
@@ -73,6 +73,7 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<TenantDatabaseOptions>();
 
 app.UseForwardedHeaders();
+app.UseConfiguredCors();
 app.UseCorrelationId();
 app.UseSecurityHeaders();
 app.ConfigureTenantApi();
