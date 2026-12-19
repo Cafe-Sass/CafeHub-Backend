@@ -10,7 +10,7 @@ namespace CafeHub.WebApi.Cors
     {
         public const string PolicyName = "CafeHubCors";
 
-        public static IServiceCollection AddConfiguredCors(this IServiceCollection services, IConfiguration configuration)
+        public static IServiceCollection AddConfiguredCors(this IServiceCollection services, IConfiguration configuration, bool isDevelopment = false)
         {
             if (services is null)
             {
@@ -22,7 +22,7 @@ namespace CafeHub.WebApi.Cors
                 throw new ArgumentNullException(nameof(configuration));
             }
 
-            var options = CorsOptionsBinder.Bind(configuration);
+            var options = CorsOptionsBinder.Bind(configuration, isDevelopment);
             services.AddSingleton(options);
 
             services.AddCors(corsOptions =>

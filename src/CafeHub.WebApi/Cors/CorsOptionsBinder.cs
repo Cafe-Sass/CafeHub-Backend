@@ -9,7 +9,7 @@ namespace CafeHub.WebApi.Cors
     /// </summary>
     public static class CorsOptionsBinder
     {
-        public static CorsOptions Bind(IConfiguration? configuration)
+        public static CorsOptions Bind(IConfiguration? configuration, bool isDevelopment = false)
         {
             var section = configuration?.GetSection(CorsConfigurationKeys.SectionName);
             var options = new CorsOptions();
@@ -32,12 +32,17 @@ namespace CafeHub.WebApi.Cors
                 value => options.MaxAgeSeconds = value,
                 problems);
 
-            problems.AddRange(options.Validate());
+            problems.AddRange(options.Validate(isDevelopment));
 
             if (problems.Count > 0)
             {
                 throw new InvalidCorsConfigurationException(problems);
             }
+
+            options.AllowedOrigins = options.AllowedOrigins
+                .Select(origin => CorsOptions.TryNormalizeOrigin(origin, isDevelopment, out var normalized) ? normalized : origin)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
 
             return options;
         }

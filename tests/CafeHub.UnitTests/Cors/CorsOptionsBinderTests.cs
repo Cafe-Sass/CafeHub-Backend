@@ -41,7 +41,7 @@ namespace CafeHub.UnitTests.Cors
 
             var options = CorsOptionsBinder.Bind(configuration);
 
-            Assert.Empty(options.AllowedOrigins);
+            Assert.Equal(new[] { "https://cafehub-eight.vercel.app" }, options.AllowedOrigins);
             Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE" }, options.AllowedMethods);
             Assert.Equal(new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id" }, options.AllowedHeaders);
             Assert.Equal(new[] { "X-Correlation-Id", "Retry-After" }, options.ExposedHeaders);
@@ -84,7 +84,7 @@ namespace CafeHub.UnitTests.Cors
             settings[$"{CorsConfigurationKeys.AllowedOriginsPath}:0"] = "https://cafe.example.com";
             settings[$"{CorsConfigurationKeys.AllowedOriginsPath}:1"] = "http://localhost:5000";
 
-            var options = CorsOptionsBinder.Bind(CreateConfiguration(settings));
+            var options = CorsOptionsBinder.Bind(CreateConfiguration(settings), isDevelopment: true);
 
             Assert.Equal(2, options.AllowedOrigins.Count);
             Assert.Contains("https://cafe.example.com", options.AllowedOrigins);
