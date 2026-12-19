@@ -54,6 +54,30 @@ namespace CafeHub.UnitTests.Cors
         }
 
         [Fact]
+        public async Task GetPolicyAsync_WithDefaultConfiguration_UsesTheDocumentedCorsDefaults()
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                [$"{CorsConfigurationKeys.AllowedOriginsPath}:0"] = "HTTPS://CAFE.EXAMPLE.COM:443",
+            };
+            var provider = GetPolicyProvider(settings);
+            var context = new DefaultHttpContext { Request = { Host = new HostString("cafe.example.com") } };
+            var policy = await provider.GetPolicyAsync(context, CorsExtensions.PolicyName);
+
+            Assert.NotNull(policy);
+            Assert.Equal(new[] { "https://cafe.example.com" }, policy.Origins);
+            Assert.Equal(new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" }, policy.Methods);
+            Assert.Equal(
+                new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Guest-Device", "X-Correlation-Id" },
+                policy.Headers);
+            Assert.Equal(
+                new[] { "Location", "Retry-After", "X-Correlation-Id", "Content-Disposition" },
+                policy.ExposedHeaders);
+            Assert.False(policy.SupportsCredentials);
+            Assert.Equal(TimeSpan.FromSeconds(600), policy.PreflightMaxAge);
+        }
+
+        [Fact]
         public async Task GetPolicyAsync_DisallowedOriginNotInPolicyOrigins()
         {
             var settings = new Dictionary<string, string?>
