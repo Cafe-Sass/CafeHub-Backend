@@ -43,12 +43,6 @@ var mediaPath = Path.GetFullPath(
         "private",
         "media"));
 
-Console.WriteLine(
-    $"[MONSTER-PATH-DIAGNOSTIC] ContentRootPath: {builder.Environment.ContentRootPath}");
-
-Console.WriteLine(
-    $"[MONSTER-PATH-DIAGNOSTIC] Calculated Media RootPath: {mediaPath}");
-
 builder.Configuration["Media:RootPath"] = mediaPath;
 builder.Services.AddMediaStorage(builder.Configuration, builder.Environment);
 builder.Services.AddSuperAdminSeeding();
@@ -70,6 +64,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<MasterDatabaseHealthCheck>("master", tags: new[] { "ready" });
 
 var app = builder.Build();
+app.Logger.LogDebug("Media root path: {MediaRootPath}", mediaPath);
 _ = app.Services.GetRequiredService<TenantDatabaseOptions>();
 
 app.UseForwardedHeaders();
