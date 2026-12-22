@@ -350,6 +350,8 @@ Tenant policies read current grants from the tenant database. The grant query ve
 
 ## Configuration reference
 
+Environment variable names replace `:` with `__` (for example `Jwt__SigningKey` and `Provisioning__CredentialMasterKey`). The tracked `.env.example` template contains placeholders and code defaults only, and `docs/docker-local.md` documents the local Compose modes, local-only secret generation, and backup/restore commands.
+
 | Section | Key | Meaning | Default | Secret? |
 |---|---|---|---|---|
 | `ConnectionStrings` | `Master` | Master database connection string | (unset) | Yes |
@@ -380,6 +382,7 @@ Tenant policies read current grants from the tenant database. The grant query ve
 | `Cors` | `AllowCredentials` | CORS allow credentials. Keep `false`; browser sessions use bearer tokens, not cookies. | `false` | No |
 | `Cors` | `MaxAgeSeconds` | CORS preflight cache max age in seconds (0–86400) | `600` | No |
 | `RequestLimits` | `MaxBodyBytes` | Max request body size | `1048576` | No |
+| `RequestLimits` | `UploadMaxBodyBytes` | Max request body size for requests whose method and path select the upload body limit (1024 to 33554432) | `6291456` | No |
 | `RequestLimits` | `MaxHeadersTotalBytes` | Max request headers size | `32768` | No |
 | `Transport:Hsts` | `MaxAgeDays` | HSTS max age | `365` | No |
 | `Transport:Hsts` | `IncludeSubDomains` | HSTS include subdomains | `false` | No |
@@ -498,7 +501,7 @@ Uploaded files are stored on the server disk under `Media:RootPath` with opaque 
 
 ### Secrets
 
-Secret keys (shown by name only; values are placeholders, never committed): `ConnectionStrings:Master`, `ConnectionStrings:TenantDesignTime`, `Jwt:SigningKey`, `PlatformSeed:SuperAdminEmail`, `PlatformSeed:SuperAdminPassword`, `Provisioning:AdminConnectionString`, `Provisioning:CredentialMasterKey`, `Provisioning:SchemaInitializer:AdminConnectionString`, `Seed:DemoPassword`. Set these via User Secrets locally (`dotnet user-secrets`) and environment variables in deployed environments.
+Secret keys (shown by name only; values are placeholders, never committed): `ConnectionStrings:Master`, `ConnectionStrings:TenantDesignTime`, `Jwt:SigningKey`, `PlatformSeed:SuperAdminEmail`, `PlatformSeed:SuperAdminPassword`, `Provisioning:AdminConnectionString`, `Provisioning:CredentialMasterKey`, `Provisioning:SchemaInitializer:AdminConnectionString`, `Seed:DemoPassword`. Set these via User Secrets locally (`dotnet user-secrets`) and environment variables in deployed environments. `.env` and `.env.*` are ignored by git except the placeholder-only `.env.example`; see `docs/docker-local.md` for local-only secret generation and Compose usage.
 
 ### How each row was verified
 
