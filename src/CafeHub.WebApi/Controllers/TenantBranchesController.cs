@@ -58,6 +58,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [TenantAuthorize(TenantPermissions.BranchesManage)]
+        [ProducesResponseType<BranchResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<BranchResponse>> Create(
             [FromRoute] string slug,
             [FromBody] CreateBranchRequest request,

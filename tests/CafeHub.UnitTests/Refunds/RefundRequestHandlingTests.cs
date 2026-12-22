@@ -1,6 +1,7 @@
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Identity;
+using CafeHub.Application.Media;
 using CafeHub.Application.Pagination;
 using CafeHub.Application.Refunds;
 using CafeHub.Application.Refunds.Commands;
@@ -8,6 +9,7 @@ using CafeHub.Application.Refunds.Contracts;
 using CafeHub.Application.Refunds.DTOs;
 using CafeHub.Application.Refunds.Queries;
 using CafeHub.Domain.Tenants;
+using CafeHub.UnitTests.Media;
 using FluentValidation.TestHelper;
 
 namespace CafeHub.UnitTests.Refunds
@@ -340,6 +342,45 @@ namespace CafeHub.UnitTests.Refunds
                 .ShouldHaveValidationErrorFor(command => command.Note);
             validator.TestValidate(Command("InReview", null)).ShouldNotHaveAnyValidationErrors();
             validator.TestValidate(Command("approved", "Agreed")).ShouldNotHaveAnyValidationErrors();
+        }
+
+        [Fact]
+        public async Task Attachment_ReturnedStreamStartsAtTheBeginning()
+        {
+            byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+            var tenantId = Guid.CreateVersion7();
+            var key = MediaKey.Create(MediaScope.ForTenant(tenantId));
+            var storage = new FakeMediaStorage();
+            using (var upload = new MemoryStream(png))
+            {
+                await storage.SaveAsync(key, upload, default);
+            }
+
+            var attachment = RefundRequestAttachment.Create(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                key.Value,
+                "image/png",
+                png.Length,
+                new string('a', 64),
+                Now);
+            var store = new FakeRefundRequestStore { Attachment = attachment };
+            var handler = new GetRefundRequestAttachmentQueryHandler(
+                store,
+                storage,
+                CurrentUser(BranchId),
+                new StubTenantContext(tenantId));
+
+            var result = await handler.Handle(
+                new GetRefundRequestAttachmentQuery(attachment.RefundRequestId, attachment.Id),
+                default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            await using var content = result.Value!.Content;
+            Assert.Equal(0, content.Position);
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy);
+            Assert.Equal(png, copy.ToArray());
         }
 
         [Fact]

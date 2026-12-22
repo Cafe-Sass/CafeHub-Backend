@@ -10,5 +10,7 @@ namespace CafeHub.Application.Onboarding.Contracts
         Task<Subscription?> FindByOnboardingRequestIdAsync(Guid onboardingRequestId, CancellationToken cancellationToken);
 
         Task AddAsync(Subscription subscription, SubscriptionPeriod initialPeriod, CancellationToken cancellationToken);
+
+        Task UpdateAsync(Subscription subscription, CancellationToken cancellationToken);
     }
 }

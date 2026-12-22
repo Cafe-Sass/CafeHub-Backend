@@ -49,6 +49,17 @@ namespace CafeHub.Application.Billing.Commands
             var remaining = Payment.ResolveBillRemainingAmount(
                 Bill.ResolveTotalAmount(settlement.AcceptedOrders),
                 settlement.Payments);
+            if (remaining > 0m && !Bill.IsValidCloseReason(command.Reason))
+            {
+                return Result.Failure<BillDetail>(
+                    ValidationError.Create(
+                    [
+                        new FieldError(
+                            nameof(CloseBillCommand.Reason),
+                            $"The close reason must be {Bill.MinimumCloseReasonLength} to {Bill.MaximumCloseReasonLength} characters with no control characters."),
+                    ]));
+            }
+
             settlement.Bill.Close(command.Reason, actorId, timeProvider.GetUtcNow());
 
             var saved = await billStore.SaveCloseAsync(

@@ -26,6 +26,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [Authorize(Policy = PlatformAuthorizationPolicies.SuperAdmin)]
+        [ProducesResponseType<PlanResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<PlanResponse>> Create(
             [FromBody] CreatePlanCommand command,
             CancellationToken cancellationToken)
@@ -42,6 +43,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost("{planId:guid}/versions")]
         [Authorize(Policy = PlatformAuthorizationPolicies.SuperAdmin)]
+        [ProducesResponseType<PlanResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<PlanResponse>> CreateVersion(
             Guid planId,
             [FromBody] CreatePlanVersionCommand command,

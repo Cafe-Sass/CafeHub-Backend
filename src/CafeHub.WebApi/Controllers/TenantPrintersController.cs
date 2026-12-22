@@ -37,6 +37,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [TenantAuthorize(TenantPermissions.PrintersManage)]
+        [ProducesResponseType<PrinterResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<PrinterResponse>> Register(
             [FromRoute] string slug,
             Guid branchId,

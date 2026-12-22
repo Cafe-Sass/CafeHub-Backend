@@ -44,6 +44,12 @@ namespace CafeHub.Infrastructure.Orders
                         .Any(category => category.Id == product.CategoryId),
                     IsAvailableInBranch = !context.BranchProductAvailability.Any(row =>
                         row.BranchId == branchId && row.ProductId == product.Id && !row.IsAvailable),
+                    AssignedStationId = context.ProductStationAssignments
+                        .Where(assignment => assignment.ProductId == product.Id
+                            && assignment.BranchId == branchId
+                            && assignment.EndedAt == null)
+                        .Select(assignment => (Guid?)assignment.StationId)
+                        .FirstOrDefault(),
                     Sizes = context.ProductSizes
                         .Where(size => size.ProductId == product.Id
                             && size.Status == ProductComponentStatus.Active)
@@ -72,7 +78,8 @@ namespace CafeHub.Infrastructure.Orders
                         .ToArray(),
                     row.Addons
                         .Select(addon => new OrderCatalogAddon(addon.Id, addon.Name, addon.Price))
-                        .ToArray()))
+                        .ToArray(),
+                    row.AssignedStationId))
                 .ToArray());
         }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CafeHub.Application.Billing;
 using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Billing.DTOs;
@@ -72,6 +73,39 @@ namespace CafeHub.UnitTests.Billing
             var neutral = Assert.Single(result.Value!.Groups, group => group.GuestDisplayName == BillDetail.NeutralGuestName);
             Assert.Equal(7.00m, neutral.TotalAmount);
             Assert.Equal(12.00m, result.Value.TotalAmount);
+        }
+
+        [Fact]
+        public async Task Detail_CarriesTheReceiptIdWhenAReceiptExistsAndNullWhenItDoesNot()
+        {
+            var openBill = OpenBill();
+            var receiptId = Guid.CreateVersion7();
+            var receiptedBill = OpenBill();
+            receiptedBill.Close("Staff shift ended", UserId, Now);
+
+            var withoutReceipt = await new GetBillQueryHandler(
+                    new FakeBillQueryStore { Detail = new BillSettlement(openBill, [], []) },
+                    StaffUser())
+                .Handle(new GetBillQuery(openBill.Id), default);
+            var withReceipt = await new GetBillQueryHandler(
+                    new FakeBillQueryStore
+                    {
+                        Detail = new BillSettlement(receiptedBill, [], []) { ReceiptId = receiptId },
+                    },
+                    StaffUser())
+                .Handle(new GetBillQuery(receiptedBill.Id), default);
+
+            Assert.True(withoutReceipt.IsSuccess, withoutReceipt.Error?.Code);
+            Assert.Null(withoutReceipt.Value!.ReceiptId);
+            var openJson = JsonSerializer.Serialize(withoutReceipt.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            using (var document = JsonDocument.Parse(openJson))
+            {
+                Assert.True(document.RootElement.TryGetProperty("receiptId", out var receiptIdProperty));
+                Assert.Equal(JsonValueKind.Null, receiptIdProperty.ValueKind);
+            }
+
+            Assert.True(withReceipt.IsSuccess, withReceipt.Error?.Code);
+            Assert.Equal(receiptId, withReceipt.Value!.ReceiptId);
         }
 
         [Fact]

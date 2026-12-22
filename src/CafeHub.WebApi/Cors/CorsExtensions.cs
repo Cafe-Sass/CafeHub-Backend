@@ -1,3 +1,4 @@
+using CafeHub.WebApi.Correlation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +11,7 @@ namespace CafeHub.WebApi.Cors
     {
         public const string PolicyName = "CafeHubCors";
 
-        public static IServiceCollection AddConfiguredCors(this IServiceCollection services, IConfiguration configuration)
+        public static IServiceCollection AddConfiguredCors(this IServiceCollection services, IConfiguration configuration, bool isDevelopment = false)
         {
             if (services is null)
             {
@@ -22,7 +23,7 @@ namespace CafeHub.WebApi.Cors
                 throw new ArgumentNullException(nameof(configuration));
             }
 
-            var options = CorsOptionsBinder.Bind(configuration);
+            var options = CorsOptionsBinder.Bind(configuration, isDevelopment);
             services.AddSingleton(options);
 
             services.AddCors(corsOptions =>
@@ -39,7 +40,10 @@ namespace CafeHub.WebApi.Cors
                         builder.WithMethods(options.AllowedMethods.ToArray());
                         builder.WithHeaders(options.AllowedHeaders.ToArray());
                         builder.WithExposedHeaders(options.ExposedHeaders
+                            .Append(HeaderNames.Location)
                             .Append(HeaderNames.RetryAfter)
+                            .Append(HeaderNames.ContentDisposition)
+                            .Append(CorrelationIdConstants.HeaderName)
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .ToArray());
                         if (options.AllowCredentials)
@@ -59,6 +63,17 @@ namespace CafeHub.WebApi.Cors
             {
                 throw new ArgumentNullException(nameof(applicationBuilder));
             }
+
+            applicationBuilder.Use((context, next) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers.Append(HeaderNames.Vary, "Origin");
+                    return Task.CompletedTask;
+                });
+
+                return next(context);
+            });
 
             return applicationBuilder.UseCors(PolicyName);
         }

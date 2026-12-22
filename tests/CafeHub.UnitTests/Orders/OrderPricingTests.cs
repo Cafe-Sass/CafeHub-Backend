@@ -39,6 +39,35 @@ namespace CafeHub.UnitTests.Orders
         }
 
         [Fact]
+        public void TheStationSnapshotComesFromTheBranchAssignmentBeforeTheLegacyScalar()
+        {
+            var assignedStationId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+
+            var line = Assert.Single(OrderPricing.Evaluate(
+                [Line(1, 10m, [2m])], CatalogWithStation(StationId, assignedStationId), 12m).Value.Lines);
+
+            Assert.Equal(assignedStationId, line.StationId);
+        }
+
+        [Fact]
+        public void ALegacyProductWithoutAnAssignmentKeepsTheScalarStation()
+        {
+            var line = Assert.Single(OrderPricing.Evaluate(
+                [Line(1, 10m, [2m])], CatalogWithStation(StationId, null), 12m).Value.Lines);
+
+            Assert.Equal(StationId, line.StationId);
+        }
+
+        [Fact]
+        public void AnUnassignedProductWithoutALegacyStationHasNoStationSnapshot()
+        {
+            var line = Assert.Single(OrderPricing.Evaluate(
+                [Line(1, 10m, [2m])], CatalogWithStation(null, null), 12m).Value.Lines);
+
+            Assert.Null(line.StationId);
+        }
+
+        [Fact]
         public void AChangedSizePriceReturnsTheChangedItemsWithTheirCurrentPrices()
         {
             var result = OrderPricing.Evaluate([Line(1, 9m, [2m])], Catalog(), 11m);
@@ -155,16 +184,27 @@ namespace CafeHub.UnitTests.Orders
             bool isAvailable = true,
             IReadOnlyList<OrderCatalogSize>? sizes = null,
             IReadOnlyList<OrderCatalogAddon>? addons = null) =>
+            CatalogWithStation(StationId, null, status, isVisible, isAvailable, sizes, addons);
+
+        private static OrderCatalog CatalogWithStation(
+            Guid? stationId,
+            Guid? assignedStationId,
+            ProductStatus status = ProductStatus.Active,
+            bool isVisible = true,
+            bool isAvailable = true,
+            IReadOnlyList<OrderCatalogSize>? sizes = null,
+            IReadOnlyList<OrderCatalogAddon>? addons = null) =>
             new([
                 new OrderCatalogProduct(
                     ProductId,
                     "Latte",
-                    StationId,
+                    stationId,
                     status,
                     isVisible,
                     isAvailable,
                     sizes ?? [new OrderCatalogSize(SizeId, "Large", 10m)],
-                    addons ?? [new OrderCatalogAddon(AddonId, "Oat milk", 2m)]),
+                    addons ?? [new OrderCatalogAddon(AddonId, "Oat milk", 2m)],
+                    assignedStationId),
             ]);
     }
 }

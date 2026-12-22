@@ -17,6 +17,7 @@ namespace CafeHub.WebApi.Security
             var problems = new List<string>();
 
             BindInt(section, RequestLimitsConfigurationKeys.MaxBodyBytesKey, value => options.MaxBodyBytes = value, problems);
+            BindInt(section, RequestLimitsConfigurationKeys.UploadMaxBodyBytesKey, value => options.UploadMaxBodyBytes = value, problems);
             BindInt(section, RequestLimitsConfigurationKeys.MaxHeadersTotalBytesKey, value => options.MaxHeadersTotalBytes = value, problems);
             problems.AddRange(options.Validate());
 

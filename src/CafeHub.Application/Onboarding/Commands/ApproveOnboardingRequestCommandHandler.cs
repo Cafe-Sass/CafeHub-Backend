@@ -106,6 +106,7 @@ namespace CafeHub.Application.Onboarding.Commands
                 }
 
                 subscription.LinkToTenant(tenantId, now);
+                await subscriptionRepository.UpdateAsync(subscription, cancellationToken);
 
                 // Create one pending provisioning job.
                 var jobId = Guid.CreateVersion7();

@@ -134,6 +134,7 @@ Seed__Enabled=true
 Seed__DemoPassword=<demo-password>
 Seed__AllowedDatabaseHosts__0=postgres
 Public__AppBaseUrl=<public app origin>
+Cors__AllowedOrigins__0=https://cafehub-eight.vercel.app
 Provisioning__Worker__Enabled=true
 Ai__MenuImport__Provider=Fake
 ```

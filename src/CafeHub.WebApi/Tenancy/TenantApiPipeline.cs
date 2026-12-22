@@ -1,4 +1,3 @@
-using CafeHub.WebApi.Cors;
 using CafeHub.WebApi.RateLimiting;
 using CafeHub.WebApi.Security;
 using CafeHub.WebApi.Transport;
@@ -14,7 +13,6 @@ namespace CafeHub.WebApi.Tenancy
             app.UseMiddleware<TableQrResponseMiddleware>();
             app.UseExceptionHandler();
             app.UseTransportSecurity(app.Environment);
-            app.UseConfiguredCors();
             app.UseRateLimiter();
             app.UseMiddleware<TenantResolutionMiddleware>();
             app.UseAuthentication();

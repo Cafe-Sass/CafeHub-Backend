@@ -48,7 +48,44 @@ namespace CafeHub.UnitTests.Security
             var options = RequestLimitsOptionsBinder.Bind(new ConfigurationBuilder().Build());
 
             Assert.Equal(RequestLimitsOptions.DefaultMaxBodyBytes, options.MaxBodyBytes);
+            Assert.Equal(RequestLimitsOptions.DefaultUploadMaxBodyBytes, options.UploadMaxBodyBytes);
             Assert.Equal(RequestLimitsOptions.DefaultMaxHeadersTotalBytes, options.MaxHeadersTotalBytes);
+        }
+
+        [Fact]
+        public void Bind_WithNoUploadSetting_UsesTheSixMegabyteUploadDefault()
+        {
+            var options = RequestLimitsOptionsBinder.Bind(CreateConfiguration(CreateValidSettings()));
+
+            Assert.Equal(6291456, options.UploadMaxBodyBytes);
+            Assert.Equal(6291456, RequestLimitsOptions.DefaultUploadMaxBodyBytes);
+        }
+
+        [Fact]
+        public void Bind_WithAnUploadSetting_ReturnsTheBoundValue()
+        {
+            var settings = CreateValidSettings();
+            settings[RequestLimitsConfigurationKeys.UploadMaxBodyBytesPath] = "7340032";
+
+            var options = RequestLimitsOptionsBinder.Bind(CreateConfiguration(settings));
+
+            Assert.Equal(7340032, options.UploadMaxBodyBytes);
+        }
+
+        [Theory]
+        [InlineData("1023")]
+        [InlineData("33554433")]
+        public void Bind_WithAnUploadMaxBodyBytesOutsideTheConfiguredRange_FailsStartup(string invalidUploadMaxBodyBytes)
+        {
+            var settings = CreateValidSettings();
+            settings[RequestLimitsConfigurationKeys.UploadMaxBodyBytesPath] = invalidUploadMaxBodyBytes;
+
+            var exception = BindInvalid(settings);
+
+            Assert.Contains(
+                $"{RequestLimitsConfigurationKeys.UploadMaxBodyBytesPath} must be between {RequestLimitsOptions.MinMaxBodyBytes} and {RequestLimitsOptions.MaxMaxBodyBytes}",
+                exception.Message,
+                StringComparison.Ordinal);
         }
 
         [Fact]

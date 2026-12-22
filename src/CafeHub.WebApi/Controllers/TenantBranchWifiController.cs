@@ -54,6 +54,8 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPut("network")]
         [TenantAuthorize(TenantPermissions.WifiManage)]
+        [ProducesResponseType<WifiNetworkResponse>(StatusCodes.Status200OK, "application/json")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> SetNetwork(
             Guid branchId,
             [FromBody] SetBranchWifiNetworkRequest request,

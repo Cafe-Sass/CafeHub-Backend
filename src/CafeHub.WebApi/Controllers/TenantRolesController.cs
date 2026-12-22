@@ -28,6 +28,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost]
+        [ProducesResponseType<TenantRoleResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<TenantRoleResponse>> Create([FromRoute] string slug, CreateTenantRole request, CancellationToken cancellationToken)
         {
             var result = await sender.Send(request, cancellationToken);
@@ -44,6 +45,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpDelete("{roleId:guid}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> Retire(Guid roleId, CancellationToken cancellationToken)
         {
             var result = await sender.Send(new RetireTenantRole(roleId), cancellationToken);

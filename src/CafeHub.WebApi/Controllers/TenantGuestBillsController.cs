@@ -107,6 +107,7 @@ namespace CafeHub.WebApi.Controllers
         [HttpPost("{billReference}/payment-proofs")]
         [AllowAnonymous]
         [TableQrEndpoint(IsGuest = true)]
+        [Consumes("multipart/form-data")]
         [ProducesResponseType<SubmitPaymentProofResult>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]

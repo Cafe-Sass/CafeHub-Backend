@@ -26,6 +26,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [TenantAuthorize(TenantPermissions.StationsManage)]
+        [ProducesResponseType<StationResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<StationResponse>> Create(
             [FromRoute] string slug,
             [FromRoute] Guid branchId,

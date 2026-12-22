@@ -58,21 +58,48 @@ namespace CafeHub.UnitTests.Onboarding.Commands
         private sealed class FakeSubscriptionRepository : ISubscriptionRepository
         {
             public Subscription? Subscription { get; set; }
+            public Subscription? PersistedSubscription { get; private set; }
             public int FindCallCount { get; private set; }
             public int AddCallCount { get; private set; }
+            public int UpdateCallCount { get; private set; }
 
             public Task<Subscription?> FindByOnboardingRequestIdAsync(
                 Guid onboardingRequestId,
                 CancellationToken cancellationToken)
             {
                 FindCallCount++;
-                return Task.FromResult(Subscription);
+                return Task.FromResult(Subscription is null ? null : Copy(Subscription));
             }
 
             public Task AddAsync(Subscription subscription, SubscriptionPeriod initialPeriod, CancellationToken cancellationToken)
             {
                 AddCallCount++;
                 return Task.CompletedTask;
+            }
+
+            public Task UpdateAsync(Subscription subscription, CancellationToken cancellationToken)
+            {
+                UpdateCallCount++;
+                PersistedSubscription = Copy(subscription);
+                return Task.CompletedTask;
+            }
+
+            private static Subscription Copy(Subscription subscription)
+            {
+                var copy = Subscription.Create(
+                    subscription.Id,
+                    subscription.OnboardingRequestId,
+                    subscription.TenantId,
+                    subscription.Status,
+                    subscription.CreatedAt,
+                    subscription.CreatedBy);
+                typeof(Subscription)
+                    .GetProperty(nameof(Subscription.UpdatedAt))!
+                    .SetValue(copy, subscription.UpdatedAt);
+                typeof(Subscription)
+                    .GetProperty(nameof(Subscription.UpdatedBy))!
+                    .SetValue(copy, subscription.UpdatedBy);
+                return copy;
             }
         }
 
@@ -328,8 +355,11 @@ namespace CafeHub.UnitTests.Onboarding.Commands
             Assert.Equal(ReviewerId, tenantStore.Tenants[0].CreatedBy);
             Assert.Equal(response.TenantId, tenantStore.Tenants[0].Id);
 
-            // Subscription linked to tenant
-            Assert.Equal(response.TenantId, subscription.TenantId);
+            // Subscription linked to tenant and persisted with the tenant as the sole owner
+            Assert.Equal(1, subscriptionRepository.UpdateCallCount);
+            Assert.NotNull(subscriptionRepository.PersistedSubscription);
+            Assert.Equal(response.TenantId, subscriptionRepository.PersistedSubscription!.TenantId);
+            Assert.Null(subscriptionRepository.PersistedSubscription.OnboardingRequestId);
 
             // One pending provisioning job
             Assert.Single(provisioningJobStore.Jobs);
@@ -351,6 +381,42 @@ namespace CafeHub.UnitTests.Onboarding.Commands
             Assert.Equal(1, unitOfWork.BeginCount);
             Assert.Equal(1, unitOfWork.CommitCount);
             Assert.Equal(0, unitOfWork.RollbackCount);
+        }
+
+        [Fact]
+        public async Task Handle_Success_PersistsSubscriptionWithTenantAnchorThroughRepository()
+        {
+            var request = PaidRequest();
+            var storedSubscription = ActiveSubscription();
+            var now = new DateTimeOffset(2026, 10, 21, 12, 0, 0, TimeSpan.Zero);
+            var store = new FakeOnboardingRequestStore(request);
+            var tenantStore = new FakeTenantStore();
+            var subscriptionRepository = new FakeSubscriptionRepository { Subscription = storedSubscription };
+            var provisioningJobStore = new FakeProvisioningJobStore();
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+            var currentUser = new FakeCurrentUser { AdminId = ReviewerId };
+            var handler = BuildHandler(
+                store,
+                tenantStore,
+                subscriptionRepository,
+                provisioningJobStore,
+                unitOfWork,
+                auditWriter,
+                currentUser,
+                new FakeTimeProvider(now));
+
+            var result = await handler.Handle(new ApproveOnboardingRequestCommand(RequestId), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1, subscriptionRepository.UpdateCallCount);
+            var persisted = subscriptionRepository.PersistedSubscription;
+            Assert.NotNull(persisted);
+            Assert.Equal(result.Value!.TenantId, persisted!.TenantId);
+            Assert.Null(persisted.OnboardingRequestId);
+            Assert.Equal(now, persisted.UpdatedAt);
+            Assert.Equal(RequestId, storedSubscription.OnboardingRequestId);
+            Assert.Null(storedSubscription.TenantId);
         }
 
         [Fact]

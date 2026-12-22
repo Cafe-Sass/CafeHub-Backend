@@ -14,6 +14,7 @@ namespace CafeHub.UnitTests
             { ErrorType.NotFound, StatusCodes.Status404NotFound, "Not Found", "https://tools.ietf.org/html/rfc9110#section-15.5.5" },
             { ErrorType.Conflict, StatusCodes.Status409Conflict, "Conflict", "https://tools.ietf.org/html/rfc9110#section-15.5.10" },
             { ErrorType.Failure, StatusCodes.Status500InternalServerError, "Internal Server Error", "https://tools.ietf.org/html/rfc9110#section-15.6.1" },
+            { ErrorType.ServiceUnavailable, StatusCodes.Status503ServiceUnavailable, "Service Unavailable", "https://tools.ietf.org/html/rfc9110#section-15.6.4" },
         };
 
         [Theory]
@@ -141,6 +142,7 @@ namespace CafeHub.UnitTests
                 ErrorType.Forbidden => Error.Forbidden("Example.NoAccess", "A human readable message."),
                 ErrorType.NotFound => Error.NotFound("Example.NotFound", "A human readable message."),
                 ErrorType.Conflict => Error.Conflict("Example.ExistsAlready", "A human readable message."),
+                ErrorType.ServiceUnavailable => Error.ServiceUnavailable("Example.Unavailable", "A human readable message."),
                 _ => Error.Failure("Example.Unexpected", "A human readable message."),
             };
         }

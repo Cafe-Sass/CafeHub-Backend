@@ -128,6 +128,77 @@ namespace CafeHub.UnitTests.Billing
             Assert.Null(store.LastBranchId);
         }
 
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task Close_ARemainderRequiresAValidReasonBeforeSavingOrClosing(string? reason)
+        {
+            var bill = OpenBill();
+            var order = AcceptedOrder(bill, 10.00m);
+            var store = new FakeBillStore(new BillSettlement(bill, [order], []));
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = reason }, default);
+
+            Assert.False(result.IsSuccess);
+            var validation = Assert.IsType<ValidationError>(result.Error);
+            Assert.Equal("Validation.Failed", validation.Code);
+            var failure = Assert.Single(validation.Errors);
+            Assert.Equal(nameof(CloseBillCommand.Reason), failure.Field);
+            Assert.Equal(
+                "The close reason must be 3 to 256 characters with no control characters.",
+                failure.Message);
+            Assert.Equal(BillStatus.Open, bill.Status);
+            Assert.Empty(store.SavedCloses);
+        }
+
+        [Fact]
+        public async Task Close_ReturnsTheReceiptIdWhenTheBillAlreadyHasAReceipt()
+        {
+            var bill = OpenBill();
+            bill.Close("Staff shift ended", UserId, Now.AddMinutes(-10));
+            var receiptId = Guid.CreateVersion7();
+            var store = new FakeBillStore(new BillSettlement(bill, [], []) { ReceiptId = receiptId });
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = "Second attempt" }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(receiptId, result.Value!.ReceiptId);
+        }
+
+        [Fact]
+        public async Task Close_ReturnsNullReceiptIdWhenNoReceiptExists()
+        {
+            var bill = OpenBill();
+            var store = new FakeBillStore(new BillSettlement(bill, [], []));
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = "Guest left early" }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Null(result.Value!.ReceiptId);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public async Task Close_AnAlreadyClosedBillWithoutAReasonStillReturnsUnchanged(string? reason)
+        {
+            var bill = OpenBill();
+            bill.Close("Staff shift ended", UserId, Now.AddMinutes(-10));
+            var store = new FakeBillStore(new BillSettlement(bill, [], []));
+
+            var result = await new CloseBillCommandHandler(store, StaffUser(), new FixedClock(Now))
+                .Handle(new CloseBillCommand { BillId = bill.Id, Reason = reason }, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal("Staff shift ended", result.Value!.CloseReason);
+            Assert.Empty(store.SavedCloses);
+        }
+
         [Fact]
         public async Task Close_TheRemainingAmountIgnoresOrdersThatAreNotAccepted()
         {

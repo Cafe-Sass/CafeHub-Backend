@@ -50,6 +50,22 @@ namespace CafeHub.UnitTests.Menu.Persistence
         }
 
         [Fact]
+        public async Task SearchUsesASingleBackslashEscapeLiteral()
+        {
+            var executed = Capture();
+            await using var context = CreateContext(executed);
+            var store = new GuestMenuStore(context);
+
+            await store.ListAsync(
+                BranchId, "Espresso", null, null, null, null, 1, 20, DefaultSort(), false, default);
+
+            var command = Assert.Single(executed.Commands);
+            Assert.Contains(@"ESCAPE '\'", command.Sql);
+            Assert.DoesNotContain(@"ESCAPE '\\'", command.Sql);
+            Assert.Contains(command.Values, value => Equals(value, "%Espresso%"));
+        }
+
+        [Fact]
         public async Task CategoryKindCaffeineAndTagFiltersUseBoundParameters()
         {
             var executed = Capture();
@@ -123,7 +139,7 @@ namespace CafeHub.UnitTests.Menu.Persistence
 
             var command = Assert.Single(executed.Commands);
             Assert.Contains("ILIKE", command.Sql);
-            Assert.Contains("ESCAPE", command.Sql);
+            Assert.Contains(@"ESCAPE '\'", command.Sql);
             Assert.Contains(command.Values, value => Equals(value, @"%\%\_\\%"));
             Assert.Contains(command.Values, value => Equals(value, 5));
         }

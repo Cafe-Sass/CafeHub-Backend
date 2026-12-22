@@ -98,6 +98,8 @@ namespace CafeHub.UnitTests.Provisioning.Persistence
             Assert.Single(await context.TenantRoles.ToListAsync());
             Assert.Single(await context.TenantUserRoles.ToListAsync());
             Assert.Single(await context.CafeSettings.ToListAsync());
+            var readiness = Assert.Single(await context.ProductRoutingReadiness.ToListAsync());
+            Assert.True(readiness.Singleton);
             Assert.Single(await context.TenantAuditRecords
                 .Where(audit => audit.ActionCode == "tenant.provisioned.seeded")
                 .ToListAsync());

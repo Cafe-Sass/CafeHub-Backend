@@ -291,6 +291,7 @@ namespace CafeHub.UnitTests.Tables
             builder.Services.AddSingleton<ISender>(sender);
 
             var app = builder.Build();
+            app.UseConfiguredCors();
             app.ConfigureTenantApi();
             ((IApplicationBuilder)app).UseEndpoints(_ => { });
             return app;

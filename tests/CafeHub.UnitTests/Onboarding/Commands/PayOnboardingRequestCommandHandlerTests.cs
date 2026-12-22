@@ -109,6 +109,11 @@ namespace CafeHub.UnitTests.Onboarding.Commands
                 AddCallCount++;
                 return Task.CompletedTask;
             }
+
+            public Task UpdateAsync(Subscription subscription, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
         }
 
         private static PayOnboardingRequestCommandHandler BuildHandler(

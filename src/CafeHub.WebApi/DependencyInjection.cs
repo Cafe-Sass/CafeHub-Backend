@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CafeHub.Application.Abstractions.Correlation;
 using CafeHub.Application.Identity;
 using CafeHub.Domain.Identity;
@@ -9,11 +10,13 @@ using CafeHub.WebApi.Database;
 using CafeHub.WebApi.Documentation;
 using CafeHub.WebApi.RateLimiting;
 using CafeHub.WebApi.Seeding;
+using CafeHub.WebApi.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +37,23 @@ namespace CafeHub.WebApi
             services.AddHostedService<MasterMigrationStartupHostedService>();
 
             return services;
+        }
+
+        public static IMvcBuilder AddApiSerialization(this IMvcBuilder builder)
+        {
+            if (builder is null)
+            {
+                throw new ArgumentNullException(nameof(builder));
+            }
+
+            var enumConverter = new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false);
+            builder.Services.Configure<MvcOptions>(options =>
+                options.ModelBinderProviders.Insert(0, new StrictEnumModelBinderProvider()));
+            builder.Services.ConfigureHttpJsonOptions(options =>
+                options.SerializerOptions.Converters.Add(enumConverter));
+
+            return builder.AddJsonOptions(options =>
+                options.JsonSerializerOptions.Converters.Add(enumConverter));
         }
 
         public static IServiceCollection AddCorrelationId(this IServiceCollection services)
@@ -274,12 +294,23 @@ namespace CafeHub.WebApi
 
             services.AddSingleton<OpenApiExposurePolicy>();
             var bearerSecurityTransformer = new BearerSecurityTransformer();
+            var guestDisplayNameTransformer = new GuestDisplayNameRequestTransformer();
             services.AddOpenApi(options =>
             {
                 options.AddDocumentTransformer(new ProblemDetailsDocumentTransformer());
                 options.AddDocumentTransformer(bearerSecurityTransformer);
+                options.AddSchemaTransformer(new ProductItemIdSchemaTransformer());
+                options.AddSchemaTransformer(new CloseBillRequestSchemaTransformer());
+                options.AddSchemaTransformer(new SetBranchWifiNetworkRequestSchemaTransformer());
+                options.AddSchemaTransformer(new SetBranchProductAvailabilityRequestSchemaTransformer());
+                options.AddSchemaTransformer(guestDisplayNameTransformer);
+                options.AddSchemaTransformer(new EnumSchemaTransformer());
+                options.AddSchemaTransformer(new OnboardingStatusSchemaTransformer());
                 options.AddOperationTransformer(bearerSecurityTransformer);
+                options.AddOperationTransformer(guestDisplayNameTransformer);
                 options.AddOperationTransformer(new RequiredQueryParameterTransformer());
+                options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
+                options.AddOperationTransformer(new UploadLimitsOperationTransformer());
             });
 
             return services;

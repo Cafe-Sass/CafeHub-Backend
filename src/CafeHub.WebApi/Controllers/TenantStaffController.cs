@@ -28,6 +28,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPost]
         [TenantAuthorize(TenantPolicies.TenantOwner)]
+        [ProducesResponseType<StaffResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<StaffResponse>> Create(
             [FromRoute] string slug,
             [FromBody] CreateStaffRequest request,
@@ -159,6 +160,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPut("{staffId:guid}/roles")]
         [TenantAuthorize(TenantPermissions.RolesManage)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> SetRoles(Guid staffId, ReplaceStaffRolesRequest request, CancellationToken cancellationToken)
         {
             var result = await sender.Send(new ReplaceStaffRoles(staffId, request.RoleIds), cancellationToken);
@@ -167,6 +169,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPut("{staffId:guid}/permissions")]
         [TenantAuthorize(TenantPermissions.RolesManage)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> SetPermissions(Guid staffId, ReplaceStaffPermissionsRequest request, CancellationToken cancellationToken)
         {
             var result = await sender.Send(new ReplaceStaffPermissions(staffId, request.PermissionCodes), cancellationToken);
@@ -183,6 +186,7 @@ namespace CafeHub.WebApi.Controllers
 
         [HttpPut("{staffId:guid}/stations")]
         [TenantAuthorize(TenantPermissions.StationsManage)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> SetStaffStations(
             Guid staffId,
             [FromBody] SetStaffStationsRequest request,

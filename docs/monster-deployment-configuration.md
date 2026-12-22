@@ -114,7 +114,9 @@ Run each worker in one host per environment unless the lease-based claim is the 
 | `Notifications:Worker:WorkerId` | `Notifications__Worker__WorkerId` | Optional | `<machine>-<guid>` | Worker identity recorded on a claimed attempt. | Generated when unset. | Default | No |
 | `Ai:Insights:Provider` | `Ai__Insights__Provider` | Optional | `None` | Business insight provider. Only the deterministic `None` fallback is implemented. | Any other value stops the host at startup. | `None` | No |
 | `Ai:Discovery:Provider` | `Ai__Discovery__Provider` | Optional | `None` | Product discovery provider. Only `None` (keyword fallback) is implemented. | Any other value stops the host at startup. | `None` | No |
-| `Ai:MenuImport:Provider` | `Ai__MenuImport__Provider` | Conditional | `None` | Menu import extraction. `None` returns `MenuImports.ProviderNotConfigured`; `Fake` returns deterministic local rows. | Any other value stops the host at startup. | `Fake` while running the development seed or demoing menu import; otherwise `None` | No |
+| `Ai:MenuImport:Provider` | `Ai__MenuImport__Provider` | Conditional | `None` | Menu import extraction. `None` returns `MenuImports.ProviderNotConfigured`; `Fake` returns deterministic local rows; `MenuExtractionApi` calls the Menu Extraction API. | Any other value stops the host at startup. | `MenuExtractionApi` once the service is published; `Fake` for demos; otherwise `None` | No |
+| `Ai:MenuImport:Api:BaseUrl` | `Ai__MenuImport__Api__BaseUrl` | Required when the provider is `MenuExtractionApi` | empty | Absolute `https` URL of the Menu Extraction API. | A missing or invalid value stops the host at startup. | The published service URL | No |
+| `Ai:MenuImport:Api:TimeoutSeconds` | `Ai__MenuImport__Api__TimeoutSeconds` | No | `60` | Timeout of one extraction call. | A value outside 1 to 300 stops the host at startup. | `60` | No |
 
 Print connectors and attendance devices authenticate with keys created through the API and stored in the database. They do not use host configuration.
 
@@ -123,10 +125,10 @@ Print connectors and attendance devices authenticate with keys created through t
 | Configuration Key | Environment Variable | Required? | Default | Purpose | Failure Impact | MonsterASP Value | Secret? |
 |---|---|---|---|---|---|---|---|
 | `OpenApi:ExposeOutsideDevelopment` | `OpenApi__ExposeOutsideDevelopment` | Optional | `false` | Exposes `/openapi/v1.json` and `/swagger` outside Development. | Missing/invalid behaves as `false`. | Keep `false` on MonsterASP unless deliberately exposing API docs | No |
-| `Cors:AllowedOrigins` | `Cors__AllowedOrigins__0`, `...__1`, ... | Required for browser clients | `[]` | Exact allowed origins; wildcard rejected. | With no origins, browser cross-origin calls fail CORS preflight. Invalid origin stops the host at startup. | The deployed frontend origin(s), e.g. `https://<frontend-origin>` | No |
-| `Cors:AllowedMethods` | `Cors__AllowedMethods__0`, ... | Optional | GET, POST, PUT, PATCH, DELETE | Allowed methods. | Missing keeps defaults. | Default; keep `DELETE` | No |
-| `Cors:AllowedHeaders` | `Cors__AllowedHeaders__0`, ... | Optional | Authorization, Content-Type, Idempotency-Key, X-Correlation-Id | Allowed request headers. | Missing keeps defaults. | Default | No |
-| `Cors:ExposedHeaders` | `Cors__ExposedHeaders__0`, ... | Optional | X-Correlation-Id, Retry-After | Response headers readable by browsers. | Missing keeps defaults. | Default | No |
+| `Cors:AllowedOrigins` | `Cors__AllowedOrigins__0`, `...__1`, ... | Required for browser clients | `[]` in code; shipped config sets `https://cafehub-eight.vercel.app` | Exact allowed origins; wildcard rejected. Origins are normalized to lower-case scheme/host without default port or trailing slash. | With no origins, browser cross-origin calls fail CORS preflight. Invalid origin or non-HTTPS origin outside Development stops the host at startup. | `https://cafehub-eight.vercel.app` | No |
+| `Cors:AllowedMethods` | `Cors__AllowedMethods__0`, ... | Optional | GET, POST, PUT, PATCH, DELETE, OPTIONS | Allowed methods. | Missing keeps defaults. | Default; keep `DELETE` | No |
+| `Cors:AllowedHeaders` | `Cors__AllowedHeaders__0`, ... | Optional | Authorization, Content-Type, Idempotency-Key, X-Guest-Device, X-Correlation-Id | Allowed request headers. | Missing keeps defaults. | Default | No |
+| `Cors:ExposedHeaders` | `Cors__ExposedHeaders__0`, ... | Optional | Location, Retry-After, X-Correlation-Id, Content-Disposition | Response headers readable by browsers. | Missing keeps defaults. | Default | No |
 | `Cors:AllowCredentials` | `Cors__AllowCredentials` | Optional | `false` | Sends credentials in CORS. | `true` requires at least one allowed origin or startup fails. | `false` (bearer tokens do not need cookies) | No |
 | `Cors:MaxAgeSeconds` | `Cors__MaxAgeSeconds` | Optional | `600` | Preflight cache lifetime (0–86400). | Out-of-range value stops the host. | Default | No |
 | `RequestLimits:MaxBodyBytes` | `RequestLimits__MaxBodyBytes` | Optional | `1048576` | Maximum request body (1024–33554432). | Out-of-range value stops the host. | Default; raise only if uploads require it | No |
@@ -175,7 +177,7 @@ The seed never runs automatically at startup. It runs only through `POST /api/v1
 | `TenantConnections:<secretReference>` | `TenantConnections__<secretReference>` | Legacy resolver is not registered; runtime tenant connections come from the registry plus `Provisioning:CredentialMasterKey`. |
 | `Seed:AllowInProduction` with any value other than an explicit temporary `true` | `Seed__AllowInProduction` | Leaving it true after seeding re-opens the Production override. Turn it off with `Seed:Enabled`. |
 | `Payments:Mock:AllowOutsideDevelopment` once a real provider is added | `Payments__Mock__AllowOutsideDevelopment` | The mock gateway must not be reachable in the final live environment. |
-| `Ai:*:Provider` values other than the implemented ones | `Ai__Insights__Provider`, `Ai__Discovery__Provider`, `Ai__MenuImport__Provider` | Unsupported values stop the host. Use `None` (or `Fake` only for demo menu import). |
+| `Ai:*:Provider` values other than the implemented ones | `Ai__Insights__Provider`, `Ai__Discovery__Provider`, `Ai__MenuImport__Provider` | Unsupported values stop the host. Use `None` (or `Fake` for demo menu import, or `MenuExtractionApi` with `Ai__MenuImport__Api__BaseUrl`). |
 | `ASPNETCORE_ENVIRONMENT` = `Development` | `ASPNETCORE_ENVIRONMENT` | Disables HTTPS enforcement and changes OpenAPI/seed behaviour; the current deployment must stay `Production`. |
 
 ## Duplicate, obsolete, and conflicting entries
@@ -208,7 +210,7 @@ The seed never runs automatically at startup. It runs only through `POST /api/v1
 4. Set the remaining required values:
    - `Jwt__Issuer`, `Jwt__Audience`, `Jwt__SigningKey`, `Jwt__Tenant__Audience`
    - `PlatformSeed__SuperAdminEmail`, `PlatformSeed__SuperAdminPassword` (only if the Master database is fresh)
-   - `Cors__AllowedOrigins__0` (the deployed frontend origin)
+   - `Cors__AllowedOrigins__0=https://cafehub-eight.vercel.app` (the deployed frontend origin)
    - `Payments__Mock__AllowOutsideDevelopment=true` for this demo environment
 5. For the demo seed:
    - `Seed__Enabled=true`

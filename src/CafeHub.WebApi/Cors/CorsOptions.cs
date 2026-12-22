@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace CafeHub.WebApi.Cors
 {
     /// <summary>
@@ -16,9 +14,9 @@ namespace CafeHub.WebApi.Cors
         public CorsOptions()
         {
             AllowedOrigins = Array.Empty<string>();
-            AllowedMethods = new[] { "GET", "POST", "PUT", "PATCH", "DELETE" };
-            AllowedHeaders = new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id" };
-            ExposedHeaders = new[] { "X-Correlation-Id", "Retry-After" };
+            AllowedMethods = new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS" };
+            AllowedHeaders = new[] { "Authorization", "Content-Type", "Idempotency-Key", "X-Guest-Device", "X-Correlation-Id" };
+            ExposedHeaders = new[] { "Location", "Retry-After", "X-Correlation-Id", "Content-Disposition" };
         }
 
         public IReadOnlyList<string> AllowedOrigins { get; set; }
@@ -33,21 +31,23 @@ namespace CafeHub.WebApi.Cors
 
         public int MaxAgeSeconds { get; set; } = DefaultMaxAgeSeconds;
 
-        public IReadOnlyList<string> Validate()
+        public IReadOnlyList<string> Validate(bool isDevelopment = false)
         {
             var problems = new List<string>();
 
             foreach (var origin in AllowedOrigins)
             {
-                if (!IsAllowedOrigin(origin))
+                if (origin is not null && origin.Contains('*'))
                 {
-                    problems.Add($"{CorsConfigurationKeys.AllowedOriginsPath} contains an entry that is not an absolute http or https origin without path, query, or trailing slash.");
+                    problems.Add($"{CorsConfigurationKeys.AllowedOriginsPath}: A wildcard origin is not allowed.");
+                    continue;
                 }
-            }
 
-            if (AllowedOrigins.Contains("*"))
-            {
-                problems.Add($"{CorsConfigurationKeys.AllowedOriginsPath}: A wildcard origin is not allowed.");
+                if (origin is null || !TryNormalizeOrigin(origin, isDevelopment, out _))
+                {
+                    problems.Add(
+                        $"{CorsConfigurationKeys.AllowedOriginsPath} contains an entry that is not an allowed origin. Origins must be absolute HTTPS origins without path, query, fragment, or trailing slash; HTTP is allowed only in Development.");
+                }
             }
 
             if (AllowCredentials && AllowedOrigins.Count == 0)
@@ -64,39 +64,36 @@ namespace CafeHub.WebApi.Cors
             return problems;
         }
 
-        private static bool IsAllowedOrigin(string origin)
+        internal static bool TryNormalizeOrigin(string origin, bool isDevelopment, out string normalized)
         {
-            if (string.IsNullOrWhiteSpace(origin))
+            normalized = string.Empty;
+            if (string.IsNullOrWhiteSpace(origin)
+                || origin.Contains('*')
+                || origin.Any(char.IsWhiteSpace)
+                || !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
             {
                 return false;
             }
 
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+            if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
             {
                 return false;
             }
 
-            if (uri.Scheme != "http" && uri.Scheme != "https")
+            if (uri.Scheme == Uri.UriSchemeHttp && !isDevelopment)
             {
                 return false;
             }
 
-            var pathAndQuery = uri.PathAndQuery;
-            if (pathAndQuery != "/" && pathAndQuery != string.Empty)
+            if (uri.UserInfo.Length > 0
+                || uri.Fragment.Length > 0
+                || (uri.PathAndQuery != "/" && uri.PathAndQuery != string.Empty)
+                || origin.EndsWith("/", StringComparison.Ordinal))
             {
                 return false;
             }
 
-            if (uri.Fragment.Length > 0)
-            {
-                return false;
-            }
-
-            if (origin.EndsWith("/", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
+            normalized = uri.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
             return true;
         }
     }

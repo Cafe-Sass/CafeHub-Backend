@@ -156,6 +156,23 @@ namespace CafeHub.UnitTests.Promotions
         }
 
         [Fact]
+        public async Task GuestMedia_ReturnedStreamStartsAtTheBeginning()
+        {
+            var storage = new FakeMediaStorage();
+            var key = await SaveAsync(storage, PngBytes);
+            var handler = MediaHandler(storage, new FakeGuestPromoStore(), Profile(key.Value));
+
+            var result = await handler.Handle(new GetGuestMediaQuery(key.Value), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            await using var content = result.Value!.Content;
+            Assert.Equal(0, content.Position);
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy);
+            Assert.Equal(PngBytes, copy.ToArray());
+        }
+
+        [Fact]
         public async Task GuestMedia_AnInactiveTenantContextIsTheUniformNotFound()
         {
             var storage = new FakeMediaStorage();
