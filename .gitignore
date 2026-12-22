@@ -437,6 +437,7 @@ coverage/
 coveragereport/
 .env
 .env.*
+!.env.example
 appsettings.*.local.json
 *.local.json
 /Docs/Prd.md
