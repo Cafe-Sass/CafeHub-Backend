@@ -128,7 +128,7 @@ docker run --rm -p 8080:8080 \
   cafehub-api:local
 ```
 
-The container listens on `http://+:8080`; the image healthcheck calls `GET /health/live`, which answers without touching a dependency, and `GET /health/ready` checks the Master database. The media volume is mounted at `/private/media` because `Program.cs` derives `Media:RootPath` from the content root. No setting is baked into the image: required settings come from the environment, and a missing or weak one stops the host with the existing validation message.
+The container listens on `http://+:8080`; the image healthcheck calls `GET /health/live`, and `GET /health/ready` checks the Master database (returning `503` when it is unreachable). Every request, including health probes, passes tenant resolution, so `ASPNETCORE_ENVIRONMENT`, `Public:AppBaseUrl`, `TenantDatabases:Host`, `ConnectionStrings:Master`, the four JWT values, `Provisioning:AdminConnectionString`, and `Provisioning:CredentialMasterKey` must be set for `/health/live` to answer `200`. The media volume is mounted at `/private/media`, the path `Program.cs` computes as `<content root>/../private/media`; `Media:RootPath` (`Media__RootPath`) is never set because the code overwrites any configured value. No secret is baked into the image: required settings come from the environment, and a missing or weak one stops the host with the existing validation message.
 
 ## Provisioning worker
 
