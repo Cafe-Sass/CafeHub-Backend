@@ -103,6 +103,33 @@ dotnet run --project src/CafeHub.WebApi
 
 It starts and listens (launch profile `http` binds `http://localhost:5088`). Local secrets are not required for start-up; connection strings are resolved lazily when database work is actually exercised, and a missing setting then fails closed with a clear exception naming the missing key.
 
+## Container image
+
+Build from the repository root, passing the commit the image contains:
+
+```bash
+docker build \
+  --build-arg VCS_REF="$(git rev-parse --short HEAD)" \
+  --tag cafehub-api:local .
+```
+
+The Dockerfile builds with `mcr.microsoft.com/dotnet/sdk:10.0`, publishes in Release without an app host, and runs the publish output on `mcr.microsoft.com/dotnet/aspnet:10.0` as the image's non-root `app` user. Project files are copied before the source, so a source-only change reuses the restore layer.
+
+Run it with the settings as environment variables (`__` separates sections):
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e ConnectionStrings__Master="<master-connection-string>" \
+  -e Jwt__Issuer="<jwt-issuer>" \
+  -e Jwt__Audience="<jwt-audience>" \
+  -e Jwt__SigningKey="<jwt-signing-key>" \
+  -e Public__AppBaseUrl="<https-public-app-origin>" \
+  -v cafehub-media:/private/media \
+  cafehub-api:local
+```
+
+The container listens on `http://+:8080`; the image healthcheck calls `GET /health/live`, and `GET /health/ready` checks the Master database (returning `503` when it is unreachable). Every request, including health probes, passes tenant resolution, so `ASPNETCORE_ENVIRONMENT`, `Public:AppBaseUrl`, `TenantDatabases:Host`, `ConnectionStrings:Master`, the four JWT values, `Provisioning:AdminConnectionString`, and `Provisioning:CredentialMasterKey` must be set for `/health/live` to answer `200`. The media volume is mounted at `/private/media`, the path `Program.cs` computes as `<content root>/../private/media`; `Media:RootPath` (`Media__RootPath`) is never set because the code overwrites any configured value. No secret is baked into the image: required settings come from the environment, and a missing or weak one stops the host with the existing validation message.
+
 ## Provisioning worker
 
 The provisioning worker creates tenant databases and provisions cafes from approved onboarding requests. Run it from the host (it is a hosted service registered in `CafeHub.Infrastructure`). Run it twice with no duplicates to verify idempotency (see the final verification report for the observed result).
