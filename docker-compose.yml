@@ -1,0 +1,25 @@
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    image: cafehub-api:local
+    env_file:
+      - ${API_ENV_FILE:-.env}
+    ports:
+      # Loopback only: do not publish the API beyond the local machine.
+      - "127.0.0.1:${API_HOST_PORT:-5089}:8080"
+    volumes:
+      # Program.cs computes the media root as <content root>/../private/media.
+      - media_data:/private/media
+    restart: unless-stopped
+    healthcheck:
+      # The image keeps /health/live; Compose gates readiness on the Master probe.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  media_data:
