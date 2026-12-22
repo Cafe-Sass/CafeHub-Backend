@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cafehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
+      POSTGRES_DB: ${POSTGRES_DB:-cafehub_master}
+    ports:
+      # Loopback only: host tools use this port; containers use postgres:5432.
+      - "127.0.0.1:${PG_HOST_PORT:-55433}:5432"
+    volumes:
+      # postgres:18 declares /var/lib/postgresql as its volume (PGDATA=/var/lib/postgresql/18/docker).
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    image: cafehub-migrate:local
+    env_file:
+      - ${API_ENV_FILE:-.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      # Local-only: enables the provisioning and tenant upgrade workers against the
+      # loopback local Postgres. Never use this override against a shared or production DB.
+      Provisioning__Worker__Enabled: "true"
+      Upgrades__Worker__Enabled: "true"
+      Seed__Enabled: "false"
+
+volumes:
+  postgres_data:

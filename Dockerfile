@@ -18,6 +18,26 @@ RUN dotnet publish src/CafeHub.WebApi/CafeHub.WebApi.csproj \
     --output /app/publish \
     /p:UseAppHost=false
 
+FROM build AS migrations
+# Keep dotnet-ef aligned with the Microsoft.EntityFrameworkCore.* package versions.
+ENV ConnectionStrings__Master="Host=placeholder;Port=5432;Database=cafehub_master;Username=placeholder;Password=placeholder"
+RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.13 \
+    && mkdir -p /app/migrate \
+    && /tools/dotnet-ef migrations bundle \
+        --context MasterDbContext \
+        --project src/CafeHub.Infrastructure/CafeHub.Infrastructure.csproj \
+        --startup-project src/CafeHub.WebApi/CafeHub.WebApi.csproj \
+        --configuration Release \
+        --no-build \
+        --output /app/migrate/efbundle \
+        --force
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS migrate
+WORKDIR /migrate
+COPY --from=migrations /app/migrate/efbundle /migrate/efbundle
+USER $APP_UID
+ENTRYPOINT ["/bin/sh", "-c", "test -n \"$ConnectionStrings__Master\" || { echo 'ConnectionStrings__Master is required' >&2; exit 1; }; exec /migrate/efbundle --connection \"$ConnectionStrings__Master\""]
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
 ARG VCS_REF=unknown
