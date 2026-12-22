@@ -11,6 +11,7 @@ COPY src/CafeHub.WebApi/CafeHub.WebApi.csproj src/CafeHub.WebApi/
 RUN dotnet restore src/CafeHub.WebApi/CafeHub.WebApi.csproj
 
 COPY src/ src/
+COPY database/scripts/NormalizeTenantUserEmail.Backfill.sql database/scripts/
 RUN dotnet publish src/CafeHub.WebApi/CafeHub.WebApi.csproj \
     --configuration Release \
     --no-restore \
