@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using CafeHub.Application.Abstractions.Correlation;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Onboarding;
@@ -21,11 +22,16 @@ namespace CafeHub.WebApi.Controllers
     public sealed class OnboardingRequestsController : ControllerBase
     {
         private readonly ISender sender;
+        private readonly OnboardingRegistrationRateLimiter registrationRateLimiter;
         private readonly ICorrelationIdAccessor? correlationIdAccessor;
 
-        public OnboardingRequestsController(ISender sender, ICorrelationIdAccessor? correlationIdAccessor = null)
+        public OnboardingRequestsController(
+            ISender sender,
+            OnboardingRegistrationRateLimiter registrationRateLimiter,
+            ICorrelationIdAccessor? correlationIdAccessor = null)
         {
             this.sender = sender ?? throw new ArgumentNullException(nameof(sender));
+            this.registrationRateLimiter = registrationRateLimiter ?? throw new ArgumentNullException(nameof(registrationRateLimiter));
             this.correlationIdAccessor = correlationIdAccessor;
         }
 
@@ -37,6 +43,22 @@ namespace CafeHub.WebApi.Controllers
             RegisterOwnerCommand command,
             CancellationToken cancellationToken)
         {
+            var ipLease = registrationRateLimiter.AcquireIp(AuthRateLimitPolicy.GetPartitionKey(HttpContext));
+            if (!ipLease.IsAcquired)
+            {
+                return RejectRateLimited(ipLease);
+            }
+
+            var emailLease = registrationRateLimiter.AcquireEmail(
+                OnboardingRegistrationRateLimiting.GetPartitionKey(command.OwnerEmail));
+            if (!emailLease.IsAcquired)
+            {
+                ipLease.Dispose();
+                return RejectRateLimited(emailLease);
+            }
+
+            HttpContext.Response.RegisterForDispose(ipLease);
+            HttpContext.Response.RegisterForDispose(emailLease);
             var result = await sender.Send(command, cancellationToken);
 
             if (result.IsSuccess)
@@ -48,6 +70,13 @@ namespace CafeHub.WebApi.Controllers
             }
 
             return result.ToProblemResult(HttpContext, correlationIdAccessor);
+        }
+
+        private ObjectResult RejectRateLimited(RateLimitLease lease)
+        {
+            var rejection = OnboardingRegistrationRateLimiting.CreateRejection(HttpContext, lease);
+            lease.Dispose();
+            return rejection;
         }
 
         [HttpPost("{id}/payments")]

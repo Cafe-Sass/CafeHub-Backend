@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using CafeHub.Application.Identity;
 using FluentValidation;
 
 namespace CafeHub.Application.Onboarding.Commands
@@ -34,11 +33,6 @@ namespace CafeHub.Application.Onboarding.Commands
                 .When(command => command.OwnerPhone is not null)
                 .Matches(PhonePattern)
                 .When(command => !string.IsNullOrWhiteSpace(command.OwnerPhone));
-
-            RuleFor(command => command.Password)
-                .NotEmpty()
-                .Must(NewPasswordPolicy.IsValid)
-                .WithMessage(NewPasswordPolicy.Requirements);
 
             RuleFor(command => command.Slug)
                 .NotEmpty();

@@ -37,6 +37,7 @@ namespace CafeHub.UnitTests
             Assert.Equal(7, options.PermitLimit);
             Assert.Equal(30, options.WindowSeconds);
             Assert.Equal(TimeSpan.FromSeconds(30), options.Window);
+            Assert.NotNull(serviceProvider.GetRequiredService<OnboardingRegistrationRateLimiter>());
         }
 
         [Fact]
