@@ -79,13 +79,13 @@ namespace CafeHub.Application.Orders.Commands
 
             order.AttachToBill(bill.Value.Id);
 
-            await printJobs.EnqueueOrderTicketAsync(order, cancellationToken);
-
             var save = await decisionStore.SaveDecisionAsync(order, cancellationToken);
             if (save.IsFailure)
             {
                 return Result.Failure<OrderDecisionResult>(save.Error!);
             }
+
+            await printJobs.EnqueueOrderTicketAsync(order, cancellationToken);
 
             var issued = await wifiVouchers.IssueForOrderAsync(order, currentUser.UserId, cancellationToken);
             if (issued.IsFailure)

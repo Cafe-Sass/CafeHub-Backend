@@ -196,6 +196,47 @@ namespace CafeHub.UnitTests.Orders
         }
 
         [Fact]
+        public async Task Accept_SavesTheDecisionBeforeQueueingTheTicket()
+        {
+            var order = PendingOrder();
+            var calls = new List<string>();
+            var store = new FakeOrderDecisionStore(order)
+            {
+                OnSave = _ => calls.Add("save"),
+            };
+            var printJobs = new FakePrintJobQueue
+            {
+                OnEnqueue = _ => calls.Add("ticket"),
+            };
+            var handler = CreateAcceptHandler(
+                store, StaffUser(BranchId), new RecordingAuditWriter(), Now, printJobs: printJobs);
+
+            var result = await handler.Handle(new AcceptOrderCommand(order.Id), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(["save", "ticket"], calls);
+        }
+
+        [Fact]
+        public async Task Accept_ALostConcurrencyRaceQueuesNoTicket()
+        {
+            var order = PendingOrder();
+            var store = new FakeOrderDecisionStore(order)
+            {
+                SaveFailure = OrdersErrors.StatusConflict(OrderStatus.Accepted),
+            };
+            var printJobs = new FakePrintJobQueue();
+            var handler = CreateAcceptHandler(
+                store, StaffUser(BranchId), new RecordingAuditWriter(), Now, printJobs: printJobs);
+
+            var result = await handler.Handle(new AcceptOrderCommand(order.Id), default);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OrdersErrors.StatusConflictCode, result.Error!.Code);
+            Assert.Empty(printJobs.TicketOrders);
+        }
+
+        [Fact]
         public async Task Reject_APendingOrderTransitionsToRejectedAndStoresTheTrimmedReason()
         {
             var order = PendingOrder();
@@ -474,6 +515,8 @@ namespace CafeHub.UnitTests.Orders
 
             public Error? SaveFailure { get; init; }
 
+            public Action<Order>? OnSave { get; init; }
+
             public Task<Order?> FindDecisionTargetAsync(Guid? branchId, Guid orderId, CancellationToken cancellationToken)
             {
                 LastBranchLookup = branchId;
@@ -482,9 +525,13 @@ namespace CafeHub.UnitTests.Orders
 
             public Task<Result<OrderStatus>> SaveDecisionAsync(Order order, CancellationToken cancellationToken)
             {
-                return SaveFailure is not null
-                    ? Task.FromResult(Result.Failure<OrderStatus>(SaveFailure))
-                    : Task.FromResult(Result.Success(order.Status));
+                if (SaveFailure is not null)
+                {
+                    return Task.FromResult(Result.Failure<OrderStatus>(SaveFailure));
+                }
+
+                OnSave?.Invoke(order);
+                return Task.FromResult(Result.Success(order.Status));
             }
         }
 
@@ -572,8 +619,11 @@ namespace CafeHub.UnitTests.Orders
 
             public List<Receipt> Receipts { get; } = [];
 
+            public Action<Order>? OnEnqueue { get; init; }
+
             public Task EnqueueOrderTicketAsync(Order order, CancellationToken cancellationToken)
             {
+                OnEnqueue?.Invoke(order);
                 TicketOrders.Add(order);
                 return Task.CompletedTask;
             }
