@@ -35,14 +35,14 @@ namespace CafeHub.UnitTests.Attendance
             var get = Action(nameof(TenantAttendanceController.GetSettings));
             Assert.Equal("settings", get.GetCustomAttribute<HttpGetAttribute>()!.Template);
             Assert.Equal(
-                TenantPermissions.AttendanceManage,
+                TenantPermissions.CafeAttendanceManage,
                 Assert.IsType<TenantAuthorizeAttribute>(
                     get.GetCustomAttribute<TenantAuthorizeAttribute>()).Policy);
 
             var put = Action(nameof(TenantAttendanceController.UpdateSettings));
             Assert.Equal("settings", put.GetCustomAttribute<HttpPutAttribute>()!.Template);
             Assert.Equal(
-                TenantPermissions.AttendanceManage,
+                TenantPermissions.CafeAttendanceManage,
                 Assert.IsType<TenantAuthorizeAttribute>(
                     put.GetCustomAttribute<TenantAuthorizeAttribute>()).Policy);
             Assert.NotNull(put.GetParameters().Single(parameter => parameter.Name == "request"));

@@ -26,7 +26,7 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpGet("settings")]
-        [TenantAuthorize(TenantPermissions.AttendanceManage)]
+        [TenantAuthorize(TenantPermissions.CafeAttendanceManage)]
         [ProducesResponseType<AttendanceSettingsResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<AttendanceSettingsResponse>> GetSettings(
@@ -40,7 +40,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("settings")]
-        [TenantAuthorize(TenantPermissions.AttendanceManage)]
+        [TenantAuthorize(TenantPermissions.CafeAttendanceManage)]
         [ProducesResponseType<AttendanceSettingsResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

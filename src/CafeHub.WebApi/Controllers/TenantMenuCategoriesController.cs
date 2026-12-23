@@ -23,7 +23,7 @@ namespace CafeHub.WebApi.Controllers
         ISender sender, IAuthorizationService authorization, ICorrelationIdAccessor correlationIdAccessor) : ControllerBase
     {
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<MenuCategoryResponse>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -44,7 +44,7 @@ namespace CafeHub.WebApi.Controllers
         public async Task<ActionResult<OffsetPage<MenuCategoryTreeNodeResponse>>> GetTree(
             [FromQuery] OffsetPageRequest paging, CancellationToken cancellationToken, [FromQuery] bool includeInactive = false)
         {
-            if (includeInactive && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.MenuManage)).Succeeded)
+            if (includeInactive && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.CafeMenuManage)).Succeeded)
             {
                 return Forbid(TenantAuthenticationSchemes.Bearer);
             }
@@ -63,7 +63,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<MenuCategoryResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -76,7 +76,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/deactivate")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<MenuCategoryResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -88,7 +88,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/reactivate")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<MenuCategoryResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

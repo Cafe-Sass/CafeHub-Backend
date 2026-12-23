@@ -28,7 +28,7 @@ namespace CafeHub.WebApi.Controllers
         ICorrelationIdAccessor correlationIdAccessor) : ControllerBase
     {
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<ProductResponse>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -73,7 +73,7 @@ namespace CafeHub.WebApi.Controllers
             [FromQuery] ListProductsQuery request,
             CancellationToken cancellationToken)
         {
-            var canManage = (await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.MenuManage)).Succeeded;
+            var canManage = (await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.CafeMenuManage)).Succeeded;
             if (request.IncludeHiddenCategories && !canManage)
             {
                 return Result.Failure<OffsetPage<ProductListItemResponse>>(AuthErrors.Forbidden())
@@ -97,7 +97,7 @@ namespace CafeHub.WebApi.Controllers
             CancellationToken cancellationToken,
             [FromQuery] bool includeHiddenCategories = false)
         {
-            var canManage = (await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.MenuManage)).Succeeded;
+            var canManage = (await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.CafeMenuManage)).Succeeded;
             if (includeHiddenCategories && !canManage)
             {
                 return Result.Failure<ProductResponse>(AuthErrors.Forbidden())
@@ -120,7 +120,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -157,7 +157,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/deactivate")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -168,7 +168,7 @@ namespace CafeHub.WebApi.Controllers
             CancellationToken cancellationToken,
             [FromQuery] bool includeHiddenCategories = false)
         {
-            if (includeHiddenCategories && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.MenuManage)).Succeeded)
+            if (includeHiddenCategories && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.CafeMenuManage)).Succeeded)
             {
                 return Result.Failure<ProductResponse>(AuthErrors.Forbidden()).ToProblemResult(HttpContext, correlationIdAccessor);
             }
@@ -179,7 +179,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/reactivate")]
-        [TenantAuthorize(TenantPermissions.MenuManage)]
+        [TenantAuthorize(TenantPermissions.CafeMenuManage)]
         [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -190,7 +190,7 @@ namespace CafeHub.WebApi.Controllers
             CancellationToken cancellationToken,
             [FromQuery] bool includeHiddenCategories = false)
         {
-            if (includeHiddenCategories && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.MenuManage)).Succeeded)
+            if (includeHiddenCategories && !(await authorization.AuthorizeAsync(User, HttpContext, TenantPermissions.CafeMenuManage)).Succeeded)
             {
                 return Result.Failure<ProductResponse>(AuthErrors.Forbidden()).ToProblemResult(HttpContext, correlationIdAccessor);
             }

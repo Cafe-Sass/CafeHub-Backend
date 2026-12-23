@@ -253,7 +253,7 @@ namespace CafeHub.WebApi
                     policy.AddRequirements(
                         new TenantBoundRequirement(),
                         new TenantAnyPermissionRequirement(
-                            [TenantPermissions.WifiManage, TenantPermissions.WifiLookup]));
+                            [TenantPermissions.CafeWifiManage, TenantPermissions.WifiManage, TenantPermissions.WifiLookup]));
                 });
 
             foreach (var permission in TenantPermissions.All)

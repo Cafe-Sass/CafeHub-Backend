@@ -27,7 +27,7 @@ namespace CafeHub.WebApi.Controllers
         private const string IdempotencyKeyHeaderName = "Idempotency-Key";
 
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.InventoryManage)]
+        [TenantAuthorize(TenantPermissions.CafeInventoryManage)]
         [ProducesResponseType<InventoryItemResponse>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -82,7 +82,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.InventoryManage)]
+        [TenantAuthorize(TenantPermissions.CafeInventoryManage)]
         [ProducesResponseType<InventoryItemResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -112,7 +112,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/deactivate")]
-        [TenantAuthorize(TenantPermissions.InventoryManage)]
+        [TenantAuthorize(TenantPermissions.CafeInventoryManage)]
         [ProducesResponseType<InventoryItemResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -128,7 +128,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/reactivate")]
-        [TenantAuthorize(TenantPermissions.InventoryManage)]
+        [TenantAuthorize(TenantPermissions.CafeInventoryManage)]
         [ProducesResponseType<InventoryItemResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

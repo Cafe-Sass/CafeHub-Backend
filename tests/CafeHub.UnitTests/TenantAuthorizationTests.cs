@@ -201,6 +201,111 @@ namespace CafeHub.UnitTests
         }
 
         [Fact]
+        public void CafeWideEndpointsUseCafePermissionsWhileBranchScopedEndpointsKeepExistingPermissions()
+        {
+            var policies = new Dictionary<(Type Controller, string Action), string>
+            {
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.GetSettings))] = TenantPermissions.CafeAttendanceManage,
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.UpdateSettings))] = TenantPermissions.CafeAttendanceManage,
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.IssueQr))] = TenantPermissions.AttendanceQrManage,
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.History))] = TenantPermissions.AttendanceView,
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.Unmatched))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceController), nameof(TenantAttendanceController.ReprocessUnmatched))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceDevicesController), nameof(TenantAttendanceDevicesController.List))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceDevicesController), nameof(TenantAttendanceDevicesController.Create))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceDevicesController), nameof(TenantAttendanceDevicesController.Revoke))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceDevicesController), nameof(TenantAttendanceDevicesController.MapCode))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantAttendanceDevicesController), nameof(TenantAttendanceDevicesController.UnmapCode))] = TenantPermissions.AttendanceManage,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Create))] = TenantPermissions.CafeInventoryManage,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Update))] = TenantPermissions.CafeInventoryManage,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Deactivate))] = TenantPermissions.CafeInventoryManage,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Reactivate))] = TenantPermissions.CafeInventoryManage,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.List))] = TenantPermissions.InventoryView,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Get))] = TenantPermissions.InventoryView,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.ReceiveBatch))] = TenantPermissions.InventoryReceive,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.ListBatches))] = TenantPermissions.InventoryView,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Stock))] = TenantPermissions.InventoryView,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.Alerts))] = TenantPermissions.InventoryView,
+                [(typeof(TenantInventoryController), nameof(TenantInventoryController.ListMovements))] = TenantPermissions.InventoryView,
+                [(typeof(TenantBranchInventoryController), nameof(TenantBranchInventoryController.RecordMovement))] = TenantPermissions.InventoryMove,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.Create))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.Update))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.Deactivate))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.Reactivate))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.GetTree))] = TenantPolicies.TenantUser,
+                [(typeof(TenantMenuCategoriesController), nameof(TenantMenuCategoriesController.Get))] = TenantPolicies.TenantUser,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.Create))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.Update))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.Deactivate))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.Reactivate))] = TenantPermissions.CafeMenuManage,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.List))] = TenantPolicies.TenantUser,
+                [(typeof(TenantProductsController), nameof(TenantProductsController.Get))] = TenantPolicies.TenantUser,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Create))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.List))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Get))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Extract))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.GetItems))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.UpdateItem))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.RemoveItem))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Discard))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Apply))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.List))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Get))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Create))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Update))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Reorder))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Deactivate))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Reactivate))] = TenantPermissions.CafePromotionsManage,
+                [(typeof(TenantWifiController), nameof(TenantWifiController.GetSettings))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiController), nameof(TenantWifiController.PutSettings))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiController), nameof(TenantWifiController.Issued))] = TenantPolicies.WifiIssuedRead,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.List))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.Get))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.Create))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.Update))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.Deactivate))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiPackagesController), nameof(TenantWifiPackagesController.Reactivate))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiVouchersController), nameof(TenantWifiVouchersController.Import))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiVouchersController), nameof(TenantWifiVouchersController.Summary))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantWifiVouchersController), nameof(TenantWifiVouchersController.Void))] = TenantPermissions.CafeWifiManage,
+                [(typeof(TenantBranchWifiController), nameof(TenantBranchWifiController.GetQr))] = TenantPermissions.WifiManage,
+                [(typeof(TenantBranchWifiController), nameof(TenantBranchWifiController.RegenerateQr))] = TenantPermissions.WifiManage,
+                [(typeof(TenantBranchWifiController), nameof(TenantBranchWifiController.SetNetwork))] = TenantPermissions.WifiManage,
+                [(typeof(TenantBranchProductAvailabilityController), nameof(TenantBranchProductAvailabilityController.List))] = TenantPermissions.MenuAvailability,
+                [(typeof(TenantBranchProductAvailabilityController), nameof(TenantBranchProductAvailabilityController.Set))] = TenantPermissions.MenuAvailability,
+            };
+
+            foreach (var ((controller, action), policy) in policies)
+            {
+                var method = controller.GetMethod(action, BindingFlags.Public | BindingFlags.Instance);
+                Assert.Equal(policy, method?.GetCustomAttribute<TenantAuthorizeAttribute>()?.Policy);
+            }
+
+            Assert.Equal(TenantPermissions.MenuManage,
+                typeof(TenantProductStationAssignmentsController).GetCustomAttribute<TenantAuthorizeAttribute>()?.Policy);
+        }
+
+        [Fact]
+        public async Task WifiIssuedReadAcceptsCafeWifiManagerLookupOrBranchWifiManagerWithActiveBranch()
+        {
+            foreach (var code in new[] { TenantPermissions.CafeWifiManage, TenantPermissions.WifiManage, TenantPermissions.WifiLookup })
+            {
+                var permissions = new FakeTenantPermissionReader { Codes = [code] };
+                using var provider = CreateServices(permissions: permissions);
+                var authorization = provider.GetRequiredService<IAuthorizationService>();
+                var account = new TenantAccountAccess(true, null, true) { BranchId = Guid.NewGuid() };
+
+                Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), AccessContext(account), TenantPolicies.WifiIssuedRead)).Succeeded);
+                Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), AccessContext(account with { HasActiveBranch = false }), TenantPolicies.WifiIssuedRead)).Succeeded);
+            }
+
+            using var emptyProvider = CreateServices(permissions: new FakeTenantPermissionReader { Codes = [] });
+            var emptyAuthorization = emptyProvider.GetRequiredService<IAuthorizationService>();
+            Assert.False((await emptyAuthorization.AuthorizeAsync(Principal(TenantId), AccessContext(new TenantAccountAccess(true, null, true) { BranchId = Guid.NewGuid() }), TenantPolicies.WifiIssuedRead)).Succeeded);
+            Assert.True((await emptyAuthorization.AuthorizeAsync(Principal(TenantId), AccessContext(new TenantAccountAccess(false, null, false)), TenantPolicies.WifiIssuedRead)).Succeeded);
+        }
+
+        [Fact]
         public async Task PlatformAnonymousAndCrossTenantPrincipals_SatisfyNeitherPolicy()
         {
             using var provider = CreateServices();

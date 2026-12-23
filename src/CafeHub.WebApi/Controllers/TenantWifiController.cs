@@ -19,7 +19,7 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpGet("settings")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiSettingsResponse>> GetSettings(CancellationToken cancellationToken)
         {
             var result = await sender.Send(new GetWifiSettingsQuery(), cancellationToken);
@@ -49,7 +49,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("settings")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiSettingsResponse>> PutSettings(
             [FromBody] UpdateWifiSettingsRequest request,
             CancellationToken cancellationToken)

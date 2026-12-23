@@ -1244,7 +1244,7 @@ Purpose: one open or resolved stock condition at one branch (FR-INV-005, FR-INV-
 
 ### attendance_settings
 
-Purpose: the cafe-wide attendance mode (FR-ATT-001, FR-ATT-002, Story CFMD-456, CFMD-457). One row per tenant database, seeded as `Off` by the migration, so attendance stays disabled until a cafe opts in. `Qr` uses the rotating branch sessions defined under `attendance_qr_sessions` below, and `Device` is reserved for the device ingestion of the later task. Only a holder of `attendance.manage` changes the mode, and every change is audited with the changed field only.
+Purpose: the cafe-wide attendance mode (FR-ATT-001, FR-ATT-002, Story CFMD-456, CFMD-457). One row per tenant database, seeded as `Off` by the migration, so attendance stays disabled until a cafe opts in. `Qr` uses the rotating branch sessions defined under `attendance_qr_sessions` below, and `Device` is reserved for the device ingestion of the later task. Only a holder of `cafe.attendance.manage` changes the mode, and every change is audited with the changed field only.
 
 - `id uuid NOT NULL` — the single row's app-generated UUID; `pk_attendance_settings`.
 - `mode text NOT NULL DEFAULT 'Off'` — `ck_attendance_settings_mode CHECK (mode IN ('Off', 'Qr', 'Device'))`.

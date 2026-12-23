@@ -40,7 +40,7 @@ namespace CafeHub.UnitTests.Promotions
             Assert.Equal(verb, Assert.Single(route.HttpMethods));
             Assert.Equal(template, route.Template);
             var access = method.GetCustomAttribute<TenantAuthorizeAttribute>()!;
-            Assert.Equal(TenantPermissions.PromotionsManage, access.Policy);
+            Assert.Equal(TenantPermissions.CafePromotionsManage, access.Policy);
             Assert.Equal(TenantAuthenticationSchemes.Bearer, access.AuthenticationSchemes);
         }
 
