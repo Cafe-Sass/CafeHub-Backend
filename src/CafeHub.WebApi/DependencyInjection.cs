@@ -84,6 +84,7 @@ namespace CafeHub.WebApi
 
             var options = AuthRateLimitOptionsBinder.Bind(configuration);
             services.AddSingleton(options);
+            services.AddSingleton<OnboardingRegistrationRateLimiter>();
             services.AddRateLimiter(rateLimiterOptions =>
             {
                 rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

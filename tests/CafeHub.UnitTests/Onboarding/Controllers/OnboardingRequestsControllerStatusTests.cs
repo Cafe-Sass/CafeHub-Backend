@@ -1,6 +1,7 @@
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Onboarding.Queries;
 using CafeHub.WebApi.Controllers;
+using CafeHub.WebApi.RateLimiting;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,7 @@ namespace CafeHub.UnitTests.Onboarding.Controllers
 
         private static OnboardingRequestsController CreateController(RecordingSender sender)
         {
-            return new OnboardingRequestsController(sender)
+            return new OnboardingRequestsController(sender, new OnboardingRegistrationRateLimiter())
             {
                 ControllerContext = new ControllerContext
                 {

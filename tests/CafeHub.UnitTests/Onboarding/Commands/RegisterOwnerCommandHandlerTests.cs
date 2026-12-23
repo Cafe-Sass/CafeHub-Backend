@@ -1,4 +1,5 @@
 using CafeHub.Application;
+using CafeHub.Application.Abstractions.Messaging;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
@@ -19,14 +20,26 @@ namespace CafeHub.UnitTests.Onboarding.Commands
     {
         private static readonly Guid PlanVersionId = Guid.CreateVersion7();
 
+        private const string ExistingPassword = "Str0ngP@ssw0rd!";
+        private const string ExistingHash = "existing-hash";
+
         private sealed class FakeOwnerPasswordHasher : IOwnerPasswordHasher
         {
             public int HashCallCount { get; private set; }
+            public int VerifyCallCount { get; private set; }
+            public string? LastVerifiedHash { get; private set; }
 
             public string Hash(string password)
             {
                 HashCallCount++;
                 return $"hash:{password.Length}";
+            }
+
+            public bool Verify(string? password, string? storedHash)
+            {
+                VerifyCallCount++;
+                LastVerifiedHash = storedHash;
+                return storedHash == ExistingHash && password == ExistingPassword;
             }
         }
 
@@ -68,7 +81,7 @@ namespace CafeHub.UnitTests.Onboarding.Commands
             "Owner Name",
             null,
             "Cafe Name",
-            "existing-hash",
+            ExistingHash,
             "my-cafe",
             new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero));
 
@@ -81,7 +94,7 @@ namespace CafeHub.UnitTests.Onboarding.Commands
                 "Owner Name",
                 null,
                 "Cafe Name",
-                "existing-hash",
+                ExistingHash,
                 "my-cafe",
                 new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero));
             request.Status = status;
@@ -232,7 +245,7 @@ namespace CafeHub.UnitTests.Onboarding.Commands
         {
             var existing = OnboardingRequest.CreateForPublicRegistration(
                 Guid.CreateVersion7(), Guid.CreateVersion7(), "owner@example.com", "Owner Name", null, "Cafe Name",
-                "existing-hash", "my-cafe", new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero));
+                ExistingHash, "my-cafe", new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero));
             existing.Status = status;
             var store = new FakeOnboardingRequestStore(existing);
             var slugAvailability = new FakeSlugAvailability();
@@ -261,8 +274,158 @@ namespace CafeHub.UnitTests.Onboarding.Commands
             Assert.Single(store.Requests);
             Assert.Equal(0, store.AddCallCount);
             Assert.Equal(0, passwordHasher.HashCallCount);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
             Assert.Equal(0, unitOfWork.BeginCount);
             Assert.Equal(0, unitOfWork.CommitCount);
+        }
+
+        [Fact]
+        public async Task Handle_DuplicateEmailWithWrongPassword_ReturnsGenericConflictWithoutRequestDetails()
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(new RegisterOwnerCommand(
+                "owner@example.com", "Owner Name", "+1-555-0100", "Cafe Name",
+                "Wr0ngP@ssw0rd!", "my-cafe", PlanVersionId), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            Assert.DoesNotContain(existing.Id.ToString(), result.Error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
+            Assert.Equal(ExistingHash, passwordHasher.LastVerifiedHash);
+            Assert.Equal(0, store.AddCallCount);
+            Assert.Equal(0, unitOfWork.BeginCount);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public async Task Handle_DuplicateEmailWithMissingPassword_ReturnsSameGenericConflict(string? password)
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(new RegisterOwnerCommand(
+                "owner@example.com", "Owner Name", "+1-555-0100", "Cafe Name",
+                password, "my-cafe", PlanVersionId), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedMessage, result.Error.Message);
+            Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
+            Assert.Equal(0, store.AddCallCount);
+        }
+
+        [Fact]
+        public async Task Handle_DuplicateEmailWithoutStoredHash_ReturnsSameGenericConflict()
+        {
+            var existing = OnboardingRequest.CreateForSupport(
+                Guid.CreateVersion7(), PlanVersionId, "owner@example.com", "Owner Name", null, "Cafe Name",
+                null, "my-cafe", new DateTimeOffset(2026, 10, 21, 10, 0, 0, TimeSpan.Zero), Guid.CreateVersion7());
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(new RegisterOwnerCommand(
+                "owner@example.com", "Owner Name", "+1-555-0100", "Cafe Name",
+                ExistingPassword, "my-cafe", PlanVersionId), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
+            Assert.Null(passwordHasher.LastVerifiedHash);
+            Assert.Equal(0, store.AddCallCount);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public async Task Handle_NewRegistrationWithMissingPassword_ReturnsPasswordValidationError(string? password)
+        {
+            var store = new FakeOnboardingRequestStore();
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(new RegisterOwnerCommand(
+                "owner@example.com", "Owner Name", "+1-555-0100", "Cafe Name",
+                password, "my-cafe", PlanVersionId), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            var validationError = Assert.IsType<ValidationError>(result.Error);
+            Assert.Contains(validationError.Errors, error => error.Field == "Password");
+            Assert.Empty(store.Requests);
+            Assert.Equal(0, passwordHasher.HashCallCount);
+            Assert.Equal(0, unitOfWork.BeginCount);
+        }
+
+        [Fact]
+        public async Task Handle_ConcurrentGuardViolationWithWrongPassword_ReturnsGenericConflict()
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing) { SkipFirstFind = true };
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork { ThrowOnCommit = new ThrowingPostgresException() };
+            var auditWriter = new RecordingPlanAuditWriter();
+
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(new RegisterOwnerCommand(
+                "OWNER@EXAMPLE.COM", "Owner Name", "+1-555-0100", "Cafe Name",
+                "Wr0ngP@ssw0rd!", "my-cafe", PlanVersionId), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
+            Assert.Equal(ExistingHash, passwordHasher.LastVerifiedHash);
+            Assert.Equal(1, unitOfWork.RollbackCount);
+        }
+
+        [Fact]
+        public void RegistrationCommand_IsSensitive()
+        {
+            Assert.IsAssignableFrom<ISensitiveRequest>(ValidCommand());
+        }
+
+        [Fact]
+        public void Validator_DoesNotRejectEmptyPassword_ForHandlerDuplicateCheck()
+        {
+            var validator = new RegisterOwnerCommandValidator();
+            var command = ValidCommand() with { Password = "" };
+
+            var result = validator.TestValidate(command);
+
+            result.ShouldNotHaveValidationErrorFor("Password");
         }
 
         [Fact]
@@ -371,15 +534,86 @@ namespace CafeHub.UnitTests.Onboarding.Commands
         }
 
         [Fact]
-        public void Validator_RejectsWeakPassword_WithoutEchoingIt()
+        public async Task Handle_WeakPassword_IsRejectedWithoutEchoingIt()
         {
-            var validator = new RegisterOwnerCommandValidator();
-            var command = ValidCommand() with { Password = "weak" };
+            var store = new FakeOnboardingRequestStore();
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
 
-            var result = validator.TestValidate(command);
+            var result = await handler.Handle(ValidCommand() with { Password = "weak" }, CancellationToken.None);
 
-            result.ShouldHaveValidationErrorFor("Password");
-            Assert.DoesNotContain("weak", result.Errors.Select(e => e.ErrorMessage), StringComparer.Ordinal);
+            Assert.False(result.IsSuccess);
+            var validationError = Assert.IsType<ValidationError>(result.Error);
+            Assert.Contains(validationError.Errors, error => error.Field == "Password");
+            Assert.DoesNotContain(validationError.Errors, error => error.Message.Contains("weak", StringComparison.Ordinal));
+            Assert.Empty(store.Requests);
+        }
+
+        [Fact]
+        public async Task Handle_DuplicateEmailWithWeakWrongPassword_ReturnsSameGenericConflict()
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability();
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(
+                ValidCommand() with { OwnerEmail = "owner@example.com", Password = "weak" }, CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            Assert.Equal(1, passwordHasher.VerifyCallCount);
+            Assert.Equal(0, passwordHasher.HashCallCount);
+        }
+
+        [Fact]
+        public async Task Handle_DuplicateEmailWithTakenSlugAndCorrectPassword_ReturnsExistingRequest()
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability { IsAvailable = false };
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(
+                ValidCommand() with { OwnerEmail = "owner@example.com" }, CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(existing.Id, result.Value!.RequestId);
+            Assert.True(result.Value.IsDuplicate);
+            Assert.Equal(0, store.AddCallCount);
+        }
+
+        [Fact]
+        public async Task Handle_DuplicateEmailWithTakenSlugAndWrongPassword_ReturnsGenericConflict()
+        {
+            var existing = ExistingRequest;
+            var store = new FakeOnboardingRequestStore(existing);
+            var slugAvailability = new FakeSlugAvailability { IsAvailable = false };
+            var passwordHasher = new FakeOwnerPasswordHasher();
+            var planRepository = new FakePlanRepository { PlanVersionsExist = true };
+            var unitOfWork = new FakeMasterUnitOfWork();
+            var auditWriter = new RecordingPlanAuditWriter();
+            var handler = BuildHandler(store, slugAvailability, passwordHasher, planRepository, unitOfWork, auditWriter);
+
+            var result = await handler.Handle(
+                ValidCommand() with { OwnerEmail = "owner@example.com", Password = "Wr0ngP@ssw0rd!" }, CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(OnboardingErrors.DuplicateNotVerifiedCode, result.Error!.Code);
+            Assert.Equal(0, store.AddCallCount);
         }
 
         [Fact]

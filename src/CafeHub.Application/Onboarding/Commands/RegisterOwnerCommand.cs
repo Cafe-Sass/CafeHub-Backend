@@ -8,8 +8,8 @@ namespace CafeHub.Application.Onboarding.Commands
         string OwnerFullName,
         string? OwnerPhone,
         string CafeName,
-        string Password,
+        string? Password,
         string Slug,
         Guid PlanVersionId)
-        : ICommand<OwnerRegistrationResponse>;
+        : ICommand<OwnerRegistrationResponse>, ISensitiveRequest;
 }

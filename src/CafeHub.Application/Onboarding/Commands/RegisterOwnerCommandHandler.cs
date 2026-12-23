@@ -2,6 +2,7 @@ using CafeHub.Application.Abstractions.Messaging;
 using CafeHub.Application.Abstractions.Persistence;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
+using CafeHub.Application.Identity;
 using CafeHub.Application.Onboarding.Contracts;
 using CafeHub.Application.Plans.Contracts;
 using CafeHub.Domain.Onboarding;
@@ -44,6 +45,20 @@ namespace CafeHub.Application.Onboarding.Commands
 
         public async Task<Result<OwnerRegistrationResponse>> Handle(RegisterOwnerCommand command, CancellationToken cancellationToken)
         {
+            var emailLower = command.OwnerEmail.ToLowerInvariant();
+            var existing = await onboardingRequestStore.FindPublicByEmailAsync(emailLower, cancellationToken);
+            if (existing is not null)
+            {
+                return ResolveDuplicate(existing, command.Password);
+            }
+
+            var password = command.Password ?? string.Empty;
+            if (!NewPasswordPolicy.IsValid(password))
+            {
+                return Result.Failure<OwnerRegistrationResponse>(
+                    ValidationError.Create([new FieldError("Password", NewPasswordPolicy.Requirements)]));
+            }
+
             if (!await planRepository.PlanVersionExistsAsync(command.PlanVersionId, cancellationToken))
             {
                 return Result.Failure<OwnerRegistrationResponse>(OnboardingErrors.PlanVersionNotFound());
@@ -64,18 +79,11 @@ namespace CafeHub.Application.Onboarding.Commands
                 return Result.Failure<OwnerRegistrationResponse>(OnboardingErrors.SlugTaken());
             }
 
-            var emailLower = command.OwnerEmail.ToLowerInvariant();
-            var existing = await onboardingRequestStore.FindPublicByEmailAsync(emailLower, cancellationToken);
-            if (existing is not null)
-            {
-                return Result.Success(new OwnerRegistrationResponse(existing.Id, existing.PlanVersionId, existing.Status, true));
-            }
-
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
                 var now = timeProvider.GetUtcNow();
-                var passwordHash = ownerPasswordHasher.Hash(command.Password);
+                var passwordHash = ownerPasswordHasher.Hash(password);
                 var request = OnboardingRequest.CreateForPublicRegistration(
                     Guid.CreateVersion7(),
                     command.PlanVersionId,
@@ -111,12 +119,22 @@ namespace CafeHub.Application.Onboarding.Commands
                     var duplicate = await onboardingRequestStore.FindPublicByEmailAsync(emailLower, CancellationToken.None);
                     if (duplicate is not null)
                     {
-                        return Result.Success(new OwnerRegistrationResponse(duplicate.Id, duplicate.PlanVersionId, duplicate.Status, true));
+                        return ResolveDuplicate(duplicate, command.Password);
                     }
                 }
 
                 throw;
             }
+        }
+
+        private Result<OwnerRegistrationResponse> ResolveDuplicate(OnboardingRequest existing, string? submittedPassword)
+        {
+            if (!ownerPasswordHasher.Verify(submittedPassword, existing.OwnerPasswordHash))
+            {
+                return Result.Failure<OwnerRegistrationResponse>(OnboardingErrors.DuplicateNotVerified());
+            }
+
+            return Result.Success(new OwnerRegistrationResponse(existing.Id, existing.PlanVersionId, existing.Status, true));
         }
     }
 }

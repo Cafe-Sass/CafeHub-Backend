@@ -69,5 +69,13 @@ namespace CafeHub.Application.Onboarding
         {
             return Error.Conflict(RequestNotPayableCode, RequestNotPayableMessage);
         }
+
+        public const string DuplicateNotVerifiedCode = "Onboarding.DuplicateNotVerified";
+        public const string DuplicateNotVerifiedMessage = "This email already has an onboarding request. Use the original password to view it or contact support.";
+
+        public static Error DuplicateNotVerified()
+        {
+            return Error.Conflict(DuplicateNotVerifiedCode, DuplicateNotVerifiedMessage);
+        }
     }
 }

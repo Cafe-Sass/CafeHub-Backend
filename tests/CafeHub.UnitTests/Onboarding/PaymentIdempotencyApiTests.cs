@@ -3,6 +3,7 @@ using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Onboarding.Commands;
 using CafeHub.Application.Onboarding.PaymentGateway;
 using CafeHub.WebApi.Controllers;
+using CafeHub.WebApi.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -25,7 +26,7 @@ namespace CafeHub.UnitTests
                     CafeHub.Domain.Onboarding.OnboardingRequestStatus.AwaitingPayment,
                     CafeHub.Domain.Subscriptions.PlatformPaymentTransactionStatus.Initiated)),
             };
-            var controller = new OnboardingRequestsController(sender);
+            var controller = new OnboardingRequestsController(sender, new OnboardingRegistrationRateLimiter());
 
             await controller.Pay(requestId, ValidKey, CancellationToken.None);
 
@@ -98,7 +99,7 @@ namespace CafeHub.UnitTests
                     CafeHub.Domain.Onboarding.OnboardingRequestStatus.AwaitingPayment,
                     CafeHub.Domain.Subscriptions.PlatformPaymentTransactionStatus.Initiated)),
             };
-            var controller = new OnboardingRequestsController(sender);
+            var controller = new OnboardingRequestsController(sender, new OnboardingRegistrationRateLimiter());
 
             await controller.Pay(requestId, ValidKey, CancellationToken.None);
             var first = Assert.IsType<PayOnboardingRequestCommand>(sender.LastRequest);
