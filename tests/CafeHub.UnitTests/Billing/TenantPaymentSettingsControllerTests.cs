@@ -57,9 +57,9 @@ namespace CafeHub.UnitTests.Billing
             Assert.Equal("payments.online.review", TenantPermissions.PaymentsOnlineReview);
             Assert.Contains(TenantPermissions.PaymentsSettingsManage, TenantPermissions.All);
             Assert.Contains(TenantPermissions.PaymentsOnlineReview, TenantPermissions.All);
-            Assert.True(TenantPermissions.IsStaffGrant(TenantPermissions.PaymentsSettingsManage));
+            Assert.False(TenantPermissions.IsStaffGrant(TenantPermissions.PaymentsSettingsManage));
             Assert.True(TenantPermissions.IsStaffGrant(TenantPermissions.PaymentsOnlineReview));
-            Assert.False(TenantPermissions.IsOwnerOnly(TenantPermissions.PaymentsSettingsManage));
+            Assert.True(TenantPermissions.IsOwnerOnly(TenantPermissions.PaymentsSettingsManage));
             Assert.False(TenantPermissions.IsOwnerOnly(TenantPermissions.PaymentsOnlineReview));
         }
     }

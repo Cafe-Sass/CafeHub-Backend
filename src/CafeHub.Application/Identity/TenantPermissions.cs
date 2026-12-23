@@ -41,17 +41,47 @@ namespace CafeHub.Application.Identity
         public const string PrintersManage = "printers.manage";
         public const string PromotionsManage = "promotions.manage";
         public const string SubscriptionManage = "subscription.manage";
+        public const string CafeAttendanceManage = "cafe.attendance.manage";
+        public const string CafeInventoryManage = "cafe.inventory.manage";
+        public const string CafeMenuImport = "cafe.menu.import";
+        public const string CafeMenuManage = "cafe.menu.manage";
+        public const string CafePromotionsManage = "cafe.promotions.manage";
+        public const string CafeWifiManage = "cafe.wifi.manage";
+
+        private static readonly HashSet<string> OwnerOnlyCodes = new(StringComparer.Ordinal)
+        {
+            RolesManage,
+            BranchesManage,
+            CafeProfileManage,
+            SubscriptionManage,
+            PaymentsSettingsManage,
+        };
+
+        private static readonly HashSet<string> CafeCodes = new(StringComparer.Ordinal)
+        {
+            CafeAttendanceManage,
+            CafeInventoryManage,
+            CafeMenuImport,
+            CafeMenuManage,
+            CafePromotionsManage,
+            CafeWifiManage,
+        };
 
         public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(
-            new[] { AttendanceManage, AttendanceQrManage, AttendanceView, BillsClose, BillsView, BranchesManage, BranchesRead, CafeProfileManage, GuestsMute, GuestsMuteAudit, InsightsView, InventoryManage, InventoryMove, InventoryReceive, InventoryView, MenuAvailability, MenuImport, MenuManage, OrdersCaptain, OrdersDecide, MissesView, OrdersView, PaymentsCashConfirm, PaymentsOnlineReview, PaymentsSettingsManage, PrintersManage, PromotionsManage, RefundsManage, RefundsView, ReportsView, RolesManage, StaffManage, StaffRead, StationsManage, SubscriptionManage, TablesManage, WifiLookup, WifiManage });
+            new[] { AttendanceManage, AttendanceQrManage, AttendanceView, BillsClose, BillsView, BranchesManage, BranchesRead, CafeProfileManage, CafeAttendanceManage, CafeInventoryManage, CafeMenuImport, CafeMenuManage, CafePromotionsManage, CafeWifiManage, GuestsMute, GuestsMuteAudit, InsightsView, InventoryManage, InventoryMove, InventoryReceive, InventoryView, MenuAvailability, MenuImport, MenuManage, OrdersCaptain, OrdersDecide, MissesView, OrdersView, PaymentsCashConfirm, PaymentsOnlineReview, PaymentsSettingsManage, PrintersManage, PromotionsManage, RefundsManage, RefundsView, ReportsView, RolesManage, StaffManage, StaffRead, StationsManage, SubscriptionManage, TablesManage, WifiLookup, WifiManage });
+
+        public static TenantPermissionScope ScopeOf(string? code) =>
+            code is not null && OwnerOnlyCodes.Contains(code) ? TenantPermissionScope.OwnerOnly
+            : code is not null && CafeCodes.Contains(code) ? TenantPermissionScope.Cafe
+            : TenantPermissionScope.Branch;
 
         public static bool IsOwnerOnly(string? code) =>
-            code is RolesManage or BranchesManage or CafeProfileManage or SubscriptionManage;
+            ScopeOf(code) == TenantPermissionScope.OwnerOnly;
 
         public static bool IsStaffGrant(string? code) =>
-            !IsOwnerOnly(code) && All.Contains(code, StringComparer.Ordinal);
+            code is not null && ScopeOf(code) != TenantPermissionScope.OwnerOnly && All.Contains(code, StringComparer.Ordinal);
 
         public static IReadOnlyList<string> StaffUnion(IEnumerable<string?> grants) =>
-            All.Where(code => !IsOwnerOnly(code) && grants.Contains(code, StringComparer.Ordinal)).ToArray();
+            All.Where(code => ScopeOf(code) != TenantPermissionScope.OwnerOnly && grants.Contains(code, StringComparer.Ordinal)).ToArray();
     }
 }

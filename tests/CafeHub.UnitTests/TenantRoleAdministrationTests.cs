@@ -21,9 +21,9 @@ namespace CafeHub.UnitTests
         public void EffectiveGrantsUseAnAdditiveUnionAndIgnoreReservedAndUnknownCodes()
         {
             var fromRoles = new[] { TenantPermissions.StaffRead, TenantPermissions.BranchesRead };
-            var personal = new[] { TenantPermissions.StaffManage, TenantPermissions.StaffRead, TenantPermissions.RolesManage, "unknown" };
+            var personal = new[] { TenantPermissions.StaffManage, TenantPermissions.StaffRead, TenantPermissions.RolesManage, TenantPermissions.PaymentsSettingsManage, "unknown" };
 
-            Assert.Equal(new[] { "attendance.manage", "attendance.qr.manage", "attendance.view", "bills.close", "bills.view", "branches.manage", "branches.read", "cafe-profile.manage", "guests.mute", "guests.mute.audit", "insights.view", "inventory.manage", "inventory.move", "inventory.receive", "inventory.view", "menu.availability", "menu.import", "menu.manage", "orders.captain", "orders.decide", "orders.misses.view", "orders.view", "payments.cash.confirm", "payments.online.review", "payments.settings.manage", "printers.manage", "promotions.manage", "refunds.manage", "refunds.view", "reports.view", "roles.manage", "staff.manage", "staff.read", "stations.manage", "subscription.manage", "tables.manage", "wifi.lookup", "wifi.manage" },
+            Assert.Equal(new[] { "attendance.manage", "attendance.qr.manage", "attendance.view", "bills.close", "bills.view", "branches.manage", "branches.read", "cafe-profile.manage", "cafe.attendance.manage", "cafe.inventory.manage", "cafe.menu.import", "cafe.menu.manage", "cafe.promotions.manage", "cafe.wifi.manage", "guests.mute", "guests.mute.audit", "insights.view", "inventory.manage", "inventory.move", "inventory.receive", "inventory.view", "menu.availability", "menu.import", "menu.manage", "orders.captain", "orders.decide", "orders.misses.view", "orders.view", "payments.cash.confirm", "payments.online.review", "payments.settings.manage", "printers.manage", "promotions.manage", "refunds.manage", "refunds.view", "reports.view", "roles.manage", "staff.manage", "staff.read", "stations.manage", "subscription.manage", "tables.manage", "wifi.lookup", "wifi.manage" },
                 TenantPermissions.All);
             Assert.Equal(new[] { TenantPermissions.BranchesRead, TenantPermissions.StaffManage, TenantPermissions.StaffRead },
                 TenantPermissions.StaffUnion(fromRoles.Concat(personal)));
@@ -112,6 +112,7 @@ namespace CafeHub.UnitTests
         [InlineData(TenantPermissions.RolesManage)]
         [InlineData(TenantPermissions.BranchesManage)]
         [InlineData(TenantPermissions.CafeProfileManage)]
+        [InlineData(TenantPermissions.PaymentsSettingsManage)]
         [InlineData("unknown")]
         public async Task OwnerCannotPersistNonStaffPermissionsInEitherGrantPath(string permission)
         {
