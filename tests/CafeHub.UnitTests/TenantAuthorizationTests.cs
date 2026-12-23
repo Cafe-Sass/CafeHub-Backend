@@ -95,7 +95,7 @@ namespace CafeHub.UnitTests
             Assert.True((await authorization.AuthorizeAsync(principal, context, TenantPermissions.StaffManage)).Succeeded);
             Assert.Equal(((TenantAccountAccess)context.Items[typeof(TenantAccountAccess)]!).BranchId, permissions.ExpectedBranchId);
             Assert.False((await authorization.AuthorizeAsync(principal, context, TenantPermissions.StaffRead)).Succeeded);
-            foreach (var policy in new[] { TenantPermissions.RolesManage, TenantPermissions.BranchesManage, TenantPermissions.CafeProfileManage, TenantPermissions.SubscriptionManage, TenantPolicies.TenantOwner })
+            foreach (var policy in new[] { TenantPermissions.RolesManage, TenantPermissions.BranchesManage, TenantPermissions.CafeProfileManage, TenantPermissions.SubscriptionManage, TenantPermissions.PaymentsSettingsManage, TenantPolicies.TenantOwner })
             {
                 Assert.False((await authorization.AuthorizeAsync(principal, context, policy)).Succeeded);
             }
@@ -143,6 +143,48 @@ namespace CafeHub.UnitTests
             grants.Codes = [];
             Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.MenuManage)).Succeeded);
             Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPolicies.TenantUser)).Succeeded);
+        }
+
+        [Fact]
+        public async Task CafeWidePermissionsRequireAnExplicitCafeGrantAndKeepTheStaffBranchGate()
+        {
+            var grants = new FakeTenantPermissionReader { Codes = [TenantPermissions.CafeMenuManage] };
+            using var provider = CreateServices(permissions: grants);
+            var authorization = provider.GetRequiredService<IAuthorizationService>();
+            var branch = Guid.NewGuid();
+            var owner = AccessContext(new TenantAccountAccess(false, null, false));
+            var staffAccount = new TenantAccountAccess(true, "staff", true) { BranchId = branch };
+            var staff = AccessContext(staffAccount);
+
+            Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), owner, TenantPermissions.CafeMenuManage)).Succeeded);
+            Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.CafeMenuManage)).Succeeded);
+            Assert.Equal(branch, grants.ExpectedBranchId);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.MenuManage)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), AccessContext(staffAccount with { HasActiveBranch = false }), TenantPermissions.CafeMenuManage)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), AccessContext(new TenantAccountAccess(true, "staff", true)), TenantPermissions.CafeMenuManage)).Succeeded);
+
+            grants.Codes = [TenantPermissions.MenuManage];
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.CafeMenuManage)).Succeeded);
+            Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.MenuManage)).Succeeded);
+
+            grants.Codes = [];
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.CafeMenuManage)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.MenuManage)).Succeeded);
+        }
+
+        [Fact]
+        public async Task StaffCannotSatisfyOwnerOnlyPoliciesEvenWhenTheReaderReturnsTheCode()
+        {
+            var grants = new FakeTenantPermissionReader { Codes = [TenantPermissions.PaymentsSettingsManage, TenantPermissions.RolesManage] };
+            using var provider = CreateServices(permissions: grants);
+            var authorization = provider.GetRequiredService<IAuthorizationService>();
+            var account = new TenantAccountAccess(true, "staff", true) { BranchId = Guid.NewGuid() };
+            var staff = AccessContext(account);
+            var owner = AccessContext(new TenantAccountAccess(false, null, false));
+
+            Assert.True((await authorization.AuthorizeAsync(Principal(TenantId), owner, TenantPermissions.PaymentsSettingsManage)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.PaymentsSettingsManage)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal(TenantId), staff, TenantPermissions.RolesManage)).Succeeded);
         }
 
         [Fact]

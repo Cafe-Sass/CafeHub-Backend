@@ -21,7 +21,7 @@ namespace CafeHub.WebApi.Authorization
                 return;
             }
 
-            if (requirement.OwnerOnly || !account.HasActiveBranch || account.BranchId is not { } branchId)
+            if (requirement.Scope == TenantPermissionScope.OwnerOnly || !account.HasActiveBranch || account.BranchId is not { } branchId)
             {
                 return;
             }

@@ -262,7 +262,7 @@ namespace CafeHub.WebApi
                 {
                     policy.AddAuthenticationSchemes(TenantAuthenticationSchemes.Bearer);
                     policy.RequireAuthenticatedUser();
-                    policy.AddRequirements(new TenantBoundRequirement(), new TenantPermissionRequirement(permission, TenantPermissions.IsOwnerOnly(permission)));
+                    policy.AddRequirements(new TenantBoundRequirement(), new TenantPermissionRequirement(permission, TenantPermissions.ScopeOf(permission)));
                 });
             }
 
