@@ -103,11 +103,12 @@ namespace CafeHub.Infrastructure.Orders
                 SqlState: PostgresErrorCodes.UniqueViolation,
             } violation)
             {
-                context.Entry(order).State = EntityState.Detached;
                 if (usesSavepoint)
                 {
                     await context.Database.ExecuteSqlRawAsync(RollbackSavepointSql, cancellationToken);
                 }
+
+                context.ChangeTracker.Clear();
 
                 if (violation.ConstraintName == IdempotencyIndex)
                 {

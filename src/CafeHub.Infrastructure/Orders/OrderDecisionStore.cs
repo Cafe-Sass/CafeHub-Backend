@@ -38,12 +38,7 @@ namespace CafeHub.Infrastructure.Orders
             }
             catch (DbUpdateConcurrencyException)
             {
-                var current = await context.Orders.AsNoTracking()
-                    .Where(stored => stored.Id == order.Id)
-                    .Select(stored => (OrderStatus?)stored.Status)
-                    .FirstOrDefaultAsync(cancellationToken);
-                return Result.Failure<OrderStatus>(
-                    OrdersErrors.StatusConflict(current ?? order.Status));
+                return await ConflictAsync(order, cancellationToken);
             }
             catch (DbUpdateException exception) when (IsOpenBillClash(exception))
             {
@@ -66,9 +61,28 @@ namespace CafeHub.Infrastructure.Orders
                 }
 
                 order.AttachToBill(winner.Id);
-                await context.SaveChangesAsync(cancellationToken);
-                return Result.Success(order.Status);
+                try
+                {
+                    await context.SaveChangesAsync(cancellationToken);
+                    return Result.Success(order.Status);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return await ConflictAsync(order, cancellationToken);
+                }
             }
+        }
+
+        private async Task<Result<OrderStatus>> ConflictAsync(
+            Order order,
+            CancellationToken cancellationToken)
+        {
+            var current = await context.Orders.AsNoTracking()
+                .Where(stored => stored.Id == order.Id)
+                .Select(stored => (OrderStatus?)stored.Status)
+                .FirstOrDefaultAsync(cancellationToken);
+            return Result.Failure<OrderStatus>(
+                OrdersErrors.StatusConflict(current ?? order.Status));
         }
 
         private static bool IsOpenBillClash(DbUpdateException exception) =>
