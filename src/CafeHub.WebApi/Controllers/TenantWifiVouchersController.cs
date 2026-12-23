@@ -19,7 +19,7 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpPost("import")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiVoucherImportResult>> Import(
             Guid packageId,
             [FromBody] ImportWifiVouchersRequest request,
@@ -38,7 +38,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet("summary")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiVoucherSummary>> Summary(
             Guid packageId,
             CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("void")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> Void(
             Guid packageId,

@@ -185,11 +185,15 @@ namespace CafeHub.UnitTests.Wifi
                 "t/{slug}/api/v1/branches/{branchId:guid}/wifi",
                 typeof(TenantBranchWifiController).GetCustomAttribute<RouteAttribute>()!.Template);
             Assert.All(
-                new[] { get, put, network },
+                new[] { get, put },
                 action => Assert.Equal(
-                    TenantPermissions.WifiManage,
+                    TenantPermissions.CafeWifiManage,
                     Assert.IsType<TenantAuthorizeAttribute>(
                         action.GetCustomAttribute<TenantAuthorizeAttribute>()).Policy));
+            Assert.Equal(
+                TenantPermissions.WifiManage,
+                Assert.IsType<TenantAuthorizeAttribute>(
+                    network.GetCustomAttribute<TenantAuthorizeAttribute>()).Policy);
 
             Assert.Equal("wifi.manage", TenantPermissions.WifiManage);
             Assert.Contains(TenantPermissions.WifiManage, TenantPermissions.All);

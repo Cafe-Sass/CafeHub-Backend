@@ -168,7 +168,7 @@ Every account below uses `Seed:DemoPassword`.
 | `demo-nagma` / `demo-qamar` | `captain@demo-<cafe>.test` | Captain |
 | `demo-nagma` / `demo-qamar` | `cashier@demo-<cafe>.test` | Cashier |
 | `demo-nagma` / `demo-qamar` | `barista@demo-<cafe>.test` | Barista |
-| `demo-nagma` / `demo-qamar` | `head.barista@demo-<cafe>.test` | Head of Barista (plus a personal `inventory.manage` grant) |
+| `demo-nagma` / `demo-qamar` | `head.barista@demo-<cafe>.test` | Head of Barista (plus a personal `cafe.inventory.manage` grant) |
 
 Use `demo-nagma` for the Free WiFi and QR attendance cafe; use `demo-qamar` for the Paid WiFi, device attendance, and WiFi-only order flows.
 

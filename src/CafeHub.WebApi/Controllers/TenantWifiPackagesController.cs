@@ -21,7 +21,7 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpGet]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<OffsetPage<WifiPackageListItem>>> List(
             [FromQuery] GetWifiPackagesQuery query,
             CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet("{packageId:guid}")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiPackageResponse>> Get(
             Guid packageId,
             CancellationToken cancellationToken)
@@ -53,7 +53,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         [ProducesResponseType<WifiPackageResponse>(StatusCodes.Status201Created, "application/json")]
         public async Task<ActionResult<WifiPackageResponse>> Create(
             [FromRoute] string slug,
@@ -77,7 +77,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{packageId:guid}")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiPackageResponse>> Update(
             Guid packageId,
             [FromBody] UpdateWifiPackageRequest request,
@@ -105,7 +105,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{packageId:guid}/deactivate")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiPackageResponse>> Deactivate(
             Guid packageId,
             [FromBody] WifiPackageLifecycleRequest request,
@@ -124,7 +124,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{packageId:guid}/reactivate")]
-        [TenantAuthorize(TenantPermissions.WifiManage)]
+        [TenantAuthorize(TenantPermissions.CafeWifiManage)]
         public async Task<ActionResult<WifiPackageResponse>> Reactivate(
             Guid packageId,
             [FromBody] WifiPackageLifecycleRequest request,

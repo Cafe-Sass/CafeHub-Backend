@@ -166,7 +166,7 @@ namespace CafeHub.UnitTests.Wifi
                 nameof(TenantWifiVouchersController.Void),
             };
             Assert.All(actions, action => Assert.Equal(
-                TenantPermissions.WifiManage,
+                TenantPermissions.CafeWifiManage,
                 Assert.IsType<TenantAuthorizeAttribute>(
                     typeof(TenantWifiVouchersController).GetMethod(action)!
                         .GetCustomAttribute<TenantAuthorizeAttribute>()).Policy));

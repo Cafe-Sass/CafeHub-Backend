@@ -21,7 +21,7 @@ namespace CafeHub.WebApi.Controllers
         ISender sender, ICorrelationIdAccessor correlationIdAccessor) : ControllerBase
     {
         [HttpGet]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<OffsetPage<PromoBannerResponse>>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<OffsetPage<PromoBannerResponse>>> List(
@@ -32,7 +32,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<PromoBannerResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<PromoBannerResponse>> Get(
@@ -43,7 +43,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [Consumes("multipart/form-data")]
         [ProducesResponseType<PromoBannerResponse>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -69,7 +69,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<PromoBannerResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -91,7 +91,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("order")]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<IReadOnlyList<PromoBannerResponse>>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -104,7 +104,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/deactivate")]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<PromoBannerResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -119,7 +119,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/reactivate")]
-        [TenantAuthorize(TenantPermissions.PromotionsManage)]
+        [TenantAuthorize(TenantPermissions.CafePromotionsManage)]
         [ProducesResponseType<PromoBannerResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

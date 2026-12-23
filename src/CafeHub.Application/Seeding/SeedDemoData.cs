@@ -92,10 +92,14 @@ namespace CafeHub.Application.Seeding
                     TenantPermissions.InventoryReceive,
                     TenantPermissions.InventoryMove,
                     TenantPermissions.InventoryManage,
+                    TenantPermissions.CafeInventoryManage,
                     TenantPermissions.MenuManage,
+                    TenantPermissions.CafeMenuManage,
                     TenantPermissions.MenuAvailability,
                     TenantPermissions.MenuImport,
+                    TenantPermissions.CafeMenuImport,
                     TenantPermissions.PromotionsManage,
+                    TenantPermissions.CafePromotionsManage,
                     TenantPermissions.PrintersManage,
                     TenantPermissions.StaffRead,
                     TenantPermissions.StaffManage,
@@ -103,12 +107,14 @@ namespace CafeHub.Application.Seeding
                     TenantPermissions.InsightsView,
                     TenantPermissions.AttendanceView,
                     TenantPermissions.AttendanceManage,
+                    TenantPermissions.CafeAttendanceManage,
                     TenantPermissions.AttendanceQrManage,
                     TenantPermissions.GuestsMute,
                     TenantPermissions.GuestsMuteAudit,
                     TenantPermissions.TablesManage,
                     TenantPermissions.StationsManage,
                     TenantPermissions.WifiManage,
+                    TenantPermissions.CafeWifiManage,
                     TenantPermissions.WifiLookup,
                 ]),
             new SeedRoleDefinition(
@@ -162,7 +168,7 @@ namespace CafeHub.Application.Seeding
                 "head.barista",
                 "رئيس الباريستا",
                 "Head of Barista",
-                [TenantPermissions.InventoryManage]),
+                [TenantPermissions.CafeInventoryManage]),
         ];
 
         public static SeedCafeDefinition Nagma { get; } = new(

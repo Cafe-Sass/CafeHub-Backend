@@ -21,7 +21,7 @@ namespace CafeHub.WebApi.Controllers
         : ControllerBase
     {
         [HttpPost]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [Consumes("multipart/form-data")]
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status201Created, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -38,7 +38,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<OffsetPage<MenuImportSessionResponse>>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<OffsetPage<MenuImportSessionResponse>>> List(
@@ -49,7 +49,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet("{id:guid}")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<MenuImportSessionResponse>> Get(
@@ -60,7 +60,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/extract")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -73,7 +73,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpGet("{id:guid}/items")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<IReadOnlyList<MenuImportDraftItemResponse>>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         public async Task<ActionResult<IReadOnlyList<MenuImportDraftItemResponse>>> GetItems(
@@ -84,7 +84,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPut("{id:guid}/items/{itemId:guid}")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<MenuImportDraftItemResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -108,7 +108,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpDelete("{id:guid}/items/{itemId:guid}")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -122,7 +122,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/discard")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -134,7 +134,7 @@ namespace CafeHub.WebApi.Controllers
         }
 
         [HttpPost("{id:guid}/apply")]
-        [TenantAuthorize(TenantPermissions.MenuImport)]
+        [TenantAuthorize(TenantPermissions.CafeMenuImport)]
         [ProducesResponseType<MenuImportSessionResponse>(StatusCodes.Status200OK, "application/json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]

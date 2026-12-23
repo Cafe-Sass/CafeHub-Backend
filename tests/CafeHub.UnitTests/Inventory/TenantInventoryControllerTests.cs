@@ -85,10 +85,10 @@ namespace CafeHub.UnitTests.Inventory
                 [nameof(TenantInventoryController.Stock)] = TenantPermissions.InventoryView,
                 [nameof(TenantInventoryController.ListMovements)] = TenantPermissions.InventoryView,
                 [nameof(TenantInventoryController.Alerts)] = TenantPermissions.InventoryView,
-                [nameof(TenantInventoryController.Create)] = TenantPermissions.InventoryManage,
-                [nameof(TenantInventoryController.Update)] = TenantPermissions.InventoryManage,
-                [nameof(TenantInventoryController.Deactivate)] = TenantPermissions.InventoryManage,
-                [nameof(TenantInventoryController.Reactivate)] = TenantPermissions.InventoryManage,
+                [nameof(TenantInventoryController.Create)] = TenantPermissions.CafeInventoryManage,
+                [nameof(TenantInventoryController.Update)] = TenantPermissions.CafeInventoryManage,
+                [nameof(TenantInventoryController.Deactivate)] = TenantPermissions.CafeInventoryManage,
+                [nameof(TenantInventoryController.Reactivate)] = TenantPermissions.CafeInventoryManage,
                 [nameof(TenantInventoryController.ReceiveBatch)] = TenantPermissions.InventoryReceive,
             };
 

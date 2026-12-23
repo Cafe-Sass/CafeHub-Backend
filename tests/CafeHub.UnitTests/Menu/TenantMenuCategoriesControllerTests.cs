@@ -26,12 +26,12 @@ namespace CafeHub.UnitTests.Menu
         private static readonly Guid Id = Guid.NewGuid();
 
         [Theory]
-        [InlineData(nameof(TenantMenuCategoriesController.Create), "POST", null, TenantPermissions.MenuManage)]
+        [InlineData(nameof(TenantMenuCategoriesController.Create), "POST", null, TenantPermissions.CafeMenuManage)]
         [InlineData(nameof(TenantMenuCategoriesController.GetTree), "GET", null, TenantPolicies.TenantUser)]
         [InlineData(nameof(TenantMenuCategoriesController.Get), "GET", "{id:guid}", TenantPolicies.TenantUser)]
-        [InlineData(nameof(TenantMenuCategoriesController.Update), "PUT", "{id:guid}", TenantPermissions.MenuManage)]
-        [InlineData(nameof(TenantMenuCategoriesController.Deactivate), "POST", "{id:guid}/deactivate", TenantPermissions.MenuManage)]
-        [InlineData(nameof(TenantMenuCategoriesController.Reactivate), "POST", "{id:guid}/reactivate", TenantPermissions.MenuManage)]
+        [InlineData(nameof(TenantMenuCategoriesController.Update), "PUT", "{id:guid}", TenantPermissions.CafeMenuManage)]
+        [InlineData(nameof(TenantMenuCategoriesController.Deactivate), "POST", "{id:guid}/deactivate", TenantPermissions.CafeMenuManage)]
+        [InlineData(nameof(TenantMenuCategoriesController.Reactivate), "POST", "{id:guid}/reactivate", TenantPermissions.CafeMenuManage)]
         public void RoutesDeclareTheirMethodAndTenantPolicy(string action, string verb, string? template, string policy)
         {
             Assert.Equal("t/{slug}/api/v1/menu/categories", typeof(TenantMenuCategoriesController).GetCustomAttribute<RouteAttribute>()!.Template);
@@ -164,7 +164,7 @@ namespace CafeHub.UnitTests.Menu
             public Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object? resource, string policyName)
             {
                 Assert.IsType<DefaultHttpContext>(resource);
-                Assert.Equal(TenantPermissions.MenuManage, policyName);
+                Assert.Equal(TenantPermissions.CafeMenuManage, policyName);
                 ++Checks;
                 return Task.FromResult(allowed ? AuthorizationResult.Success() : AuthorizationResult.Failed());
             }

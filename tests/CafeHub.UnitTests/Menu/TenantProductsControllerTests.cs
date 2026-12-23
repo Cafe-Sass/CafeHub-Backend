@@ -28,12 +28,12 @@ namespace CafeHub.UnitTests.Menu
         private static readonly Guid Id = Guid.NewGuid();
 
         [Theory]
-        [InlineData(nameof(TenantProductsController.Create), "POST", null, TenantPermissions.MenuManage)]
+        [InlineData(nameof(TenantProductsController.Create), "POST", null, TenantPermissions.CafeMenuManage)]
         [InlineData(nameof(TenantProductsController.List), "GET", null, TenantPolicies.TenantUser)]
         [InlineData(nameof(TenantProductsController.Get), "GET", "{id:guid}", TenantPolicies.TenantUser)]
-        [InlineData(nameof(TenantProductsController.Update), "PUT", "{id:guid}", TenantPermissions.MenuManage)]
-        [InlineData(nameof(TenantProductsController.Deactivate), "POST", "{id:guid}/deactivate", TenantPermissions.MenuManage)]
-        [InlineData(nameof(TenantProductsController.Reactivate), "POST", "{id:guid}/reactivate", TenantPermissions.MenuManage)]
+        [InlineData(nameof(TenantProductsController.Update), "PUT", "{id:guid}", TenantPermissions.CafeMenuManage)]
+        [InlineData(nameof(TenantProductsController.Deactivate), "POST", "{id:guid}/deactivate", TenantPermissions.CafeMenuManage)]
+        [InlineData(nameof(TenantProductsController.Reactivate), "POST", "{id:guid}/reactivate", TenantPermissions.CafeMenuManage)]
         public void RoutesDeclareTheirMethodAndTenantPolicy(string action, string verb, string? template, string policy)
         {
             Assert.Equal("t/{slug}/api/v1/menu/products", typeof(TenantProductsController).GetCustomAttribute<RouteAttribute>()!.Template);
@@ -227,7 +227,7 @@ namespace CafeHub.UnitTests.Menu
 
             var response = await RunLifecycleAsync(controller, activate, token, includeHiddenCategories: true);
 
-            Assert.Equal(TenantPermissions.MenuManage, Assert.Single(policy.Policies));
+            Assert.Equal(TenantPermissions.CafeMenuManage, Assert.Single(policy.Policies));
             if (!canManage)
             {
                 AssertProblem(response, 403, AuthErrors.Forbidden());

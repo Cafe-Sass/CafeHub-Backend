@@ -189,7 +189,7 @@ The WebApi reads real credentials locally through User Secrets or environment va
   - Do not expose the product as orderable to guests while its assigned station is inactive.
   - Existing orders retain their original station snapshot and must not be automatically rerouted.
   - Handling existing affected orders remains OPEN for Task 50 design.
-- **Hidden category management — Approved by Owner.** Users with `menu.manage` can access products
+- **Hidden category management — Approved by Owner.** Users with `cafe.menu.manage` can access products
   in effectively hidden categories only through an explicit administrative filter. Ordinary menu
   reads enforce effective category visibility, which requires an active category and, for a child
   category, an active parent.

@@ -43,7 +43,7 @@ namespace CafeHub.UnitTests.Menu
             Assert.Equal(verb, Assert.Single(route.HttpMethods));
             Assert.Equal(template, route.Template);
             var access = method.GetCustomAttribute<TenantAuthorizeAttribute>()!;
-            Assert.Equal(TenantPermissions.MenuImport, access.Policy);
+            Assert.Equal(TenantPermissions.CafeMenuImport, access.Policy);
             Assert.Equal(TenantAuthenticationSchemes.Bearer, access.AuthenticationSchemes);
         }
 
