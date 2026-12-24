@@ -17,6 +17,43 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CafeHub.UnitTests", "tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CafeHub.WebApi", "src\CafeHub.WebApi\CafeHub.WebApi.csproj", "{BF30BE2C-08BC-4FDB-8195-C4931C020A26}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CafeHub.E2E", "tests\CafeHub.E2E", "{178F981D-DFA5-43F8-B340-BB0DA33BC2BC}"
+	ProjectSection(SolutionItems) = preProject
+		tests\CafeHub.E2E\.gitignore = tests\CafeHub.E2E\.gitignore
+		tests\CafeHub.E2E\api\01-auth-rbac.spec.ts = tests\CafeHub.E2E\api\01-auth-rbac.spec.ts
+		tests\CafeHub.E2E\fixtures\auth.ts = tests\CafeHub.E2E\fixtures\auth.ts
+		tests\CafeHub.E2E\fixtures\billing.ts = tests\CafeHub.E2E\fixtures\billing.ts
+		tests\CafeHub.E2E\fixtures\dashboard.ts = tests\CafeHub.E2E\fixtures\dashboard.ts
+		tests\CafeHub.E2E\fixtures\env.ts = tests\CafeHub.E2E\fixtures\env.ts
+		tests\CafeHub.E2E\fixtures\global-setup.ts = tests\CafeHub.E2E\fixtures\global-setup.ts
+		tests\CafeHub.E2E\fixtures\global-teardown.ts = tests\CafeHub.E2E\fixtures\global-teardown.ts
+		tests\CafeHub.E2E\fixtures\guest.ts = tests\CafeHub.E2E\fixtures\guest.ts
+		tests\CafeHub.E2E\fixtures\kitchen.ts = tests\CafeHub.E2E\fixtures\kitchen.ts
+		tests\CafeHub.E2E\fixtures\test.ts = tests\CafeHub.E2E\fixtures\test.ts
+		tests\CafeHub.E2E\fixtures\wifi.ts = tests\CafeHub.E2E\fixtures\wifi.ts
+		tests\CafeHub.E2E\flows\02-guest-order.spec.ts = tests\CafeHub.E2E\flows\02-guest-order.spec.ts
+		tests\CafeHub.E2E\flows\03-staff-decision.spec.ts = tests\CafeHub.E2E\flows\03-staff-decision.spec.ts
+		tests\CafeHub.E2E\flows\04-assisted-order.spec.ts = tests\CafeHub.E2E\flows\04-assisted-order.spec.ts
+		tests\CafeHub.E2E\flows\05-cash-and-close.spec.ts = tests\CafeHub.E2E\flows\05-cash-and-close.spec.ts
+		tests\CafeHub.E2E\flows\06-payment-proof.spec.ts = tests\CafeHub.E2E\flows\06-payment-proof.spec.ts
+		tests\CafeHub.E2E\flows\07-refund.spec.ts = tests\CafeHub.E2E\flows\07-refund.spec.ts
+		tests\CafeHub.E2E\flows\08-close-with-remainder.spec.ts = tests\CafeHub.E2E\flows\08-close-with-remainder.spec.ts
+		tests\CafeHub.E2E\flows\09-mute.spec.ts = tests\CafeHub.E2E\flows\09-mute.spec.ts
+		tests\CafeHub.E2E\flows\10-kitchen-print.spec.ts = tests\CafeHub.E2E\flows\10-kitchen-print.spec.ts
+		tests\CafeHub.E2E\flows\11-wifi.spec.ts = tests\CafeHub.E2E\flows\11-wifi.spec.ts
+		tests\CafeHub.E2E\flows\12-attendance.spec.ts = tests\CafeHub.E2E\flows\12-attendance.spec.ts
+		tests\CafeHub.E2E\flows\13-availability.spec.ts = tests\CafeHub.E2E\flows\13-availability.spec.ts
+		tests\CafeHub.E2E\flows\14-inventory.spec.ts = tests\CafeHub.E2E\flows\14-inventory.spec.ts
+		tests\CafeHub.E2E\flows\15-dashboard.spec.ts = tests\CafeHub.E2E\flows\15-dashboard.spec.ts
+		tests\CafeHub.E2E\flows\27-normal-day.spec.ts = tests\CafeHub.E2E\flows\27-normal-day.spec.ts
+		tests\CafeHub.E2E\flows\28-peak-day.spec.ts = tests\CafeHub.E2E\flows\28-peak-day.spec.ts
+		tests\CafeHub.E2E\package-lock.json = tests\CafeHub.E2E\package-lock.json
+		tests\CafeHub.E2E\package.json = tests\CafeHub.E2E\package.json
+		tests\CafeHub.E2E\playwright.config.ts = tests\CafeHub.E2E\playwright.config.ts
+		tests\CafeHub.E2E\run_e2e.ps1 = tests\CafeHub.E2E\run_e2e.ps1
+		tests\CafeHub.E2E\tsconfig.json = tests\CafeHub.E2E\tsconfig.json
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -97,5 +134,6 @@ Global
 		{9907AABB-B7FD-49B4-982B-FDDA24F82D4C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{595DDC3A-6A1F-4C61-88DF-EC4D36546E38} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{BF30BE2C-08BC-4FDB-8195-C4931C020A26} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{178F981D-DFA5-43F8-B340-BB0DA33BC2BC} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
