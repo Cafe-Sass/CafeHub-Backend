@@ -430,6 +430,8 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+!tests/CafeHub.E2E/
+
 # CafeHub local exclusions
 .idea/
 TestResults/
