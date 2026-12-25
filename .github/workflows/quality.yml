@@ -41,6 +41,7 @@ jobs:
       - name: Sonar begin
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
 
       - name: Build
