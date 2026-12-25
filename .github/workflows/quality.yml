@@ -54,3 +54,26 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
+
+      - name: Locate Sonar report metadata
+        run: find .sonarqube/out -name report-task.txt -print
+
+      - name: Sonar Quality Gate
+        id: sonar_quality_gate
+        continue-on-error: true
+        uses: sonarsource/sonarqube-quality-gate-action@master
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          scanMetadataReportFile: .sonarqube/out/.sonar/report-task.txt
+
+      - name: Print Sonar Quality Gate status
+        run: |
+          echo "Sonar Quality Gate status: ${{ steps.sonar_quality_gate.outputs.quality-gate-status || 'UNKNOWN' }}"
+
+      - name: Enforce Sonar Quality Gate
+        if: vars.SONAR_ENFORCE == 'true' && steps.sonar_quality_gate.outcome == 'failure'
+        run: |
+          echo "Sonar Quality Gate failed and vars.SONAR_ENFORCE is true." >&2
+          exit 1
