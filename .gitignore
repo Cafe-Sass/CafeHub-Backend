@@ -443,3 +443,5 @@ coveragereport/
 appsettings.*.local.json
 *.local.json
 /Docs/Prd.md
+# Graphify local tool output
+graphify-out/
