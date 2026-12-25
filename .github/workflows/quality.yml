@@ -32,10 +32,16 @@ jobs:
           dotnet tool install --global dotnet-sonarscanner
           dotnet tool install --global dotnet-coverage
 
+      - name: Verify Sonar token
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          test -n "$SONAR_TOKEN" || { echo "SONAR_TOKEN secret is missing or empty" >&2; exit 1; }
+
       - name: Sonar begin
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"Cafe-Sass" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
+        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
 
       - name: Build
         run: dotnet build -c Release
@@ -46,4 +52,4 @@ jobs:
       - name: Sonar end
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner end
+        run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
