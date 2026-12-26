@@ -1,7 +1,6 @@
 using CafeHub.Application.Abstractions.Messaging;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
-using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Idempotency;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Contracts;
@@ -93,7 +92,6 @@ namespace CafeHub.UnitTests.Replay
                 store,
                 new FakeAllocator(),
                 new FakeReferenceGenerator(),
-                new FakeBillStore(),
                 new FakeWifiPackageStore(),
                 new FakeWifiSettingsStore(),
                 new FakeWifiVoucherStore(),
@@ -185,30 +183,6 @@ namespace CafeHub.UnitTests.Replay
         {
             public Task<Result> WriteAsync(TenantAuditEntry entry, CancellationToken cancellationToken) =>
                 Task.FromResult(Result.Success());
-        }
-
-        private sealed class FakeBillStore : IBillStore
-        {
-            public Task<Result<Bill>> ResolveOpenBillAsync(
-                Guid branchId,
-                Guid? tableId,
-                DateTimeOffset now,
-                Guid? actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("A guest submission never resolves a bill.");
-
-            public Task<BillSettlement?> FindForCloseAsync(
-                Guid? branchId,
-                Guid billId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("A guest submission never closes a bill.");
-
-            public Task<Result> SaveCloseAsync(
-                Bill bill,
-                decimal remainingAmount,
-                Guid actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("A guest submission never closes a bill.");
         }
 
         private sealed class FakeWifiPackageStore : IWifiPackageStore

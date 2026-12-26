@@ -301,7 +301,6 @@ namespace CafeHub.UnitTests.Wifi
                     Orders,
                     Allocator,
                     References,
-                    Bills,
                     Packages,
                     new FakeWifiSettingsStore(WifiPolicy.Paid),
                     Vouchers,

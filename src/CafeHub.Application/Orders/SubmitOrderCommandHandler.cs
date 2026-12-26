@@ -3,7 +3,6 @@ using CafeHub.Application.Abstractions.Messaging;
 using CafeHub.Application.Abstractions.Metrics;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
-using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Idempotency;
 using CafeHub.Application.Orders.Contracts;
 using CafeHub.Application.Tables.DTOs;
@@ -20,7 +19,6 @@ namespace CafeHub.Application.Orders
         IOrderStore store,
         IOrderNumberAllocator allocator,
         IOrderPublicReferenceGenerator referenceGenerator,
-        IBillStore billStore,
         IWifiPackageStore wifiPackages,
         IWifiSettingsStore wifiSettings,
         IWifiVoucherStore wifiVouchers,

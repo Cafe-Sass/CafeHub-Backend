@@ -212,7 +212,7 @@ namespace CafeHub.UnitTests.Orders
         private SubmitAssistedOrderCommandHandler CreateHandler(ICurrentTenantUser? user = null)
         {
             sender.Inner = new SubmitOrderCommandHandler(
-                sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
+                sender, store, allocator, references, new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
             return new SubmitAssistedOrderCommandHandler(sender, tables, user ?? captain);
         }
 
@@ -353,30 +353,6 @@ namespace CafeHub.UnitTests.Orders
                 Entries.Add(entry);
                 return Task.FromResult(Result.Success());
             }
-        }
-
-        private sealed class FakeBillStore : CafeHub.Application.Billing.Contracts.IBillStore
-        {
-            public Task<Result<Bill>> ResolveOpenBillAsync(
-                Guid branchId,
-                Guid? tableId,
-                DateTimeOffset now,
-                Guid? actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The assisted submission does not resolve a bill.");
-
-            public Task<CafeHub.Application.Billing.Contracts.BillSettlement?> FindForCloseAsync(
-                Guid? branchId,
-                Guid billId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The assisted submission does not close bills.");
-
-            public Task<Result> SaveCloseAsync(
-                Bill bill,
-                decimal remainingAmount,
-                Guid actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The assisted submission does not close bills.");
         }
 
         private sealed class FakeWifiPackageStore : IWifiPackageStore

@@ -271,7 +271,7 @@ namespace CafeHub.UnitTests.Orders
         }
 
         private SubmitOrderCommandHandler CreateHandler() =>
-            new(sender, store, allocator, references, new FakeBillStore(), new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
+            new(sender, store, allocator, references, new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
 
         private static SubmitOrderCommand Valid() => new()
         {
@@ -341,30 +341,6 @@ namespace CafeHub.UnitTests.Orders
                 var value = Calls.ToString().PadLeft(13, '0');
                 return $"reference{value}";
             }
-        }
-
-        private sealed class FakeBillStore : CafeHub.Application.Billing.Contracts.IBillStore
-        {
-            public Task<Result<Bill>> ResolveOpenBillAsync(
-                Guid branchId,
-                Guid? tableId,
-                DateTimeOffset now,
-                Guid? actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The table submission does not resolve a bill.");
-
-            public Task<CafeHub.Application.Billing.Contracts.BillSettlement?> FindForCloseAsync(
-                Guid? branchId,
-                Guid billId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The table submission does not close bills.");
-
-            public Task<Result> SaveCloseAsync(
-                Bill bill,
-                decimal remainingAmount,
-                Guid actorId,
-                CancellationToken cancellationToken) =>
-                throw new NotSupportedException("The table submission does not close bills.");
         }
 
         private sealed class FakeWifiPackageStore : IWifiPackageStore
