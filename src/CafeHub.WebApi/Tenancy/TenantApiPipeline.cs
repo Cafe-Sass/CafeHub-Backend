@@ -17,7 +17,13 @@ namespace CafeHub.WebApi.Tenancy
             app.UseMiddleware<TenantResolutionMiddleware>();
             app.UseAuthentication();
             app.UseAuthorization();
-            app.MapControllers().RequireRateLimiting(GlobalRateLimiting.PolicyName);
+            app.MapControllers().Add(endpoint =>
+            {
+                if (!endpoint.Metadata.OfType<EnableRateLimitingAttribute>().Any())
+                {
+                    endpoint.Metadata.Add(new EnableRateLimitingAttribute(GlobalRateLimiting.PolicyName));
+                }
+            });
         }
     }
 }
