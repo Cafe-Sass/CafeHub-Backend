@@ -2,7 +2,7 @@ name: Quality Scan (report-only)
 
 on:
   push:
-    branches: [development]
+    branches: [development, main]
   pull_request:
     branches: [development]
   workflow_dispatch:
@@ -41,7 +41,8 @@ jobs:
       - name: Sonar begin
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
 
       - name: Build
         run: dotnet build -c Release
@@ -52,4 +53,27 @@ jobs:
       - name: Sonar end
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
+        run: dotnet sonarscanner end
+
+      - name: Locate Sonar report metadata
+        run: find .sonarqube/out -name report-task.txt -print
+
+      - name: Sonar Quality Gate
+        id: sonar_quality_gate
+        continue-on-error: true
+        uses: sonarsource/sonarqube-quality-gate-action@62ecb8c8ce3ff13c29a31ef9f9782e1c646782ab # pinned 2026-12-26
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          scanMetadataReportFile: .sonarqube/out/.sonar/report-task.txt
+
+      - name: Print Sonar Quality Gate status
+        run: |
+          echo "Sonar Quality Gate status: ${{ steps.sonar_quality_gate.outputs.quality-gate-status || 'UNKNOWN' }}"
+
+      - name: Enforce Sonar Quality Gate
+        if: vars.SONAR_ENFORCE == 'true' && steps.sonar_quality_gate.outcome == 'failure'
+        run: |
+          echo "Sonar Quality Gate failed and vars.SONAR_ENFORCE is true." >&2
+          exit 1
