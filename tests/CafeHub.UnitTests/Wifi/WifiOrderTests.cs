@@ -151,6 +151,20 @@ namespace CafeHub.UnitTests.Wifi
         }
 
         [Fact]
+        public async Task AnInsertFailureIsReturnedWithoutIssuingAVoucher()
+        {
+            var setup = new Setup(WifiPolicy.Paid, voucherAvailable: true);
+            setup.Orders.AddFailure = OrdersErrors.ReferenceConflict();
+            var handler = setup.WifiHandler();
+
+            var result = await handler.Handle(setup.Command(), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(OrdersErrors.ReferenceConflictCode, result.Error!.Code);
+            Assert.Equal(0, setup.Vouchers.IssueCalls);
+        }
+
+        [Fact]
         public void TheModelCarriesTheWifiOrderChecks()
         {
             var options = new DbContextOptionsBuilder<TenantDbContext>()
@@ -473,6 +487,8 @@ namespace CafeHub.UnitTests.Wifi
 
             public StoredOrder? ConcurrentReplay { get; set; }
 
+            public Error? AddFailure { get; set; }
+
             public Task<OrderCatalog> LoadCatalogAsync(
                 Guid branchId,
                 IReadOnlyCollection<Guid> productIds,
@@ -483,6 +499,11 @@ namespace CafeHub.UnitTests.Wifi
                 Order order,
                 CancellationToken cancellationToken)
             {
+                if (AddFailure is { } failure)
+                {
+                    return Task.FromResult(Result.Failure<OrderInsertResult>(failure));
+                }
+
                 if (ConcurrentReplay is { } replay)
                 {
                     Existing = replay;

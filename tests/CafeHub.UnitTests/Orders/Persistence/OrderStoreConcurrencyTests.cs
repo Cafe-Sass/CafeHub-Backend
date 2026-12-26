@@ -1,5 +1,6 @@
 using System.Data;
 using CafeHub.Application.Idempotency;
+using CafeHub.Application.Orders;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Orders;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,8 @@ namespace CafeHub.UnitTests.Orders.Persistence
     public sealed class OrderStoreConcurrencyTests
     {
         private const string IdempotencyIndex = "uq_orders_branch_idempotency_key";
+        private const string PublicReferenceIndex = "uq_orders_public_reference";
+        private const string OrderNumberIndex = "uq_orders_branch_business_date_number";
         private const string IdempotencyKey = "idempotency-key-1234";
         private const string PublicReference = "Abcdefghijklmnopqrstuv";
 
@@ -51,6 +54,66 @@ namespace CafeHub.UnitTests.Orders.Persistence
             Assert.Empty(context.ChangeTracker.Entries());
         }
 
+        [Fact]
+        public async Task Add_AConcurrentPublicReferenceCollisionReturnsReferenceConflict()
+        {
+            await using var context = new TenantCommandStub((_, _) => throw new NotSupportedException())
+                .CreateContext(new ThrowUniqueViolation(PublicReferenceIndex));
+            var store = new OrderStore(context);
+
+            var result = await store.AddAsync(CreateOrder(7, new string('a', 64)), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(OrdersErrors.ReferenceConflictCode, result.Error!.Code);
+            Assert.Empty(context.ChangeTracker.Entries());
+        }
+
+        [Fact]
+        public async Task Add_AConcurrentOrderNumberCollisionReturnsOrderNumberConflict()
+        {
+            await using var context = new TenantCommandStub((_, _) => throw new NotSupportedException())
+                .CreateContext(new ThrowUniqueViolation(OrderNumberIndex));
+            var store = new OrderStore(context);
+
+            var result = await store.AddAsync(CreateOrder(7, new string('a', 64)), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(OrdersErrors.OrderNumberConflictCode, result.Error!.Code);
+            Assert.Empty(context.ChangeTracker.Entries());
+        }
+
+        [Fact]
+        public async Task Add_AStoredOrderThatCannotBeFoundRefusesTheIdempotencyReplay()
+        {
+            await using var context = new TenantCommandStub((_, _) => IdempotencyTable())
+                .CreateContext(new ThrowUniqueViolation());
+            var store = new OrderStore(context);
+
+            var result = await store.AddAsync(CreateOrder(7, new string('a', 64)), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(IdempotencyErrors.KeyReusedCode, result.Error!.Code);
+            Assert.Empty(context.ChangeTracker.Entries());
+        }
+
+        [Fact]
+        public async Task Add_ANewOrderReturnsTheInsertedResultAsNotReplayed()
+        {
+            var order = CreateOrder(7, new string('a', 64));
+            await using var context = new TenantCommandStub((_, _) => throw new NotSupportedException())
+                .CreateContext(new SuppressSave());
+            var store = new OrderStore(context);
+
+            var result = await store.AddAsync(order, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.False(result.Value.AlreadyExisted);
+            Assert.Equal(order.OrderNumber, result.Value.Result.OrderNumber);
+            Assert.Equal(order.PublicReference, result.Value.Result.PublicReference);
+            Assert.Equal(order.Status.ToString(), result.Value.Result.Status);
+            Assert.Single(context.Orders.Local);
+        }
+
         private static TenantCommandStub Stub(Order stored) =>
             new((command, _) =>
             {
@@ -62,7 +125,7 @@ namespace CafeHub.UnitTests.Orders.Persistence
                 throw new NotSupportedException("The order insert path only reads the idempotency lookup.");
             });
 
-        private static DataTable IdempotencyRow(Order stored)
+        private static DataTable IdempotencyTable()
         {
             var table = new DataTable();
             table.Columns.Add("RequestHash", typeof(string));
@@ -71,6 +134,12 @@ namespace CafeHub.UnitTests.Orders.Persistence
             table.Columns.Add("Status", typeof(string));
             table.Columns.Add("TotalAmount", typeof(decimal));
             table.Columns.Add("ResponseDeadline", typeof(DateTimeOffset));
+            return table;
+        }
+
+        private static DataTable IdempotencyRow(Order stored)
+        {
+            var table = IdempotencyTable();
             table.Rows.Add(
                 stored.RequestHash,
                 stored.OrderNumber,
@@ -115,18 +184,27 @@ namespace CafeHub.UnitTests.Orders.Persistence
                 ],
                 null);
 
-        private static DbUpdateException UniqueViolation() =>
-            new("Fixture duplicate idempotency key.", new PostgresException(
+        private static DbUpdateException UniqueViolation(string constraint) =>
+            new("Fixture duplicate unique value.", new PostgresException(
                 "Fixture collision.", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation,
-                constraintName: IdempotencyIndex));
+                constraintName: constraint));
 
-        private sealed class ThrowUniqueViolation : SaveChangesInterceptor
+        private sealed class ThrowUniqueViolation(string constraint = IdempotencyIndex) : SaveChangesInterceptor
         {
             public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
                 DbContextEventData eventData,
                 InterceptionResult<int> result,
                 CancellationToken cancellationToken = default) =>
-                throw UniqueViolation();
+                throw UniqueViolation(constraint);
+        }
+
+        private sealed class SuppressSave : SaveChangesInterceptor
+        {
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData,
+                InterceptionResult<int> result,
+                CancellationToken cancellationToken = default) =>
+                ValueTask.FromResult(InterceptionResult<int>.SuppressWithResult(1));
         }
     }
 }
