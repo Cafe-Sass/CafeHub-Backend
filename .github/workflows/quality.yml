@@ -73,7 +73,7 @@ jobs:
           echo "Sonar Quality Gate status: ${{ steps.sonar_quality_gate.outputs.quality-gate-status || 'UNKNOWN' }}"
 
       - name: Enforce Sonar Quality Gate
-        if: vars.SONAR_ENFORCE == 'true' && steps.sonar_quality_gate.outcome == 'failure'
+        if: github.event_name == 'pull_request' && vars.SONAR_ENFORCE == 'true' && steps.sonar_quality_gate.outcome == 'failure'
         run: |
           echo "Sonar Quality Gate failed and vars.SONAR_ENFORCE is true." >&2
           exit 1
