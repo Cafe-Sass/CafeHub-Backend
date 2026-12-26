@@ -30,9 +30,10 @@ namespace CafeHub.UnitTests.Orders.Persistence
             var result = await store.AddAsync(CreateOrder(7, new string('a', 64)), default);
 
             Assert.True(result.IsSuccess, result.Error?.Code);
-            Assert.Equal(stored.OrderNumber, result.Value.OrderNumber);
-            Assert.Equal(stored.PublicReference, result.Value.PublicReference);
-            Assert.Equal(stored.Status.ToString(), result.Value.Status);
+            Assert.True(result.Value.AlreadyExisted);
+            Assert.Equal(stored.OrderNumber, result.Value.Result.OrderNumber);
+            Assert.Equal(stored.PublicReference, result.Value.Result.PublicReference);
+            Assert.Equal(stored.Status.ToString(), result.Value.Result.Status);
             Assert.Empty(context.ChangeTracker.Entries());
         }
 

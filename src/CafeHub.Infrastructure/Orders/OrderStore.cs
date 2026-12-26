@@ -83,7 +83,7 @@ namespace CafeHub.Infrastructure.Orders
                 .ToArray());
         }
 
-        public async Task<Result<SubmitOrderResult>> AddAsync(Order order, CancellationToken cancellationToken)
+        public async Task<Result<OrderInsertResult>> AddAsync(Order order, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(order);
 
@@ -117,12 +117,12 @@ namespace CafeHub.Infrastructure.Orders
 
                 if (violation.ConstraintName == PublicReferenceIndex)
                 {
-                    return Result.Failure<SubmitOrderResult>(OrdersErrors.ReferenceConflict());
+                    return Result.Failure<OrderInsertResult>(OrdersErrors.ReferenceConflict());
                 }
 
                 if (violation.ConstraintName == OrderNumberIndex)
                 {
-                    return Result.Failure<SubmitOrderResult>(OrdersErrors.OrderNumberConflict());
+                    return Result.Failure<OrderInsertResult>(OrdersErrors.OrderNumberConflict());
                 }
 
                 throw;
@@ -133,7 +133,7 @@ namespace CafeHub.Infrastructure.Orders
                 await context.Database.ExecuteSqlRawAsync(ReleaseSavepointSql, cancellationToken);
             }
 
-            return Result.Success(ToResult(order));
+            return Result.Success(new OrderInsertResult(ToResult(order), AlreadyExisted: false));
         }
 
         public async Task<StoredOrder?> FindByIdempotencyKeyAsync(
@@ -164,19 +164,19 @@ namespace CafeHub.Infrastructure.Orders
                         row.ResponseDeadline));
         }
 
-        private async Task<Result<SubmitOrderResult>> ResolveIdempotencyAsync(
+        private async Task<Result<OrderInsertResult>> ResolveIdempotencyAsync(
             Order order, CancellationToken cancellationToken)
         {
             var existing = await FindByIdempotencyKeyAsync(
                 order.BranchId, order.IdempotencyKey, cancellationToken);
             if (existing is null)
             {
-                return Result.Failure<SubmitOrderResult>(IdempotencyErrors.KeyReused());
+                return Result.Failure<OrderInsertResult>(IdempotencyErrors.KeyReused());
             }
 
             return string.Equals(existing.RequestHash, order.RequestHash, StringComparison.Ordinal)
-                ? Result.Success(existing.Result)
-                : Result.Failure<SubmitOrderResult>(IdempotencyErrors.KeyReused());
+                ? Result.Success(new OrderInsertResult(existing.Result, AlreadyExisted: true))
+                : Result.Failure<OrderInsertResult>(IdempotencyErrors.KeyReused());
         }
 
         private static SubmitOrderResult ToResult(Order order) =>

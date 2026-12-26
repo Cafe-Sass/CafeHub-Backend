@@ -135,6 +135,22 @@ namespace CafeHub.UnitTests.Wifi
         }
 
         [Fact]
+        public async Task AConcurrentReplayReturnsTheStoredOrderWithoutIssuingAnotherVoucher()
+        {
+            var setup = new Setup(WifiPolicy.Paid, voucherAvailable: true);
+            var stored = new SubmitOrderResult(
+                7, "Zyxwvutsrqponmlkjihgfe", "Accepted", 5m, Now.AddMinutes(5));
+            setup.Orders.ConcurrentReplay = new StoredOrder("stored-hash", stored);
+            var handler = setup.WifiHandler();
+
+            var result = await handler.Handle(setup.Command(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(stored, result.Value);
+            Assert.Equal(0, setup.Vouchers.IssueCalls);
+        }
+
+        [Fact]
         public void TheModelCarriesTheWifiOrderChecks()
         {
             var options = new DbContextOptionsBuilder<TenantDbContext>()
@@ -455,16 +471,25 @@ namespace CafeHub.UnitTests.Wifi
 
             public StoredOrder? Existing { get; set; }
 
+            public StoredOrder? ConcurrentReplay { get; set; }
+
             public Task<OrderCatalog> LoadCatalogAsync(
                 Guid branchId,
                 IReadOnlyCollection<Guid> productIds,
                 CancellationToken cancellationToken) =>
                 Task.FromResult(new OrderCatalog([]));
 
-            public Task<Result<SubmitOrderResult>> AddAsync(
+            public Task<Result<OrderInsertResult>> AddAsync(
                 Order order,
                 CancellationToken cancellationToken)
             {
+                if (ConcurrentReplay is { } replay)
+                {
+                    Existing = replay;
+                    return Task.FromResult(Result.Success(
+                        new OrderInsertResult(replay.Result, AlreadyExisted: true)));
+                }
+
                 Added.Add(order);
                 Existing = new StoredOrder(
                     order.RequestHash,
@@ -474,7 +499,8 @@ namespace CafeHub.UnitTests.Wifi
                         order.Status.ToString(),
                         order.TotalAmount,
                         order.ResponseDeadline));
-                return Task.FromResult(Result.Success(Existing.Result));
+                return Task.FromResult(Result.Success(
+                    new OrderInsertResult(Existing.Result, AlreadyExisted: false)));
             }
 
             public Task<StoredOrder?> FindByIdempotencyKeyAsync(

@@ -496,18 +496,20 @@ namespace CafeHub.UnitTests.Orders
                 return Task.FromResult(Catalog);
             }
 
-            public Task<Result<SubmitOrderResult>> AddAsync(Order order, CancellationToken cancellationToken)
+            public Task<Result<OrderInsertResult>> AddAsync(Order order, CancellationToken cancellationToken)
             {
                 Added.Add(order);
                 var error = AddErrors.Count > 0 ? AddErrors.Dequeue() : AddError;
                 return Task.FromResult(error is null
-                    ? Result.Success(new SubmitOrderResult(
-                        order.OrderNumber,
-                        order.PublicReference,
-                        order.Status.ToString(),
-                        order.TotalAmount,
-                        order.ResponseDeadline))
-                    : Result.Failure<SubmitOrderResult>(error));
+                    ? Result.Success(new OrderInsertResult(
+                        new SubmitOrderResult(
+                            order.OrderNumber,
+                            order.PublicReference,
+                            order.Status.ToString(),
+                            order.TotalAmount,
+                            order.ResponseDeadline),
+                        AlreadyExisted: false))
+                    : Result.Failure<OrderInsertResult>(error));
             }
 
             public Task<StoredOrder?> FindByIdempotencyKeyAsync(

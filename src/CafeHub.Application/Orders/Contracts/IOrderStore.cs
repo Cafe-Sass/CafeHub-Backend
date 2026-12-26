@@ -15,7 +15,7 @@ namespace CafeHub.Application.Orders.Contracts
             IReadOnlyCollection<Guid> productIds,
             CancellationToken cancellationToken);
 
-        Task<Result<SubmitOrderResult>> AddAsync(Order order, CancellationToken cancellationToken);
+        Task<Result<OrderInsertResult>> AddAsync(Order order, CancellationToken cancellationToken);
 
         Task<StoredOrder?> FindByIdempotencyKeyAsync(
             Guid branchId, string idempotencyKey, CancellationToken cancellationToken);
