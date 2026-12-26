@@ -108,6 +108,11 @@ namespace CafeHub.Application.Orders
                 var added = await store.AddAsync(order, cancellationToken);
                 if (added.IsSuccess)
                 {
+                    if (added.Value.AlreadyExisted)
+                    {
+                        return Result.Success(added.Value.Result);
+                    }
+
                     metrics.OrderSubmitted();
 
                     if (order.Status == OrderStatus.Accepted)
@@ -144,12 +149,12 @@ namespace CafeHub.Application.Orders
                         }
                     }
 
-                    return added;
+                    return Result.Success(added.Value.Result);
                 }
 
                 if (added.Error!.Code != OrdersErrors.ReferenceConflictCode)
                 {
-                    return added;
+                    return Result.Failure<SubmitOrderResult>(added.Error!);
                 }
             }
 

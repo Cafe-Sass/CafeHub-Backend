@@ -497,15 +497,17 @@ namespace CafeHub.UnitTests.Orders
                 Guid branchId, IReadOnlyCollection<Guid> productIds, CancellationToken cancellationToken) =>
                 Task.FromResult(Catalog);
 
-            public Task<Result<SubmitOrderResult>> AddAsync(Order order, CancellationToken cancellationToken)
+            public Task<Result<OrderInsertResult>> AddAsync(Order order, CancellationToken cancellationToken)
             {
                 Added.Add(order);
-                return Task.FromResult(Result.Success(new SubmitOrderResult(
-                    order.OrderNumber,
-                    order.PublicReference,
-                    order.Status.ToString(),
-                    order.TotalAmount,
-                    order.ResponseDeadline)));
+                return Task.FromResult(Result.Success(new OrderInsertResult(
+                    new SubmitOrderResult(
+                        order.OrderNumber,
+                        order.PublicReference,
+                        order.Status.ToString(),
+                        order.TotalAmount,
+                        order.ResponseDeadline),
+                    AlreadyExisted: false)));
             }
 
             public Task<StoredOrder?> FindByIdempotencyKeyAsync(

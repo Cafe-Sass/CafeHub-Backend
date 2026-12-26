@@ -58,6 +58,22 @@ namespace CafeHub.UnitTests.Replay
         }
 
         [Fact]
+        public async Task AConcurrentSameBodyReplayReturnsTheStoredOrder()
+        {
+            var stored = new SubmitOrderResult(
+                7, "reference0000000000007", "Pending", 22m, Now.AddSeconds(300));
+            var store = new FakeOrderStore { ReplayOnAdd = stored };
+            var handler = CreateHandler(store);
+
+            var result = await handler.Handle(Valid(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(stored, result.Value);
+            Assert.Equal(1, store.AddCalls);
+            Assert.Equal(0, store.CommittedOrders);
+        }
+
+        [Fact]
         public async Task ARetryAfterTheCommittedResponseWasLostReplaysTheStoredOrder()
         {
             var store = new FakeOrderStore { LoseResponseAfterCommit = true };
@@ -302,6 +318,8 @@ namespace CafeHub.UnitTests.Replay
 
             public bool LoseResponseAfterCommit { get; init; }
 
+            public SubmitOrderResult? ReplayOnAdd { get; init; }
+
             public int AddCalls { get; private set; }
 
             public int CommittedOrders { get; private set; }
@@ -312,10 +330,16 @@ namespace CafeHub.UnitTests.Replay
                 CancellationToken cancellationToken) =>
                 Task.FromResult(Catalog());
 
-            public Task<Result<SubmitOrderResult>> AddAsync(
+            public Task<Result<OrderInsertResult>> AddAsync(
                 Order order, CancellationToken cancellationToken)
             {
                 AddCalls++;
+                if (ReplayOnAdd is { } replay)
+                {
+                    return Task.FromResult(Result.Success(
+                        new OrderInsertResult(replay, AlreadyExisted: true)));
+                }
+
                 var result = new SubmitOrderResult(
                     order.OrderNumber,
                     order.PublicReference,
@@ -327,7 +351,7 @@ namespace CafeHub.UnitTests.Replay
                 {
                     stored[order.IdempotencyKey] = new StoredOrder(order.RequestHash!, result);
                     CommittedOrders++;
-                    return Task.FromResult(Result.Failure<SubmitOrderResult>(IdempotencyErrors.KeyReused()));
+                    return Task.FromResult(Result.Failure<OrderInsertResult>(IdempotencyErrors.KeyReused()));
                 }
 
                 stored[order.IdempotencyKey] = new StoredOrder(order.RequestHash!, result);
@@ -337,7 +361,8 @@ namespace CafeHub.UnitTests.Replay
                     throw new TimeoutException("The committed response was lost.");
                 }
 
-                return Task.FromResult(Result.Success(result));
+                return Task.FromResult(Result.Success(
+                    new OrderInsertResult(result, AlreadyExisted: false)));
             }
 
             public Task<StoredOrder?> FindByIdempotencyKeyAsync(

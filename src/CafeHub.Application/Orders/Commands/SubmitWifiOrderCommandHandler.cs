@@ -124,13 +124,18 @@ namespace CafeHub.Application.Orders.Commands
             var added = await store.AddAsync(order, cancellationToken);
             if (added.IsFailure)
             {
-                return added;
+                return Result.Failure<SubmitOrderResult>(added.Error!);
+            }
+
+            if (added.Value.AlreadyExisted)
+            {
+                return Result.Success(added.Value.Result);
             }
 
             var issued = await wifiVouchers.IssueForOrderAsync(order, null, cancellationToken);
             return issued.IsFailure
                 ? Result.Failure<SubmitOrderResult>(issued.Error!)
-                : added;
+                : Result.Success(added.Value.Result);
         }
     }
 }
