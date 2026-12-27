@@ -34,6 +34,7 @@ try {
     Write-Host "===== run $run of $Repeat ====="
     try { & $ResetScript -ResetOnly } catch { Write-Host ('STOP: reset failed: ' + $_.Exception.Message); break }
     Set-Location $PSScriptRoot  # the reset script changes the current folder
+    try { & "$PSScriptRoot\cleanup_provisioned.ps1" } catch { Write-Host ('STOP: ' + $_.Exception.Message); break }
 
     if ($run -eq 1) {
       Invoke-WebRequest -UseBasicParsing "$api/openapi/v1.json" -OutFile 'openapi.local.json'
@@ -46,6 +47,7 @@ try {
     $filter = @(); if ($Only) { $filter = @('--', $Only) }
       npm.cmd test @filter 2>&1 | Out-File -Encoding utf8 "$out\run${run}_cli.txt"
     Get-Content "$out\run${run}_cli.txt" -Tail 15
+    try { & "$PSScriptRoot\cleanup_provisioned.ps1" } catch { Write-Host ('WARNING: ' + $_.Exception.Message) }
 
     $log = "$rep\apiB.out.log"
     if (Test-Path $log) {
@@ -61,6 +63,11 @@ try {
     foreach ($s in @($env:DEMOPW, $env:ADMINPW)) { if ($s) { $text = $text.Replace($s, '***') } }
     Set-Content -Path $file.FullName -Value $text -Encoding UTF8
   }
+  # One line per run of this script, to read the nightly results at a glance.
+  $summary = (Select-String -Path "$out\run*_cli.txt" -Pattern '^\s+\d+ (passed|failed|flaky|did not run)' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line.Trim() }) -join '; '
+  if (-not $summary) { $summary = 'STOPPED before the tests (see the folder)' }
+  $commit = git -C $PSScriptRoot rev-parse --short HEAD 2>$null
+  Add-Content -Path "$rep\e2e_history.txt" -Encoding UTF8 -Value ((Get-Date -Format 's') + "  commit=$commit  $summary  $out")
   if (Test-Path "$out\*.txt") {
     Compress-Archive -Path "$out\*.txt" -DestinationPath "$out.zip" -Force
     Write-Host "send me this file: $out.zip"
