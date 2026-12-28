@@ -15,7 +15,18 @@ test('Flow 19: the guest sees an active banner and the logo', async ({ request }
 
   expect([400, 422]).toContain((await create({})).status());
   expect([400, 415, 422]).toContain((await create({ Image: notImage })).status());
-  expect([400, 413, 415, 422]).toContain((await create({ Image: big })).status());
+  // The server refuses an oversized body before reading all of it and closes the connection,
+  // so the client sometimes gets a reset instead of the response. Both are a refusal.
+  const oversized = await create({ Image: big }).then(
+    (response) => response.status(),
+    (error: Error) => {
+      if (/ECONNRESET|EPIPE/.test(error.message)) return 'connection closed';
+      throw error;
+    },
+  );
+  expect([400, 413, 415, 422, 'connection closed']).toContain(oversized);
+  const listed = await (await request.get(tenant(`/guest/qr/${table.code}/banners`))).json();
+  expect(listed.some((b: { title: string }) => b.title === title), 'no banner from a refused upload').toBe(false);
 
   const created = await create({ Image: image() });
   expect(created.status(), await created.text()).toBe(201);
