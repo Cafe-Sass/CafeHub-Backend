@@ -12,6 +12,8 @@ namespace CafeHub.IntegrationTests
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+        private static readonly string[] OwnerOnlyPermissions = ["payments.settings.manage"];
+
         private static readonly string[] BranchStaffPermissions =
         [
             "orders.view",
@@ -86,7 +88,7 @@ namespace CafeHub.IntegrationTests
                 new
                 {
                     name = $"Boundary Owner Only {Guid.NewGuid():N}",
-                    permissionCodes = new[] { "payments.settings.manage" },
+                    permissionCodes = OwnerOnlyPermissions,
                 });
             Assert.Equal(HttpStatusCode.BadRequest, ownerOnlyGrant.StatusCode);
             Assert.Contains(
