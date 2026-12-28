@@ -194,7 +194,7 @@ namespace CafeHub.UnitTests.Menu.Persistence
             var audit = new TenantAuditWriter(user, clock, runtime, tenant);
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddAuthorizationBuilder().AddPolicy(TenantPermissions.MenuManage, policy => policy.RequireAssertion(_ => true));
+            services.AddAuthorizationBuilder().AddPolicy(TenantPermissions.CafeMenuManage, policy => policy.RequireAssertion(_ => true));
             services.AddSingleton<ITenantContextAccessor>(tenant);
             services.AddSingleton<ICurrentTenantUser>(user);
             services.AddSingleton<ITenantUnitOfWork>(new TenantUnitOfWork(runtime));
