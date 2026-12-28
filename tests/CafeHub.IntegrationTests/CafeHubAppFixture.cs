@@ -25,7 +25,7 @@ using Testcontainers.PostgreSql;
 
 namespace CafeHub.IntegrationTests
 {
-    public sealed class CafeHubAppFixture : WebApplicationFactory<Program>, IAsyncLifetime
+    public sealed class CafeHubAppFixture : WebApplicationFactory<CafeHub.WebApi.Controllers.TableQrLinks>, IAsyncLifetime
     {
         public const string SuperAdminEmail = "superadmin@cafehub.test";
         public const string SuperAdminPassword = "Str0ng!Passw0rd#2026";
