@@ -1,5 +1,7 @@
 using System.Net;
 
+using static CafeHub.IntegrationTests.CriticalFlowScenario;
+
 namespace CafeHub.IntegrationTests
 {
     [Collection(IntegrationTestCollection.Name)]
@@ -12,8 +14,9 @@ namespace CafeHub.IntegrationTests
         {
             var tenant = fixture.Tenants[0];
             using var flow = await CriticalFlowScenario.CreateAsync(fixture, tenant, "Concurrent");
+            var baseline = await flow.CountOrdersAsync();
 
-            var guestKey = flow.NewKey("guest-concurrent");
+            var guestKey = NewKey("guest-concurrent");
             var guestResponses = await Task.WhenAll(Enumerable.Range(0, ConcurrentCallers)
                 .Select(_ => flow.SubmitOrderAsync(flow.OrderBody(1), guestKey, flow.GuestDevice)));
             try
@@ -21,6 +24,7 @@ namespace CafeHub.IntegrationTests
                 AssertAllSucceeded(guestResponses);
                 var guestOrder = await AssertSingleOrderCreatedAsync(guestResponses);
                 await AssertFeedHasOneOrderAsync(flow, guestOrder.OrderNumber);
+                Assert.Equal(baseline + 1, await flow.CountOrdersAsync());
             }
             finally
             {
@@ -30,7 +34,7 @@ namespace CafeHub.IntegrationTests
                 }
             }
 
-            var assistedKey = flow.NewKey("assisted-concurrent");
+            var assistedKey = NewKey("assisted-concurrent");
             var assistedResponses = await Task.WhenAll(Enumerable.Range(0, ConcurrentCallers)
                 .Select(_ => flow.SubmitAssistedAsync(flow.AssistedOrderBody(1), assistedKey)));
             try
@@ -38,6 +42,7 @@ namespace CafeHub.IntegrationTests
                 AssertAllSucceeded(assistedResponses);
                 var assistedOrder = await AssertSingleOrderCreatedAsync(assistedResponses);
                 await AssertFeedHasOneOrderAsync(flow, assistedOrder.OrderNumber);
+                Assert.Equal(baseline + 2, await flow.CountOrdersAsync());
             }
             finally
             {
@@ -48,7 +53,7 @@ namespace CafeHub.IntegrationTests
             }
 
             var wifi = await flow.ConfigureWifiAsync("Concurrent", voucherCount: 2);
-            var wifiKey = flow.NewKey("wifi-concurrent");
+            var wifiKey = NewKey("wifi-concurrent");
             var wifiResponses = await Task.WhenAll(Enumerable.Range(0, ConcurrentCallers)
                 .Select(_ => flow.SubmitWifiOrderAsync(
                     wifi.WifiCode,
@@ -60,6 +65,7 @@ namespace CafeHub.IntegrationTests
                 AssertAllSucceeded(wifiResponses);
                 var wifiOrder = await AssertSingleOrderCreatedAsync(wifiResponses);
                 await AssertFeedHasOneOrderAsync(flow, wifiOrder.OrderNumber);
+                Assert.Equal(baseline + 3, await flow.CountOrdersAsync());
             }
             finally
             {
@@ -85,7 +91,7 @@ namespace CafeHub.IntegrationTests
 
             using var createdResponse = await flow.SubmitOrderAsync(
                 flow.OrderBody(1),
-                flow.NewKey("accept"),
+                NewKey("accept"),
                 flow.GuestDevice);
             var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
                 createdResponse,

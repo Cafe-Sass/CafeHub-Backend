@@ -1,5 +1,7 @@
 using System.Net;
 
+using static CafeHub.IntegrationTests.CriticalFlowScenario;
+
 namespace CafeHub.IntegrationTests
 {
     [Collection(IntegrationTestCollection.Name)]
@@ -27,7 +29,7 @@ namespace CafeHub.IntegrationTests
             var total = size.Price * 2m;
 
             var orderBody = flow.OrderBody(2);
-            var orderKey = flow.NewKey("order");
+            var orderKey = NewKey("order");
             using var createdResponse = await flow.SubmitOrderAsync(orderBody, orderKey, flow.GuestDevice);
             var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
                 createdResponse,
@@ -91,17 +93,17 @@ namespace CafeHub.IntegrationTests
                 billItem.Id,
                 0m,
                 feedItem.Id,
-                flow.NewKey("cash"));
+                NewKey("cash"));
             Assert.Equal(HttpStatusCode.BadRequest, zeroPayment.StatusCode);
 
             using var overPayment = await flow.CashPaymentAsync(
                 billItem.Id,
                 total + 1000m,
                 feedItem.Id,
-                flow.NewKey("cash"));
+                NewKey("cash"));
             Assert.Equal(HttpStatusCode.Conflict, overPayment.StatusCode);
 
-            var paymentKey = flow.NewKey("cash");
+            var paymentKey = NewKey("cash");
             using var paidResponse = await flow.CashPaymentAsync(billItem.Id, total, feedItem.Id, paymentKey);
             var payment = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.CashPaymentDto>(
                 paidResponse,
@@ -118,7 +120,7 @@ namespace CafeHub.IntegrationTests
                 billItem.Id,
                 total,
                 feedItem.Id,
-                flow.NewKey("cash"));
+                NewKey("cash"));
             Assert.Equal(HttpStatusCode.Conflict, secondPaymentResponse.StatusCode);
 
             using var paidBillResponse = await flow.GetAsync($"/bills/{billItem.Id}");
@@ -164,7 +166,7 @@ namespace CafeHub.IntegrationTests
                 HttpStatusCode.OK);
             Assert.Equal(2, before.Available);
 
-            var orderKey = flow.NewKey("wifi");
+            var orderKey = NewKey("wifi");
             using var createdResponse = await flow.SubmitWifiOrderAsync(
                 wifi.WifiCode,
                 wifi.PackageId,
@@ -206,7 +208,7 @@ namespace CafeHub.IntegrationTests
 
             using var createdResponse = await flow.SubmitOrderAsync(
                 flow.OrderBody(1),
-                flow.NewKey("isolation"),
+                NewKey("isolation"),
                 flow.GuestDevice);
             var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
                 createdResponse,
@@ -229,6 +231,18 @@ namespace CafeHub.IntegrationTests
                 $"/t/{otherTenant.Slug}/api/v1/orders/{feedItem.Id}/accept");
             using var acceptResponse = await otherClient.SendAsync(acceptRequest);
             Assert.Equal(HttpStatusCode.NotFound, acceptResponse.StatusCode);
+
+            // The owner's token names tenant A, so tenant B's slug refuses it before any lookup.
+            // TenantJwtBearerEvents answers a tenant mismatch with the uniform 404 TenantUnavailable.
+            using var foreignTokenFeed = await flow.GetAsThisUserAsync(
+                otherTenant.Slug,
+                $"/orders?BranchId={flow.BranchId}&PageSize=10");
+            Assert.Equal(HttpStatusCode.NotFound, foreignTokenFeed.StatusCode);
+
+            using var foreignTokenAccept = await flow.PostOnSlugAsync(
+                otherTenant.Slug,
+                $"/orders/{feedItem.Id}/accept");
+            Assert.Equal(HttpStatusCode.NotFound, foreignTokenAccept.StatusCode);
         }
     }
 }

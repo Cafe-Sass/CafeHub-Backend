@@ -3,12 +3,22 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using static CafeHub.IntegrationTests.CriticalFlowScenario;
+
 namespace CafeHub.IntegrationTests
 {
     [Collection(IntegrationTestCollection.Name)]
     public sealed class SecurityBoundaryTests(CafeHubAppFixture fixture)
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+        private static readonly string[] BranchStaffPermissions =
+        [
+            "orders.view",
+            "orders.decide",
+            "bills.view",
+            "payments.cash.confirm",
+        ];
 
         [Fact]
         public async Task DuplicateOnboardingEmailReturnsTheExistingRequestOnlyForTheOriginalPassword()
@@ -64,17 +74,25 @@ namespace CafeHub.IntegrationTests
                 new
                 {
                     name = $"Boundary Captain {Guid.NewGuid():N}",
-                    permissionCodes = new[]
-                    {
-                        "orders.view",
-                        "orders.decide",
-                        "bills.view",
-                        "payments.cash.confirm",
-                    },
+                    permissionCodes = BranchStaffPermissions,
                 });
             var role = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.RoleDto>(
                 roleResponse,
                 HttpStatusCode.Created);
+
+            // TenantPermissions marks payments.settings.manage OwnerOnly, so a staff grant is refused.
+            using var ownerOnlyGrant = await flow.PostAsync(
+                "/roles",
+                new
+                {
+                    name = $"Boundary Owner Only {Guid.NewGuid():N}",
+                    permissionCodes = new[] { "payments.settings.manage" },
+                });
+            Assert.Equal(HttpStatusCode.BadRequest, ownerOnlyGrant.StatusCode);
+            Assert.Contains(
+                "permissionCodes",
+                await ownerOnlyGrant.Content.ReadAsStringAsync(),
+                StringComparison.Ordinal);
 
             var staffEmail = $"captain-{Guid.NewGuid():N}@nagma.test";
             const string StaffPassword = "Captain!Passw0rd#2026";
@@ -114,6 +132,22 @@ namespace CafeHub.IntegrationTests
             using var ownerOnly = await SendAsync(staffClient, tenant.Slug, HttpMethod.Get, "/payment-settings", body: null);
             Assert.Equal(HttpStatusCode.Forbidden, ownerOnly.StatusCode);
 
+            using var ownerOnlyWrite = await SendAsync(
+                staffClient,
+                tenant.Slug,
+                HttpMethod.Put,
+                "/payment-settings",
+                new
+                {
+                    onlineEnabled = true,
+                    methodLabel = "Wallet",
+                    paymentLink = "https://example.test/pay",
+                    paymentAddress = (string?)null,
+                    displayName = (string?)null,
+                    concurrencyToken = "0",
+                });
+            Assert.Equal(HttpStatusCode.Forbidden, ownerOnlyWrite.StatusCode);
+
             using var otherBranchFeed = await SendAsync(
                 staffClient,
                 tenant.Slug,
@@ -132,7 +166,7 @@ namespace CafeHub.IntegrationTests
 
             using var orderResponse = await flow.SubmitOrderAsync(
                 flow.OrderBody(1),
-                flow.NewKey("boundary"),
+                NewKey("boundary"),
                 flow.GuestDevice);
             var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
                 orderResponse,

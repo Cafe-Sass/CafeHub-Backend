@@ -201,7 +201,7 @@ namespace CafeHub.IntegrationTests
             };
         }
 
-        public string NewKey(string prefix) => $"cf-{prefix}-{Guid.NewGuid():N}";
+        public static string NewKey(string prefix) => $"cf-{prefix}-{Guid.NewGuid():N}";
 
         public Task<HttpResponseMessage> GetAsync(string path) =>
             SendAsync(client, HttpMethod.Get, Slug, path, body: null);
@@ -227,6 +227,65 @@ namespace CafeHub.IntegrationTests
 
             return SendAsync(client, HttpMethod.Post, Slug, "/guest/orders", body, headers);
         }
+
+        public async Task<PrintingSetup> ConfigurePrintingAsync(string label)
+        {
+            using var stationResponse = await PostAsync(
+                $"/branches/{BranchId}/stations",
+                new { name = $"Critical Flow {label} Station", sortOrder = 1 });
+            var station = await ReadAsync<StationDto>(stationResponse, HttpStatusCode.Created);
+
+            using var printerResponse = await PostAsync(
+                $"/branches/{BranchId}/printers",
+                new
+                {
+                    name = $"Critical Flow {label} Printer",
+                    stationId = station.Id,
+                    profile = "Escpos80mm",
+                    connectionKind = "Lan",
+                });
+            var printer = await ReadAsync<PrinterDto>(printerResponse, HttpStatusCode.Created);
+
+            using var routeResponse = await PutAsync(
+                $"/branches/{BranchId}/print-routes",
+                new { stationId = station.Id, documentType = "OrderTicket", printerId = printer.Id });
+            var route = await ReadAsync<PrintRouteDto>(routeResponse, HttpStatusCode.OK);
+
+            var assignmentPath = $"/branches/{BranchId}/menu/products/{ProductId}/station-assignment";
+            using var assignmentResponse = await GetAsync(assignmentPath);
+            var assignment = await ReadAsync<AssignmentDto>(assignmentResponse, HttpStatusCode.OK);
+            using var assignedResponse = await PutAsync(
+                assignmentPath,
+                new { stationId = station.Id, concurrencyToken = assignment.ConcurrencyToken });
+            var assigned = await ReadAsync<AssignmentDto>(assignedResponse, HttpStatusCode.OK);
+            if (assigned.Assignment?.StationId != station.Id)
+            {
+                throw new InvalidOperationException("The product station assignment was not stored.");
+            }
+
+            return new PrintingSetup(station.Id, printer.Id, route.Id);
+        }
+
+        public async Task<IReadOnlyList<PrintJobDto>> GetOrderTicketJobsAsync()
+        {
+            using var response = await GetAsync($"/branches/{BranchId}/print-jobs");
+            return await ReadAsync<IReadOnlyList<PrintJobDto>>(response, HttpStatusCode.OK);
+        }
+
+        public async Task<int> CountOrdersAsync()
+        {
+            using var response = await GetAsync(
+                $"/orders?BranchId={BranchId}&PageSize=100&IncludeTotalCount=true");
+            var page = await ReadAsync<FeedPageDto>(response, HttpStatusCode.OK);
+            return page.TotalCount
+                ?? throw new InvalidOperationException("The order feed did not return a total count.");
+        }
+
+        public Task<HttpResponseMessage> GetAsThisUserAsync(string slug, string path) =>
+            SendAsync(client, HttpMethod.Get, slug, path, body: null);
+
+        public Task<HttpResponseMessage> PostOnSlugAsync(string slug, string path) =>
+            SendAsync(client, HttpMethod.Post, slug, path, body: null);
 
         public async Task<WifiSetup> ConfigureWifiAsync(string label, int voucherCount)
         {
@@ -433,7 +492,7 @@ namespace CafeHub.IntegrationTests
 
         public sealed record OrderItemDto(string? WifiCode);
 
-        public sealed record FeedPageDto(IReadOnlyList<FeedItemDto> Items);
+        public sealed record FeedPageDto(IReadOnlyList<FeedItemDto> Items, int? TotalCount);
 
         public sealed record FeedItemDto(Guid Id, int OrderNumber, string GuestDisplayName);
 
@@ -464,5 +523,25 @@ namespace CafeHub.IntegrationTests
         public sealed record VoucherSummaryDto(int Available, int Assigned);
 
         public sealed record WifiQrDto(string Url);
+
+        public sealed record StationDto(Guid Id);
+
+        public sealed record PrinterDto(Guid Id, Guid? StationId);
+
+        public sealed record PrintRouteDto(Guid Id, Guid? StationId, string DocumentType, Guid PrinterId);
+
+        public sealed record PrintJobDto(
+            Guid Id,
+            Guid PrinterId,
+            string DocumentType,
+            string SourceType,
+            Guid SourceId,
+            string Status);
+
+        public sealed record AssignmentDto(AssignmentItemDto? Assignment, string ConcurrencyToken);
+
+        public sealed record AssignmentItemDto(Guid StationId);
+
+        public sealed record PrintingSetup(Guid StationId, Guid PrinterId, Guid RouteId);
     }
 }
