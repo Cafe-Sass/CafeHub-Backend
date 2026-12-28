@@ -92,3 +92,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 }).ExcludeFromDescription().WithMetadata(new DisableRateLimitingAttribute());
 
 app.Run();
+
+public partial class Program
+{
+}
