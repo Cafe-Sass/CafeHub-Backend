@@ -36,7 +36,7 @@ export async function activeTable(request: APIRequestContext): Promise<Table> {
 export async function firstProduct(request: APIRequestContext, code: string): Promise<Product> {
   const menu = await request.get(tenant(`/guest/qr/${code}/menu?PageSize=50`));
   expect(menu.status()).toBe(200);
-  const item = (await menu.json()).items.find((p: { sizes: unknown[] }) => p.sizes.length > 0);
+  const item = (await menu.json()).items.find((p: { name: string; sizes: unknown[] }) => p.sizes.length > 0 && !p.name.startsWith('ZZ'));
   expect(item, 'a menu product with a size').toBeTruthy();
   return { productId: item.id, sizeId: item.sizes[0].id, price: Number(item.sizes[0].price) };
 }
