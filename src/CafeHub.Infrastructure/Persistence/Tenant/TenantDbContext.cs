@@ -77,6 +77,8 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
 
         public DbSet<AttendanceDeviceEvent> AttendanceDeviceEvents => Set<AttendanceDeviceEvent>();
 
+        public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
