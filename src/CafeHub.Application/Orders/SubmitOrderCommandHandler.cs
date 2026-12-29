@@ -5,6 +5,7 @@ using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Audit;
 using CafeHub.Application.Idempotency;
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Tables.DTOs;
 using CafeHub.Application.Tables.Queries;
 using CafeHub.Application.Wifi.Contracts;
@@ -26,7 +27,8 @@ namespace CafeHub.Application.Orders
         TimeProvider timeProvider,
         ITenantAuditWriter auditWriter,
         IApplicationMetrics metrics,
-        IOrderChangeQueue? changes = null)
+        IOrderChangeQueue? changes = null,
+        IOrderPushQueue? pushes = null)
         : ICommandHandler<SubmitOrderCommand, SubmitOrderResult>
     {
         private const int MaximumReferenceAttempts = 2;
@@ -149,6 +151,11 @@ namespace CafeHub.Application.Orders
                     }
 
                     changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Submitted));
+                    if (command.Source == OrderSource.Guest)
+                    {
+                        pushes?.Enqueue(OrderPushNotification.ForSubmittedOrder(order));
+                    }
+
                     return Result.Success(added.Value.Result);
                 }
 

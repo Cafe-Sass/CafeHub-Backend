@@ -3,6 +3,7 @@ using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Idempotency;
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Tables;
 using CafeHub.Application.Wifi.Contracts;
 using CafeHub.Domain.Tenants;
@@ -18,7 +19,8 @@ namespace CafeHub.Application.Orders.Commands
         IBillStore billStore,
         OrdersOptions options,
         TimeProvider timeProvider,
-        IOrderChangeQueue? changes = null)
+        IOrderChangeQueue? changes = null,
+        IOrderPushQueue? pushes = null)
         : ICommandHandler<SubmitWifiOrderCommand, SubmitOrderResult>
     {
         public async Task<Result<SubmitOrderResult>> Handle(
@@ -140,6 +142,7 @@ namespace CafeHub.Application.Orders.Commands
             }
 
             changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Submitted));
+            pushes?.Enqueue(OrderPushNotification.ForSubmittedOrder(order));
             return Result.Success(added.Value.Result);
         }
     }
