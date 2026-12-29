@@ -3,5 +3,5 @@ using CafeHub.Application.Orders.DTOs;
 
 namespace CafeHub.Application.Orders.Commands
 {
-    public sealed record AcceptOrderCommand(Guid OrderId) : ICommand<OrderDecisionResult>;
+    public sealed record AcceptOrderCommand(Guid OrderId) : ICommand<OrderDecisionResult>, ITenantTransactionalCommand;
 }

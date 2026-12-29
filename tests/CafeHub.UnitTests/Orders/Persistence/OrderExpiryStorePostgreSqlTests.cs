@@ -24,7 +24,7 @@ namespace CafeHub.UnitTests.Orders.Persistence
             var expired = await new OrderExpiryStore(context)
                 .ExpireStaleOrdersAsync(null, order.Id, Now.AddMinutes(10), CancellationToken.None);
 
-            Assert.Equal([order.Id], expired);
+            Assert.Equal(order.Id, Assert.Single(expired).OrderId);
             Assert.NotNull(context.Database.CurrentTransaction);
             await AssertStoredStateAsync(context, order.Id, expired: true);
 
@@ -46,7 +46,7 @@ namespace CafeHub.UnitTests.Orders.Persistence
             var expired = await new OrderExpiryStore(context)
                 .ExpireStaleOrdersAsync(null, order.Id, Now.AddMinutes(10), CancellationToken.None);
 
-            Assert.Equal([order.Id], expired);
+            Assert.Equal(order.Id, Assert.Single(expired).OrderId);
             await using var fresh = database.CreateContext();
             await AssertStoredStateAsync(fresh, order.Id, expired: true);
         }
@@ -63,7 +63,7 @@ namespace CafeHub.UnitTests.Orders.Persistence
             var first = await store.ExpireStaleOrdersAsync(null, order.Id, Now.AddMinutes(10), CancellationToken.None);
             var second = await store.ExpireStaleOrdersAsync(null, order.Id, Now.AddMinutes(20), CancellationToken.None);
 
-            Assert.Equal([order.Id], first);
+            Assert.Equal(order.Id, Assert.Single(first).OrderId);
             Assert.Empty(second);
             await using var fresh = database.CreateContext();
             Assert.Equal(1, await fresh.OrderResponseMisses.CountAsync(miss => miss.OrderId == order.Id));
@@ -99,7 +99,7 @@ namespace CafeHub.UnitTests.Orders.Persistence
 
             Assert.Equal(
                 new[] { first.Id, second.Id }.OrderBy(id => id),
-                expired.OrderBy(id => id));
+                expired.Select(item => item.OrderId).OrderBy(id => id));
             await using var fresh = database.CreateContext();
             Assert.Equal(2, await fresh.OrderResponseMisses.CountAsync(
                 miss => miss.BranchId == first.BranchId));

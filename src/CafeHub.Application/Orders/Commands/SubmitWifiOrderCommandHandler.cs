@@ -17,7 +17,8 @@ namespace CafeHub.Application.Orders.Commands
         IOrderPublicReferenceGenerator referenceGenerator,
         IBillStore billStore,
         OrdersOptions options,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IOrderChangeQueue? changes = null)
         : ICommandHandler<SubmitWifiOrderCommand, SubmitOrderResult>
     {
         public async Task<Result<SubmitOrderResult>> Handle(
@@ -133,9 +134,13 @@ namespace CafeHub.Application.Orders.Commands
             }
 
             var issued = await wifiVouchers.IssueForOrderAsync(order, null, cancellationToken);
-            return issued.IsFailure
-                ? Result.Failure<SubmitOrderResult>(issued.Error!)
-                : Result.Success(added.Value.Result);
+            if (issued.IsFailure)
+            {
+                return Result.Failure<SubmitOrderResult>(issued.Error!);
+            }
+
+            changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Submitted));
+            return Result.Success(added.Value.Result);
         }
     }
 }

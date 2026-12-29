@@ -57,6 +57,7 @@ builder.Services.AddPlatformAuthentication();
 builder.Services.AddTenantAuthentication();
 builder.Services.AddPlatformAuthorization();
 builder.Services.AddTenantAuthorization();
+builder.Services.AddOrderHub();
 builder.Services.AddApiDocumentation();
 
 builder.Services.AddScoped<MasterDatabaseHealthCheck>();

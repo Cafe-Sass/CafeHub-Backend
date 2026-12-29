@@ -1,3 +1,5 @@
+using CafeHub.Application.Identity;
+using CafeHub.WebApi.Hubs;
 using CafeHub.WebApi.RateLimiting;
 using CafeHub.WebApi.Security;
 using CafeHub.WebApi.Transport;
@@ -24,6 +26,9 @@ namespace CafeHub.WebApi.Tenancy
                     endpoint.Metadata.Add(new EnableRateLimitingAttribute(GlobalRateLimiting.PolicyName));
                 }
             });
+            app.MapHub<OrderHub>("/t/{slug}/hubs/orders")
+                .RequireAuthorization(TenantPermissions.OrdersView)
+                .RequireRateLimiting(GlobalRateLimiting.PolicyName);
         }
     }
 }

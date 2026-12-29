@@ -25,7 +25,8 @@ namespace CafeHub.Application.Orders
         OrdersOptions options,
         TimeProvider timeProvider,
         ITenantAuditWriter auditWriter,
-        IApplicationMetrics metrics)
+        IApplicationMetrics metrics,
+        IOrderChangeQueue? changes = null)
         : ICommandHandler<SubmitOrderCommand, SubmitOrderResult>
     {
         private const int MaximumReferenceAttempts = 2;
@@ -147,6 +148,7 @@ namespace CafeHub.Application.Orders
                         }
                     }
 
+                    changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Submitted));
                     return Result.Success(added.Value.Result);
                 }
 
