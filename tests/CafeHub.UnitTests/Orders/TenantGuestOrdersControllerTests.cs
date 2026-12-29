@@ -408,6 +408,7 @@ namespace CafeHub.UnitTests.Orders
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddTransportSecurity(builder.Configuration);
             builder.Services.AddGlobalRateLimiting(builder.Configuration);
+            builder.Services.AddSignalR();
             builder.Services.AddSingleton<ITenantResolver>(resolver);
             builder.Services.AddSingleton<ITenantStateGuard, TenantStateGuard>();
             builder.Services.AddScoped<ITenantContextSetter, TenantContextAccessor>();

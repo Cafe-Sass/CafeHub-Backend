@@ -1,6 +1,7 @@
 using CafeHub.Application.Identity;
 using CafeHub.Application.Tenancy;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -12,6 +13,21 @@ namespace CafeHub.WebApi.Authentication
         private const string TenantMismatchCategory = "tenant_mismatch";
         private const string NoTenantContextCategory = "no_tenant_context";
         private static readonly object TenantUnavailableItemKey = new();
+
+        public override Task MessageReceived(MessageReceivedContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            var token = context.Request.Query["access_token"];
+            if (token.Count > 0
+                && !string.IsNullOrEmpty(token[0])
+                && context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<HubMetadata>() is not null)
+            {
+                context.Token = token[0];
+            }
+
+            return Task.CompletedTask;
+        }
 
         public override async Task TokenValidated(TokenValidatedContext context)
         {

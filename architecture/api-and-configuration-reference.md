@@ -335,6 +335,12 @@ The cafe logo is replaced with `PUT t/{slug}/api/v1/cafe-profile/logo` under `ca
 
 A guest receipt is `GET t/{slug}/api/v1/guest/receipts/{billReference}`: anonymous, globally rate limited, and answerable only for a fully paid bill whose reference the guest already holds. It returns the receipt number, the bill reference, the paid total, the lines, and the payments without any staff identity, and an unpaid, unknown, or malformed reference is the same `404 GuestQr.NotFound`, so a reference is never confirmed or denied.
 
+### Order hub event contract (SignalR)
+
+The staff order hub is mapped at `/t/{slug}/hubs/orders` and requires the `orders.view` policy with a tenant JWT; the standard `Authorization: Bearer` header works, and SignalR clients may instead send the same token in the `access_token` query string, which is read only for hub endpoints and is never logged. The tenant is resolved from `{slug}` and the token must match it. Clients never choose groups: on connect the server adds the connection to tenant-scoped groups derived from the authenticated account, active branch, current `orders.view` grant, and station assignments. An owner joins the tenant-wide owner group; staff without station assignments join their branch's all-orders group; station-scoped staff join their branch's unrouted group plus one group per visible active station. Connections whose account or permission is missing are aborted.
+
+Order changes are published by the server after the owning tenant transaction commits (a failed or rolled-back command publishes nothing), and are delivered only to groups of the authenticated tenant and the affected branch and stations. The event name is `OrderChanged` with the JSON payload `{ "orderId", "branchId", "change", "status" }`: `change` is `Submitted`, `Accepted`, `Rejected`, or `Expired`, and `status` is the resulting order status. The payload carries identifiers and status only, never guest details; clients refetch the order feed or single-order endpoints for current data. Existing polling endpoints remain unchanged.
+
 ### Policy names
 
 | Policy | Defined in | Meaning |

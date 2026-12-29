@@ -59,6 +59,24 @@ namespace CafeHub.UnitTests.RateLimiting
             AssertEffectivePolicy(app, method, route, GlobalRateLimiting.PolicyName);
         }
 
+        [Fact]
+        public async Task OrderHubRequiresOrdersViewAndTheGlobalPolicy()
+        {
+            await using var app = CreateApp();
+
+            var endpoint = ((IEndpointRouteBuilder)app).DataSources
+                .SelectMany(source => source.Endpoints)
+                .OfType<RouteEndpoint>()
+                .Single(candidate => candidate.RoutePattern.RawText?.TrimStart('/') == "t/{slug}/hubs/orders");
+
+            Assert.Equal(
+                GlobalRateLimiting.PolicyName,
+                endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName);
+            Assert.Contains(
+                endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>(),
+                data => data.Policy == CafeHub.Application.Identity.TenantPermissions.OrdersView);
+        }
+
         private static WebApplication CreateApp()
         {
             var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions
@@ -80,6 +98,7 @@ namespace CafeHub.UnitTests.RateLimiting
             builder.Services.AddTransportSecurity(builder.Configuration);
             builder.Services.AddAuthRateLimiting(builder.Configuration);
             builder.Services.AddGlobalRateLimiting(builder.Configuration);
+            builder.Services.AddSignalR();
             var app = builder.Build();
             app.ConfigureTenantApi();
             return app;
