@@ -6,6 +6,7 @@ using CafeHub.Application.Insights;
 using CafeHub.Application.Inventory.Alerts;
 using CafeHub.Application.Notifications;
 using CafeHub.Application.Orders;
+using CafeHub.Application.Orders.Contracts;
 using CafeHub.Application.Pagination;
 using CafeHub.Application.Seeding;
 using CafeHub.Application.Subscriptions;
@@ -52,6 +53,7 @@ namespace CafeHub.Application
             services.AddScoped<NotificationRetryRunner>();
             services.AddScoped<BusinessInsightGenerator>();
             services.AddScoped<ProductDiscoveryGenerator>();
+            services.AddScoped<IOrderChangeQueue, OrderChangeQueue>();
 
             var applicationAssembly = typeof(DependencyInjection).Assembly;
 

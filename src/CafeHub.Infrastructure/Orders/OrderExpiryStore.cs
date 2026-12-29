@@ -39,7 +39,7 @@ namespace CafeHub.Infrastructure.Orders
             RETURNING id
             """;
 
-        public async Task<IReadOnlyList<Guid>> ExpireStaleOrdersAsync(
+        public async Task<IReadOnlyList<ExpiredOrder>> ExpireStaleOrdersAsync(
             Guid? branchId,
             Guid? orderId,
             DateTimeOffset now,
@@ -58,7 +58,7 @@ namespace CafeHub.Infrastructure.Orders
             throw new ArgumentException("The branch id or the order id is required.", nameof(branchId));
         }
 
-        private async Task<IReadOnlyList<Guid>> ExpireAsync(
+        private async Task<IReadOnlyList<ExpiredOrder>> ExpireAsync(
             string staleIdsSql,
             string expireSql,
             Guid scope,
@@ -68,7 +68,7 @@ namespace CafeHub.Infrastructure.Orders
             var staleIds = await ReadIdsAsync(staleIdsSql, scope, now, cancellationToken);
             if (staleIds.Count == 0)
             {
-                return staleIds;
+                return [];
             }
 
             var ownsTransaction = context.Database.CurrentTransaction is null;
@@ -78,7 +78,7 @@ namespace CafeHub.Infrastructure.Orders
             var expiredIds = await ReadIdsAsync(expireSql, scope, now, cancellationToken);
             if (expiredIds.Count == 0)
             {
-                return expiredIds;
+                return [];
             }
 
             var expiredOrders = await context.Orders
@@ -93,7 +93,7 @@ namespace CafeHub.Infrastructure.Orders
                     await transaction.CommitAsync(cancellationToken);
                 }
 
-                return expiredIds;
+                return [];
             }
 
             var itemStations = await context.OrderItems
@@ -129,7 +129,18 @@ namespace CafeHub.Infrastructure.Orders
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            return expiredIds;
+            return [.. expiredOrders.Select(expiredOrder =>
+            {
+                var stations = itemStations
+                    .Where(item => item.OrderId == expiredOrder.Id)
+                    .Select(item => item.StationId)
+                    .ToList();
+                return new ExpiredOrder(
+                    expiredOrder.Id,
+                    expiredOrder.BranchId,
+                    [.. stations.OfType<Guid>().Distinct()],
+                    stations.Any(station => station is null));
+            })];
         }
 
         private async Task<List<Guid>> ReadIdsAsync(

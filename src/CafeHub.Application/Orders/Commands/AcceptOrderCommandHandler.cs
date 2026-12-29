@@ -24,7 +24,8 @@ namespace CafeHub.Application.Orders.Commands
         TimeProvider timeProvider,
         ITenantAuditWriter auditWriter,
         IPrintJobQueue printJobs,
-        IApplicationMetrics metrics)
+        IApplicationMetrics metrics,
+        IOrderChangeQueue? changes = null)
         : ICommandHandler<AcceptOrderCommand, OrderDecisionResult>
     {
         private const string TargetType = "orders";
@@ -113,6 +114,7 @@ namespace CafeHub.Application.Orders.Commands
             }
 
             metrics.OrderDecisionRecorded("accepted", now - order.SubmittedAt);
+            changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Accepted));
 
             return Result.Success(new OrderDecisionResult(
                 order.Id,

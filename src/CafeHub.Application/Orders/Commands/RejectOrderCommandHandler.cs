@@ -18,7 +18,8 @@ namespace CafeHub.Application.Orders.Commands
         IStationScope stationScope,
         TimeProvider timeProvider,
         ITenantAuditWriter auditWriter,
-        IApplicationMetrics metrics)
+        IApplicationMetrics metrics,
+        IOrderChangeQueue? changes = null)
         : ICommandHandler<RejectOrderCommand, OrderDecisionResult>
     {
         private const string TargetType = "orders";
@@ -90,6 +91,7 @@ namespace CafeHub.Application.Orders.Commands
             }
 
             metrics.OrderDecisionRecorded("rejected", now - order.SubmittedAt);
+            changes?.Enqueue(OrderChange.ForOrder(order, OrderChangeKind.Rejected));
 
             return Result.Success(new OrderDecisionResult(
                 order.Id,

@@ -1,3 +1,4 @@
+using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Commands;
 using CafeHub.Application.Orders.Contracts;
 using CafeHub.Infrastructure.Metrics;
@@ -9,12 +10,13 @@ namespace CafeHub.UnitTests.Orders
     {
         private static readonly Guid BranchId = Guid.Parse("11111111-1111-1111-1111-111111111111");
         private static readonly Guid OrderId = Guid.Parse("99999999-9999-9999-9999-999999999999");
+        private static readonly Guid StationId = Guid.Parse("44444444-4444-4444-4444-444444444444");
         private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-22T10:00:00Z");
 
         [Fact]
         public async Task TheBranchScopeIsForwardedToTheStore()
         {
-            var store = new FakeOrderExpiryStore([OrderId]);
+            var store = new FakeOrderExpiryStore([Expired(OrderId)]);
             var handler = CreateHandler(store);
 
             var result = await handler.Handle(new ExpireStaleOrdersCommand(BranchId, null), default);
@@ -54,7 +56,7 @@ namespace CafeHub.UnitTests.Orders
         public async Task ExpiringOrdersEmitsTheNumberOfOrdersClosed()
         {
             using var collector = new MetricCollector("cafehub.orders.expired");
-            var store = new FakeOrderExpiryStore([OrderId, Guid.CreateVersion7()]);
+            var store = new FakeOrderExpiryStore([Expired(OrderId), Expired(Guid.CreateVersion7())]);
 
             await CreateHandler(store).Handle(new ExpireStaleOrdersCommand(BranchId, null), default);
 
@@ -63,15 +65,37 @@ namespace CafeHub.UnitTests.Orders
             Assert.Empty(measurement.Tags);
         }
 
-        private static ExpireStaleOrdersCommandHandler CreateHandler(FakeOrderExpiryStore store) =>
-            new(store, new FixedClock(Now), new ApplicationMetrics());
+        [Fact]
+        public async Task ExpiredOrdersEnqueueOneChangeEachWithStationRouting()
+        {
+            var queue = new OrderChangeQueue();
+            var store = new FakeOrderExpiryStore([new ExpiredOrder(OrderId, BranchId, [StationId], false)]);
+            var handler = CreateHandler(store, queue);
+
+            await handler.Handle(new ExpireStaleOrdersCommand(BranchId, null), default);
+
+            var change = Assert.Single(queue.Drain());
+            Assert.Equal(OrderId, change.OrderId);
+            Assert.Equal(BranchId, change.BranchId);
+            Assert.Equal(OrderChangeKind.Expired, change.Kind);
+            Assert.Equal("Expired", change.Status);
+            Assert.Equal([StationId], change.StationIds);
+            Assert.False(change.HasUnroutedItems);
+        }
+
+        private static ExpiredOrder Expired(Guid orderId) => new(orderId, BranchId, [], true);
+
+        private static ExpireStaleOrdersCommandHandler CreateHandler(
+            FakeOrderExpiryStore store,
+            IOrderChangeQueue? changes = null) =>
+            new(store, new FixedClock(Now), new ApplicationMetrics(), changes);
 
         private sealed class FixedClock(DateTimeOffset now) : TimeProvider
         {
             public override DateTimeOffset GetUtcNow() => now;
         }
 
-        private sealed class FakeOrderExpiryStore(IReadOnlyList<Guid> expiredIds) : IOrderExpiryStore
+        private sealed class FakeOrderExpiryStore(IReadOnlyList<ExpiredOrder> expired) : IOrderExpiryStore
         {
             public Guid? LastBranchId { get; private set; }
 
@@ -79,7 +103,7 @@ namespace CafeHub.UnitTests.Orders
 
             public DateTimeOffset LastNow { get; private set; }
 
-            public Task<IReadOnlyList<Guid>> ExpireStaleOrdersAsync(
+            public Task<IReadOnlyList<ExpiredOrder>> ExpireStaleOrdersAsync(
                 Guid? branchId,
                 Guid? orderId,
                 DateTimeOffset now,
@@ -88,7 +112,7 @@ namespace CafeHub.UnitTests.Orders
                 LastBranchId = branchId;
                 LastOrderId = orderId;
                 LastNow = now;
-                return Task.FromResult(expiredIds);
+                return Task.FromResult(expired);
             }
         }
     }
