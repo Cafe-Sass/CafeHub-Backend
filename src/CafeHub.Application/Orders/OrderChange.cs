@@ -2,14 +2,6 @@ using CafeHub.Domain.Tenants;
 
 namespace CafeHub.Application.Orders
 {
-    public enum OrderChangeKind
-    {
-        Submitted,
-        Accepted,
-        Rejected,
-        Expired,
-    }
-
     public sealed record OrderChange(
         Guid OrderId,
         Guid BranchId,
