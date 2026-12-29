@@ -27,6 +27,9 @@ All endpoint rows and all configuration rows are traceable to a file and line in
 | POST | `t/{slug}/api/v1/auth/refresh` | Anonymous | Tenant token refresh | TenantAuthController.cs:36 |
 | POST | `t/{slug}/api/v1/auth/logout` | Anonymous | Tenant logout | TenantAuthController.cs:45 |
 | GET | `t/{slug}/api/v1/me` | `TenantUser` | Current profile, role names, nullable branch ID and effective permissions | TenantMeController.cs |
+| GET | `t/{slug}/api/v1/me/push-subscriptions/vapid-key` | `TenantUser` | Read the Web Push VAPID public key; returns `503 PushNotifications.Disabled` when VAPID is not configured and never returns the private key. | TenantPushSubscriptionsController.cs |
+| POST | `t/{slug}/api/v1/me/push-subscriptions` | `orders.view` | Register or update a browser push subscription (`endpoint`, `expirationTime`, `keys.p256dh`, `keys.auth`) and return its `id`. The endpoint must be an allowlisted HTTPS push service origin without credentials or fragment; an existing endpoint is reassigned to the caller. Returns `503 PushNotifications.Disabled` when VAPID is not configured. | TenantPushSubscriptionsController.cs |
+| DELETE | `t/{slug}/api/v1/me/push-subscriptions/{id:guid}` | `TenantUser` | Remove the caller's own push subscription (204); another user's or missing id returns the same `404 PushNotifications.SubscriptionNotFound`. | TenantPushSubscriptionsController.cs |
 | GET | `t/{slug}/api/v1/cafe-profile` | `TenantUser` | Get cafe profile | TenantCafeProfileController.cs:25 |
 | PUT | `t/{slug}/api/v1/cafe-profile` | `cafe-profile.manage` (Owner) | Update cafe profile | TenantCafeProfileController.cs |
 | GET | `t/{slug}/api/v1/branches` | `branches.read` | List branches. Staff see only their assigned active branch. | TenantBranchesController.cs |
@@ -341,6 +344,14 @@ The staff order hub is mapped at `/t/{slug}/hubs/orders` and requires the `order
 
 Order changes are published by the server after the owning tenant transaction commits (a failed or rolled-back command publishes nothing), and are delivered only to groups of the authenticated tenant and the affected branch and stations. The event name is `OrderChanged` with the JSON payload `{ "orderId", "branchId", "change", "status" }`: `change` is `Submitted`, `Accepted`, `Rejected`, or `Expired`, and `status` is the resulting order status. The payload carries identifiers and status only, never guest details; clients refetch the order feed or single-order endpoints for current data. Existing polling endpoints remain unchanged.
 
+### Staff web push notifications
+
+Staff web push is delivered for new customer (guest and WiFi) orders only; Captain-assisted orders and order decisions do not push. A browser registers with `POST t/{slug}/api/v1/me/push-subscriptions` using `orders.view` and the `endpoint`, optional `expirationTime`, and `keys` (`p256dh`, `auth`) from the Push API subscription; the response is `201` with the subscription `id`. `GET t/{slug}/api/v1/me/push-subscriptions/vapid-key` returns only the public VAPID key when configured. `DELETE t/{slug}/api/v1/me/push-subscriptions/{id}` removes the caller's own subscription and returns a uniform 404 for another user's or missing id. Subscription secrets (`endpoint`, `p256dh`, `auth`) are never logged, audited, or returned by the API.
+
+After the order transaction commits, the server enqueues a delivery to a bounded in-memory queue consumed by a background worker, never delaying or failing the order. Recipients are the active owner or active staff with `orders.view` in the order branch and matching station visibility; deactivated users and users without `orders.view` never receive pushes. The push payload is only `{ "type": "order.submitted", "orderId", "branchId" }`, with no guest name, table, items, totals, payment data, or notes. A push service `404` or `410` deletes the subscription, as does an expired `expiresAt` when loading subscriptions. The server disables redirects when sending. The frontend needs a service worker for `push` events and must call the unsubscribe endpoint on logout.
+
+VAPID configuration lives under `WebPush:Vapid` (`Subject`, `PublicKey`, `PrivateKey`). All three absent disables the feature and registration returns `503`; partial or invalid values fail startup without echoing the values. Generate keys with `npx web-push generate-vapid-keys`. The endpoint allowlist covers FCM (`fcm.googleapis.com`), Mozilla (`updates.push.services.mozilla.com`), Apple (`web.push.apple.com`), and WNS (`wns2-*.notify.windows.com`).
+
 ### Policy names
 
 | Policy | Defined in | Meaning |
@@ -402,6 +413,9 @@ Environment variable names replace `:` with `__` (for example `Jwt__SigningKey` 
 | `Transport:ForwardedHeaders` | `KnownNetworks` | Known networks | `[]` | No |
 | `Transport:ForwardedHeaders` | `ForwardLimit` | Forward limit | `1` | No |
 | `Orders` | `ResponseWindowSeconds` | Seconds a guest order stays open for staff decision (30 to 3600) | `300` | No |
+| `WebPush:Vapid` | `Subject` | VAPID contact subject (`mailto:` address or absolute HTTPS URL). Set with `PublicKey` and `PrivateKey`, or leave all three empty to disable web push; partial or invalid values fail startup without echoing values. | empty (disabled) | No |
+| `WebPush:Vapid` | `PublicKey` | Base64url 65-byte P-256 VAPID public key returned by the vapid-key endpoint; generate with `npx web-push generate-vapid-keys`. | empty (disabled) | Yes |
+| `WebPush:Vapid` | `PrivateKey` | Base64url 32-byte P-256 VAPID private key used only for signing; never returned or logged. | empty (disabled) | Yes |
 | `Ai:Insights` | `Provider` | Business insight provider. Only `None` is accepted, which uses the deterministic rule-based fallback; startup validates the value and fails on any other provider until the AI service is published (TBD-22). | `None` | No |
 | `Ai:Discovery` | `Provider` | Product discovery provider. Only `None` is accepted, which always falls back to the guest menu keyword search; startup validates the value and fails on any other provider until the AI service is published (TBD-22). | `None` | No |
 | `Ai:MenuImport` | `Provider` | Menu import extraction provider. `None` uses the not-configured boundary and returns `MenuImports.ProviderNotConfigured`; `Fake` returns a deterministic local extraction for development; `MenuExtractionApi` calls the Menu Extraction API (`POST v1/menus/extract`) with the stored image. Startup validates the value and fails on any other provider (TBD-22). | `None` | No |
