@@ -5,6 +5,7 @@ using CafeHub.Application.Billing.Contracts;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Commands;
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Tables;
 using CafeHub.Application.Tables.DTOs;
 using CafeHub.Application.Tables.Queries;
@@ -13,6 +14,7 @@ using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Metrics;
 using CafeHub.Infrastructure.Persistence.Tenant;
+using CafeHub.UnitTests.PushNotifications;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -222,6 +224,51 @@ namespace CafeHub.UnitTests.Wifi
             Assert.Equal(0, setup.Vouchers.IssueCalls);
         }
 
+        [Fact]
+        public async Task ANewWifiOrderEnqueuesAStaffPushNotification()
+        {
+            var setup = new Setup(WifiPolicy.Paid, voucherAvailable: true);
+
+            var result = await setup.WifiHandler().Handle(setup.Command(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var push = Assert.Single(setup.Pushes.Enqueued);
+            Assert.Equal(BranchId, push.BranchId);
+            Assert.Equal(setup.Orders.Added.Single().Id, push.OrderId);
+        }
+
+        [Fact]
+        public async Task ANewTableOrderEnqueuesAStaffPushNotification()
+        {
+            var setup = new Setup(WifiPolicy.Paid, voucherAvailable: true);
+            var command = new SubmitOrderCommand
+            {
+                IdempotencyKey = "table-key",
+                Code = Code,
+                ServiceType = OrderServiceType.DineIn,
+                GuestDisplayName = "Sara",
+                Lines = [new SubmitOrderLine(Guid.Empty, Guid.Empty, [], 1, 0m, [], PackageId)],
+            };
+
+            var result = await setup.TableHandler().Handle(command, default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var push = Assert.Single(setup.Pushes.Enqueued);
+            Assert.Equal(BranchId, push.BranchId);
+            Assert.Equal(setup.Orders.Added.Single().Id, push.OrderId);
+        }
+
+        [Fact]
+        public async Task AFailedWifiOrderDoesNotEnqueueAStaffPushNotification()
+        {
+            var setup = new Setup(WifiPolicy.Free, voucherAvailable: true);
+
+            var result = await setup.WifiHandler().Handle(setup.Command(), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Empty(setup.Pushes.Enqueued);
+        }
+
         private static WifiPackageResponse PackageResponse(decimal price, WifiPackageStatus status) =>
             new(
                 PackageId,
@@ -251,6 +298,7 @@ namespace CafeHub.UnitTests.Wifi
                 Bills = new FakeBillStore();
                 Allocator = new FakeAllocator();
                 References = new FakeReferenceGenerator();
+                Pushes = new RecordingOrderPushQueue();
             }
 
             public WifiPackageResponse Package { get; }
@@ -269,6 +317,8 @@ namespace CafeHub.UnitTests.Wifi
 
             public FakeReferenceGenerator References { get; }
 
+            public RecordingOrderPushQueue Pushes { get; }
+
             public SubmitWifiOrderCommand Command() => new()
             {
                 IdempotencyKey = "wifi-key",
@@ -286,7 +336,8 @@ namespace CafeHub.UnitTests.Wifi
                     References,
                     Bills,
                     new OrdersOptions(),
-                    new FixedClock());
+                    new FixedClock(),
+                    pushes: Pushes);
 
             public SubmitOrderCommandHandler TableHandler() =>
                 new(
@@ -307,7 +358,8 @@ namespace CafeHub.UnitTests.Wifi
                     new OrdersOptions(),
                     new FixedClock(),
                     new FakeAuditWriter(),
-                    new ApplicationMetrics());
+                    new ApplicationMetrics(),
+                    pushes: Pushes);
         }
 
         private sealed class FakeSender(GuestQrContext context) : ISender

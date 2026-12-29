@@ -12,14 +12,19 @@ using CafeHub.Application.Onboarding.DTOs;
 using CafeHub.Application.Onboarding.PaymentGateway;
 using CafeHub.Application.Plans.Commands;
 using CafeHub.Application.Plans.DTOs;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Tenancy;
 using CafeHub.Domain.Onboarding;
 using CafeHub.Domain.Tenants;
+using CafeHub.Infrastructure.Persistence.Tenant;
 using CafeHub.WebApi.RateLimiting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -34,11 +39,15 @@ namespace CafeHub.IntegrationTests
         public const int AdminAuthWindowSeconds = 60;
         public const int GlobalPermitLimit = 100000;
         public const int GlobalWindowSeconds = 60;
+        public const string TestVapidSubject = "mailto:push-tests@cafehub.test";
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
             Converters = { new JsonStringEnumConverter() },
         };
+
+        public static readonly string TestVapidPublicKey = Base64Url([0x04, .. Enumerable.Repeat((byte)0x11, 64)]);
+        private static readonly string TestVapidPrivateKey = Base64Url(Enumerable.Repeat((byte)0x22, 32).ToArray());
 
         private static readonly IReadOnlyList<ProvisionedTenantSpec> TenantSpecs = new[]
         {
@@ -58,6 +67,8 @@ namespace CafeHub.IntegrationTests
         private string adminConnectionString = string.Empty;
 
         public IReadOnlyList<ProvisionedTenant> Tenants => tenants;
+
+        public FakeWebPushSender PushSender { get; } = new();
 
         public IReadOnlyCollection<string> TestEnvironmentVariableNames => previousEnvironment.Keys;
 
@@ -115,6 +126,51 @@ namespace CafeHub.IntegrationTests
             {
                 configuration.AddInMemoryCollection(BuildConfiguration());
             });
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWebPushSender>();
+                services.AddSingleton<IWebPushSender>(PushSender);
+            });
+        }
+
+        public async Task<int> CountPushSubscriptionsAsync(string slug, string endpoint)
+        {
+            using var scope = Services.CreateScope();
+            var db = await CreateTenantDbContextAsync(scope.ServiceProvider, slug);
+            return await db.PushSubscriptions
+                .CountAsync(subscription => subscription.Endpoint == endpoint);
+        }
+
+        public async Task RemovePushSubscriptionsAsync(string slug, IEnumerable<string> endpoints)
+        {
+            var requested = endpoints.ToArray();
+            if (requested.Length == 0)
+            {
+                return;
+            }
+
+            using var scope = Services.CreateScope();
+            var db = await CreateTenantDbContextAsync(scope.ServiceProvider, slug);
+            await db.PushSubscriptions
+                .Where(subscription => requested.Contains(subscription.Endpoint))
+                .ExecuteDeleteAsync();
+        }
+
+        private static async Task<TenantDbContext> CreateTenantDbContextAsync(IServiceProvider services, string slug)
+        {
+            var resolved = await services.GetRequiredService<ITenantResolver>()
+                .ResolveAsync(slug, CancellationToken.None);
+            if (resolved.IsFailure)
+            {
+                throw new InvalidOperationException($"The tenant '{slug}' could not be resolved.");
+            }
+
+            services.GetRequiredService<ITenantContextSetter>().Set(TenantContext.Create(
+                resolved.Value.TenantId,
+                resolved.Value.SecretReference!,
+                true,
+                resolved.Value.Slug));
+            return services.GetRequiredService<TenantDbContext>();
         }
 
         private Dictionary<string, string?> BuildConfiguration()
@@ -159,6 +215,9 @@ namespace CafeHub.IntegrationTests
                 ["RateLimiting:AdminAuth:WindowSeconds"] = AdminAuthWindowSeconds.ToString(CultureInfo.InvariantCulture),
                 ["RateLimiting:Global:PermitLimit"] = GlobalPermitLimit.ToString(CultureInfo.InvariantCulture),
                 ["RateLimiting:Global:WindowSeconds"] = GlobalWindowSeconds.ToString(CultureInfo.InvariantCulture),
+                ["WebPush:Vapid:Subject"] = TestVapidSubject,
+                ["WebPush:Vapid:PublicKey"] = TestVapidPublicKey,
+                ["WebPush:Vapid:PrivateKey"] = TestVapidPrivateKey,
             };
         }
 
@@ -266,6 +325,9 @@ namespace CafeHub.IntegrationTests
             return await response.Content.ReadFromJsonAsync<T>(JsonOptions)
                 ?? throw new InvalidOperationException($"The response for {typeof(T).Name} was empty.");
         }
+
+        private static string Base64Url(byte[] bytes) =>
+            Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         private sealed record ProvisionedTenantSpec(string Slug, string OwnerEmail, string CafeName);
     }

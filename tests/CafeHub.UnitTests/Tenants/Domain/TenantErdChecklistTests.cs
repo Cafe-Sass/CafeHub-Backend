@@ -23,6 +23,7 @@ namespace CafeHub.UnitTests.Tenants.Domain
             "menu_import_sessions",
             "menu_import_draft_items",
             "promo_banners",
+            "push_subscriptions",
             "branch_product_availability",
             "product_branch_station_slots",
             "product_station_assignments",
@@ -147,6 +148,7 @@ namespace CafeHub.UnitTests.Tenants.Domain
                     "inventory_batches" => nameof(InventoryBatch),
                     "stock_movements" => nameof(StockMovement),
                     "inventory_alerts" => nameof(InventoryAlert),
+                    "push_subscriptions" => nameof(PushSubscription),
                     _ => throw new InvalidOperationException($"Unknown ERD table: {table}"),
                 })
                 .OrderBy(n => n)

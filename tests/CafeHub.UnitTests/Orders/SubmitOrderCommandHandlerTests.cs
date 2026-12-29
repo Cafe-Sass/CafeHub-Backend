@@ -4,6 +4,7 @@ using CafeHub.Application.Audit;
 using CafeHub.Application.Idempotency;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Contracts;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Tables;
 using CafeHub.Application.Tables.DTOs;
 using CafeHub.Application.Wifi.Contracts;
@@ -11,6 +12,7 @@ using CafeHub.Application.Wifi.DTOs;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Metrics;
 using CafeHub.UnitTests.Metrics;
+using CafeHub.UnitTests.PushNotifications;
 
 namespace CafeHub.UnitTests.Orders
 {
@@ -31,6 +33,7 @@ namespace CafeHub.UnitTests.Orders
         private readonly FakeAllocator allocator = new(7);
         private readonly FakeReferenceGenerator references = new();
         private readonly FakeAuditWriter audit = new();
+        private readonly RecordingOrderPushQueue pushes = new();
 
         [Fact]
         public async Task ASuccessfulSubmissionReturnsTheNumberedStoredOrder()
@@ -270,8 +273,59 @@ namespace CafeHub.UnitTests.Orders
             Assert.Empty(measurement.Tags);
         }
 
+        [Fact]
+        public async Task AGuestSubmissionEnqueuesAStaffPushNotificationForTheStoredOrder()
+        {
+            var result = await CreateHandler().Handle(Valid(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            var push = Assert.Single(pushes.Enqueued);
+            Assert.Equal(store.Added.Single().Id, push.OrderId);
+            Assert.Equal(BranchId, push.BranchId);
+            Assert.Equal(
+                [.. store.Added.Single().Items.Select(item => item.StationId).OfType<Guid>()],
+                push.StationIds);
+            Assert.False(push.HasUnroutedItems);
+        }
+
+        [Fact]
+        public async Task ACaptainAssistedSubmissionDoesNotEnqueueAStaffPushNotification()
+        {
+            var result = await CreateHandler().Handle(
+                Valid() with { Source = OrderSource.Captain, ActingStaffUserId = Guid.NewGuid() },
+                default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Empty(pushes.Enqueued);
+        }
+
+        [Fact]
+        public async Task AReplayedSubmissionDoesNotEnqueueAnotherStaffPushNotification()
+        {
+            store.Existing = new StoredOrder(
+                OrderRequestHash.Compute(
+                    TableId, OrderServiceType.DineIn, OrderSource.Guest, "Sara", Valid().Lines),
+                new SubmitOrderResult(3, "reference0000000000003", "Pending", 12m, Now));
+
+            var result = await CreateHandler().Handle(Valid(), default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Empty(pushes.Enqueued);
+        }
+
+        [Fact]
+        public async Task AFailedSubmissionDoesNotEnqueueAStaffPushNotification()
+        {
+            store.Catalog = Catalog(unitPrice: 11m);
+
+            var result = await CreateHandler().Handle(Valid(), default);
+
+            Assert.True(result.IsFailure);
+            Assert.Empty(pushes.Enqueued);
+        }
+
         private SubmitOrderCommandHandler CreateHandler() =>
-            new(sender, store, allocator, references, new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics());
+            new(sender, store, allocator, references, new FakeWifiPackageStore(), new FakeWifiSettingsStore(), new FakeWifiVoucherStore(), new OrdersOptions(), new FixedClock(), audit, new ApplicationMetrics(), pushes: pushes);
 
         private static SubmitOrderCommand Valid() => new()
         {

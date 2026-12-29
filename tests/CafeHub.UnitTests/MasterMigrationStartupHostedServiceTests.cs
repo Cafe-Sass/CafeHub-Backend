@@ -110,6 +110,7 @@ namespace CafeHub.UnitTests
                     "ProvisioningWorker",
                     "TenantSchemaUpgradeWorker",
                     "TenantSchemaReconciliationWorker",
+                    "WebPushDeliveryWorker",
                     "NotificationRetryWorker",
                     "SuperAdminSeedingHostedService",
                 ],
