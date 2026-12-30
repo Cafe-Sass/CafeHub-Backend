@@ -68,6 +68,14 @@ $bytes = New-Object byte[] 32
 openssl rand -base64 32
 ```
 
+**Web push VAPID keys (`WebPush__Vapid__*`)**: optional. Leave all three unset or empty to disable web push; registration then returns `503`. To enable it, generate one key pair and paste the values:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Set `WebPush__Vapid__PublicKey` to the generated Public Key, `WebPush__Vapid__PrivateKey` to the generated Private Key, and `WebPush__Vapid__Subject` to a `mailto:` address or an HTTPS URL. Set all three or none; partial or invalid values stop startup without echoing the values. Never commit the private key. The frontend needs a service worker for `push` events and must call `DELETE /t/{slug}/api/v1/me/push-subscriptions/{id}` on logout.
+
 `PlatformSeed__SuperAdminPassword` and `Seed__DemoPassword` stay empty in `.env.example`. If you deliberately enable those features, generate local-only passwords that satisfy the password policy; the seed's Production guard and host allow-list remain in force.
 
 ### Required settings and local defaults
@@ -90,6 +98,7 @@ openssl rand -base64 32
 | `Seed__Enabled` | Optional | `.env.example` keeps `false`; `docker-compose.local-db.yml` also sets `false` | Developer; keep false unless intentionally seeding a disposable local database |
 | `PlatformSeed__SuperAdminEmail`, `PlatformSeed__SuperAdminPassword` | Conditional (first Super Admin on a fresh Master database) | Empty in `.env.example`; leave empty unless bootstrapping a fresh Master database | Developer consciously; operator only when creating the first Super Admin |
 | `Database__ApplyMasterMigrationsOnStartup` | Optional | `.env.example` keeps `false`; local Compose uses the one-shot `migrate` service instead | Developer; the application option exists but is not used by this stack |
+| `WebPush__Vapid__Subject`, `WebPush__Vapid__PublicKey`, `WebPush__Vapid__PrivateKey` | Optional (all three or none) | Empty in `.env.example`; generate local keys with `npx web-push generate-vapid-keys` | Developer locally; operator/secret store elsewhere; never commit the private key |
 
 ## Commands
 

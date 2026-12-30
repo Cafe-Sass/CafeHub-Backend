@@ -8,6 +8,8 @@ using CafeHub.Application.Notifications;
 using CafeHub.Application.Orders;
 using CafeHub.Application.Orders.Contracts;
 using CafeHub.Application.Pagination;
+using CafeHub.Application.PushNotifications;
+using CafeHub.Application.PushNotifications.Contracts;
 using CafeHub.Application.Seeding;
 using CafeHub.Application.Subscriptions;
 using FluentValidation;
@@ -26,6 +28,7 @@ namespace CafeHub.Application
         {
             services.AddSingleton(PaginationOptionsBinder.Bind(configuration));
             services.AddSingleton(OrdersOptionsBinder.Bind(configuration));
+            services.AddSingleton(WebPushOptionsBinder.Bind(configuration));
             services.AddSingleton(SubscriptionOptionsBinder.Bind(configuration));
             services.AddSingleton(SeedOptionsBinder.Bind(configuration));
             services.AddSingleton(MasterMigrationOptionsBinder.Bind(configuration));
@@ -54,6 +57,8 @@ namespace CafeHub.Application
             services.AddScoped<BusinessInsightGenerator>();
             services.AddScoped<ProductDiscoveryGenerator>();
             services.AddScoped<IOrderChangeQueue, OrderChangeQueue>();
+            services.AddScoped<IOrderPushQueue, OrderPushQueue>();
+            services.AddSingleton<IOrderPushDispatcher, OrderPushDispatcher>();
 
             var applicationAssembly = typeof(DependencyInjection).Assembly;
 

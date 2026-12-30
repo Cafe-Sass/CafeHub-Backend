@@ -42,6 +42,7 @@ namespace CafeHub.UnitTests.Tenants.Persistence
             "menu_import_sessions",
             "menu_import_draft_items",
             "promo_banners",
+            "push_subscriptions",
             "branch_product_availability",
             "cafe_settings",
             "cafe_payment_settings",
