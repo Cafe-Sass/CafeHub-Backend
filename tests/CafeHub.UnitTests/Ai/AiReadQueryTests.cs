@@ -25,14 +25,14 @@ namespace CafeHub.UnitTests.Ai
             validator.TestValidate(new GetAiOrdersQuery())
                 .ShouldNotHaveAnyValidationErrors();
             validator.TestValidate(new GetAiOrdersQuery
-                {
-                    Status = "accepted",
-                    From = new DateOnly(2026, 1, 1),
-                    To = new DateOnly(2026, 1, 2),
-                    BranchId = BranchId,
-                    Page = 2,
-                    PageSize = 100,
-                })
+            {
+                Status = "accepted",
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2026, 1, 2),
+                BranchId = BranchId,
+                Page = 2,
+                PageSize = 100,
+            })
                 .ShouldNotHaveAnyValidationErrors();
         }
 
@@ -56,28 +56,28 @@ namespace CafeHub.UnitTests.Ai
             validator.TestValidate(new GetAiOrdersQuery { To = new DateOnly(2026, 1, 2) })
                 .ShouldHaveValidationErrorFor(query => query.From);
             validator.TestValidate(new GetAiOrdersQuery
-                {
-                    From = new DateOnly(2026, 1, 2),
-                    To = new DateOnly(2026, 1, 2),
-                })
+            {
+                From = new DateOnly(2026, 1, 2),
+                To = new DateOnly(2026, 1, 2),
+            })
                 .ShouldHaveValidationErrorFor(query => query.To);
             validator.TestValidate(new GetAiOrdersQuery
-                {
-                    From = new DateOnly(2026, 1, 3),
-                    To = new DateOnly(2026, 1, 2),
-                })
+            {
+                From = new DateOnly(2026, 1, 3),
+                To = new DateOnly(2026, 1, 2),
+            })
                 .ShouldHaveValidationErrorFor(query => query.To);
             validator.TestValidate(new GetAiOrdersQuery
-                {
-                    From = new DateOnly(2026, 1, 1),
-                    To = new DateOnly(2027, 1, 3),
-                })
+            {
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2027, 1, 3),
+            })
                 .ShouldHaveValidationErrorFor(query => query.To);
             validator.TestValidate(new GetAiOrdersQuery
-                {
-                    From = new DateOnly(2026, 1, 1),
-                    To = new DateOnly(2027, 1, 2),
-                })
+            {
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2027, 1, 2),
+            })
                 .ShouldNotHaveAnyValidationErrors();
         }
 
