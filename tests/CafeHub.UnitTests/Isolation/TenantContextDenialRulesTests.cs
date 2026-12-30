@@ -132,6 +132,30 @@ namespace CafeHub.UnitTests.Isolation
         }
 
         [Fact]
+        public void SetterDependencyGuard_DetectsDependencyInsideAsyncMethod()
+        {
+            var violations = FindSetterDependents(WithNestedTypes(typeof(SyntheticAsyncSetterConsumer)));
+
+            Assert.Contains(
+                violations,
+                violation => violation.StartsWith(
+                    typeof(SyntheticAsyncSetterConsumer).FullName!,
+                    StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void SetterDependencyGuard_DetectsDependencyInsideLambda()
+        {
+            var violations = FindSetterDependents(WithNestedTypes(typeof(SyntheticLambdaSetterConsumer)));
+
+            Assert.Contains(
+                violations,
+                violation => violation.StartsWith(
+                    typeof(SyntheticLambdaSetterConsumer).FullName!,
+                    StringComparison.Ordinal));
+        }
+
+        [Fact]
         public void ApplicationCommandsAndQueries_DeclareNoTenantIdentifierMember()
         {
             var applicationAssembly = typeof(ITenantContextAccessor).Assembly;
@@ -196,9 +220,7 @@ namespace CafeHub.UnitTests.Isolation
 
             foreach (var type in types)
             {
-                if (type.FullName is null
-                    || type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false)
-                    || IsWithinAllowedConsumer(type, allowedConsumers))
+                if (type.FullName is null || IsWithinAllowedConsumer(type, allowedConsumers))
                 {
                     continue;
                 }
@@ -225,6 +247,17 @@ namespace CafeHub.UnitTests.Isolation
             }
 
             return violations;
+        }
+
+        private static IReadOnlyCollection<Type> WithNestedTypes(Type type)
+        {
+            var types = new List<Type> { type };
+            foreach (var nested in type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                types.AddRange(WithNestedTypes(nested));
+            }
+
+            return types;
         }
 
         private static bool IsWithinAllowedConsumer(Type type, HashSet<string> allowedConsumers)
@@ -265,6 +298,29 @@ namespace CafeHub.UnitTests.Isolation
             }
 
             public ITenantContextSetter Setter { get; }
+        }
+
+        private sealed class SyntheticAsyncSetterConsumer
+        {
+            public static async Task ConsumeAsync(IServiceProvider services)
+            {
+                var setter = services.GetRequiredService<ITenantContextSetter>();
+                await Task.Yield();
+                setter.Set(TenantContext.Create(Guid.NewGuid(), "v1", true));
+            }
+        }
+
+        private sealed class SyntheticLambdaSetterConsumer
+        {
+            public static Func<Task> Create(IServiceProvider services)
+            {
+                var setter = services.GetRequiredService<ITenantContextSetter>();
+                return async () =>
+                {
+                    await Task.Yield();
+                    setter.Set(TenantContext.Create(Guid.NewGuid(), "v1", true));
+                };
+            }
         }
 
         private sealed class TenantRegistryReaderStub(TenantRegistration? registration) : ITenantRegistryReader

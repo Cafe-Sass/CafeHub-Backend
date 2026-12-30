@@ -2,6 +2,8 @@ using CafeHub.Application.Abstractions.Messaging;
 using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Ai.Contracts;
 using CafeHub.Application.Ai.DTOs;
+using CafeHub.Application.CafeProfile.Contracts;
+using CafeHub.Application.Dashboard;
 using CafeHub.Application.Pagination;
 using CafeHub.Domain.Tenants;
 using FluentValidation;
@@ -84,7 +86,10 @@ namespace CafeHub.Application.Ai.Queries
         }
     }
 
-    public sealed class GetAiOrdersQueryHandler(IAiReadStore store, PaginationOptions options)
+    public sealed class GetAiOrdersQueryHandler(
+        IAiReadStore store,
+        ICafeSettingsReader settingsReader,
+        PaginationOptions options)
         : IQueryHandler<GetAiOrdersQuery, OffsetPage<AiOrderItem>>
     {
         public async Task<Result<OffsetPage<AiOrderItem>>> Handle(
@@ -102,13 +107,43 @@ namespace CafeHub.Application.Ai.Queries
                 status = parsed;
             }
 
+            DateTimeOffset? from = null;
+            DateTimeOffset? to = null;
+            if (query.From is { } fromDate && query.To is { } toDate)
+            {
+                var settings = await settingsReader.GetAsync(cancellationToken);
+                if (settings is null || string.IsNullOrWhiteSpace(settings.Timezone))
+                {
+                    return Result.Failure<OffsetPage<AiOrderItem>>(DashboardErrors.TimeZoneUnavailable());
+                }
+
+                TimeZoneInfo timeZone;
+                try
+                {
+                    timeZone = TimeZoneInfo.FindSystemTimeZoneById(settings.Timezone);
+                }
+                catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+                {
+                    return Result.Failure<OffsetPage<AiOrderItem>>(DashboardErrors.TimeZoneUnavailable());
+                }
+
+                var range = DashboardDateRange.Resolve(fromDate, toDate, timeZone);
+                if (range.IsFailure)
+                {
+                    return Result.Failure<OffsetPage<AiOrderItem>>(range.Error!);
+                }
+
+                from = range.Value.From.ToUniversalTime();
+                to = range.Value.To.ToUniversalTime();
+            }
+
             var pageSize = options.ResolvePageSize(query.PageSize);
             var page = await store.ListOrdersAsync(
                 new AiOrderListRequest(
                     query.BranchId,
                     status,
-                    query.From,
-                    query.To,
+                    from,
+                    to,
                     query.Page,
                     pageSize),
                 cancellationToken);

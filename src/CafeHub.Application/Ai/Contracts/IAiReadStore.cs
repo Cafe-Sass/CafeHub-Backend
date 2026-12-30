@@ -7,8 +7,8 @@ namespace CafeHub.Application.Ai.Contracts
     public sealed record AiOrderListRequest(
         Guid? BranchId,
         OrderStatus? Status,
-        DateOnly? From,
-        DateOnly? To,
+        DateTimeOffset? From,
+        DateTimeOffset? To,
         int Page,
         int PageSize);
 

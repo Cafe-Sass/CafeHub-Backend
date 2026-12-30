@@ -3,6 +3,9 @@ using CafeHub.Application.Ai;
 using CafeHub.Application.Ai.Contracts;
 using CafeHub.Application.Ai.DTOs;
 using CafeHub.Application.Ai.Queries;
+using CafeHub.Application.CafeProfile.Contracts;
+using CafeHub.Application.CafeProfile.DTOs;
+using CafeHub.Application.Dashboard;
 using CafeHub.Application.Pagination;
 using CafeHub.Domain.Tenants;
 using FluentValidation.TestHelper;
@@ -100,6 +103,7 @@ namespace CafeHub.UnitTests.Ai
             var store = new FakeReadStore();
             var handler = new GetAiOrdersQueryHandler(
                 store,
+                new FakeSettingsReader("Asia/Tokyo"),
                 new PaginationOptions { DefaultPageSize = 20, MaxPageSize = 100 });
 
             var result = await handler.Handle(
@@ -117,16 +121,64 @@ namespace CafeHub.UnitTests.Ai
             Assert.Equal(3, store.LastOrderRequest!.Page);
             Assert.Equal(20, store.LastOrderRequest.PageSize);
             Assert.Equal(OrderStatus.Accepted, store.LastOrderRequest.Status);
-            Assert.Equal(new DateOnly(2026, 1, 1), store.LastOrderRequest.From);
-            Assert.Equal(new DateOnly(2026, 1, 2), store.LastOrderRequest.To);
             Assert.Equal(BranchId, store.LastOrderRequest.BranchId);
+        }
+
+        [Fact]
+        public async Task OrdersHandlerResolvesCafeLocalDatesToUtcInstants()
+        {
+            var store = new FakeReadStore();
+            var handler = new GetAiOrdersQueryHandler(
+                store,
+                new FakeSettingsReader("Asia/Tokyo"),
+                new PaginationOptions());
+
+            var result = await handler.Handle(
+                new GetAiOrdersQuery
+                {
+                    From = new DateOnly(2026, 1, 1),
+                    To = new DateOnly(2026, 1, 2),
+                },
+                default);
+
+            Assert.True(result.IsSuccess, result.Error?.Code);
+            Assert.Equal(
+                new DateTimeOffset(2025, 12, 31, 15, 0, 0, TimeSpan.Zero),
+                store.LastOrderRequest!.From);
+            Assert.Equal(
+                new DateTimeOffset(2026, 1, 1, 15, 0, 0, TimeSpan.Zero),
+                store.LastOrderRequest.To);
+            Assert.Equal(TimeSpan.Zero, store.LastOrderRequest.From!.Value.Offset);
+            Assert.Equal(TimeSpan.Zero, store.LastOrderRequest.To!.Value.Offset);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("Not/AZone")]
+        public async Task OrdersHandlerFailsClosedWhenTheCafeTimeZoneIsUnavailable(string? timeZone)
+        {
+            var store = new FakeReadStore();
+            var handler = new GetAiOrdersQueryHandler(store, new FakeSettingsReader(timeZone), new PaginationOptions());
+
+            var result = await handler.Handle(
+                new GetAiOrdersQuery
+                {
+                    From = new DateOnly(2026, 1, 1),
+                    To = new DateOnly(2026, 1, 2),
+                },
+                default);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(DashboardErrors.TimeZoneUnavailableCode, result.Error!.Code);
+            Assert.Null(store.LastOrderRequest);
         }
 
         [Fact]
         public async Task OrdersHandlerRefusesAnUnknownStatusWithoutReading()
         {
             var store = new FakeReadStore();
-            var handler = new GetAiOrdersQueryHandler(store, new PaginationOptions());
+            var handler = new GetAiOrdersQueryHandler(store, new FakeSettingsReader("UTC"), new PaginationOptions());
 
             var result = await handler.Handle(new GetAiOrdersQuery { Status = "Delivering" }, default);
 
@@ -150,6 +202,28 @@ namespace CafeHub.UnitTests.Ai
             Assert.Equal(branch, Assert.Single(branches.Value));
             Assert.True(menu.IsSuccess);
             Assert.Equal(item, Assert.Single(menu.Value));
+        }
+
+        private sealed class FakeSettingsReader(string? timezone) : ICafeSettingsReader
+        {
+            public Task<CafeProfileResponse?> GetAsync(CancellationToken cancellationToken) =>
+                Task.FromResult<CafeProfileResponse?>(
+                    timezone is null
+                        ? null
+                        : new CafeProfileResponse
+                        {
+                            CafeName = "Cafe",
+                            LogoMediaReference = null,
+                            PrimaryColor = null,
+                            SecondaryColor = null,
+                            AccentColor = null,
+                            ContactPhone = null,
+                            ContactEmail = null,
+                            ContactAddress = null,
+                            Timezone = timezone,
+                            Currency = "egp",
+                            ConcurrencyToken = "1",
+                        });
         }
 
         private sealed class FakeReadStore : IAiReadStore

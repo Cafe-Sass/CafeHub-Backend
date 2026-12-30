@@ -371,6 +371,135 @@ namespace CafeHub.IntegrationTests
         }
 
         [Fact]
+        public async Task AiOrdersFilterDatesInTheCafeTimeZone()
+        {
+            var tenant = fixture.Tenants[0];
+            var label = $"AiZone-{Guid.NewGuid():N}";
+            using var flow = await CriticalFlowScenario.CreateAsync(fixture, tenant, label);
+
+            var orderNumbers = new List<int>();
+            for (var index = 0; index < 2; index++)
+            {
+                using var created = await flow.SubmitOrderAsync(
+                    flow.OrderBody(index + 1),
+                    CriticalFlowScenario.NewKey($"ai-zone-{index}"),
+                    flow.GuestDevice);
+                var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
+                    created,
+                    HttpStatusCode.Created);
+                orderNumbers.Add(order.OrderNumber);
+            }
+
+            using var feedResponse = await flow.GetAsync($"/orders?BranchId={flow.BranchId}&PageSize=100");
+            var feed = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.FeedPageDto>(
+                feedResponse,
+                HttpStatusCode.OK);
+            var afterLocalMidnight = feed.Items.Single(item => item.OrderNumber == orderNumbers[0]);
+            var beforeLocalMidnight = feed.Items.Single(item => item.OrderNumber == orderNumbers[1]);
+
+            var afterMidnightUtc = new DateTimeOffset(2026, 12, 29, 15, 30, 0, TimeSpan.Zero);
+            var beforeMidnightUtc = new DateTimeOffset(2026, 12, 29, 14, 30, 0, TimeSpan.Zero);
+            await BackdateOrderAsync(
+                tenant.Slug,
+                afterLocalMidnight.Id,
+                afterMidnightUtc,
+                afterMidnightUtc.AddMinutes(5));
+            await BackdateOrderAsync(
+                tenant.Slug,
+                beforeLocalMidnight.Id,
+                beforeMidnightUtc,
+                beforeMidnightUtc.AddMinutes(5));
+
+            using var admin = await CreateAdminClientAsync();
+            var issued = await IssueKeyAsync(admin, tenant.TenantId, $"Zone {label}");
+            using var client = fixture.CreateClient();
+
+            await SetCafeTimezoneAsync(tenant.Slug, "Asia/Tokyo");
+            try
+            {
+                using var response = await SendAiAsync(
+                    client,
+                    HttpMethod.Get,
+                    tenant.Slug,
+                    $"/ai/orders?branch_id={flow.BranchId}&from=2026-12-30&to=2026-12-31",
+                    issued.Key);
+                var page = await ReadAsync<AiOrderPageDto>(response, HttpStatusCode.OK);
+                Assert.Equal(afterLocalMidnight.Id, Assert.Single(page.Items).Id);
+            }
+            finally
+            {
+                await SetCafeTimezoneAsync(tenant.Slug, "UTC");
+            }
+        }
+
+        [Fact]
+        public async Task AiOrdersMinutesWaitingUsesRespondedAtForAcceptedOrdersAndNowForPending()
+        {
+            var tenant = fixture.Tenants[0];
+            var label = $"AiWait-{Guid.NewGuid():N}";
+            using var flow = await CriticalFlowScenario.CreateAsync(fixture, tenant, label);
+
+            var orderNumbers = new List<int>();
+            for (var index = 0; index < 2; index++)
+            {
+                using var created = await flow.SubmitOrderAsync(
+                    flow.OrderBody(index + 1),
+                    CriticalFlowScenario.NewKey($"ai-wait-{index}"),
+                    flow.GuestDevice);
+                var order = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.OrderDto>(
+                    created,
+                    HttpStatusCode.Created);
+                orderNumbers.Add(order.OrderNumber);
+            }
+
+            using var feedResponse = await flow.GetAsync($"/orders?BranchId={flow.BranchId}&PageSize=100");
+            var feed = await CriticalFlowScenario.ReadAsync<CriticalFlowScenario.FeedPageDto>(
+                feedResponse,
+                HttpStatusCode.OK);
+            var pendingOrder = feed.Items.Single(item => item.OrderNumber == orderNumbers[0]);
+            var acceptedOrder = feed.Items.Single(item => item.OrderNumber == orderNumbers[1]);
+
+            using var acceptedResponse = await flow.PostAsync($"/orders/{acceptedOrder.Id}/accept", body: null);
+            Assert.Equal(HttpStatusCode.OK, acceptedResponse.StatusCode);
+
+            var now = DateTimeOffset.UtcNow;
+            await SetOrderResponseTimesAsync(
+                tenant.Slug,
+                acceptedOrder.Id,
+                now.AddMinutes(-90),
+                now.AddMinutes(-60));
+            await BackdateOrderAsync(
+                tenant.Slug,
+                pendingOrder.Id,
+                now.AddMinutes(-25),
+                now.AddMinutes(30));
+
+            using var admin = await CreateAdminClientAsync();
+            var issued = await IssueKeyAsync(admin, tenant.TenantId, $"Wait {label}");
+            using var client = fixture.CreateClient();
+
+            using var acceptedQuery = await SendAiAsync(
+                client,
+                HttpMethod.Get,
+                tenant.Slug,
+                $"/ai/orders?branch_id={flow.BranchId}&status=Accepted",
+                issued.Key);
+            var acceptedPage = await ReadAsync<AiOrderPageDto>(acceptedQuery, HttpStatusCode.OK);
+            var acceptedItem = Assert.Single(acceptedPage.Items, item => item.Id == acceptedOrder.Id);
+            Assert.Equal(30, acceptedItem.MinutesWaiting);
+
+            using var pendingQuery = await SendAiAsync(
+                client,
+                HttpMethod.Get,
+                tenant.Slug,
+                $"/ai/orders?branch_id={flow.BranchId}&status=Pending",
+                issued.Key);
+            var pendingPage = await ReadAsync<AiOrderPageDto>(pendingQuery, HttpStatusCode.OK);
+            var pendingItem = Assert.Single(pendingPage.Items, item => item.Id == pendingOrder.Id);
+            Assert.InRange(pendingItem.MinutesWaiting, 24, 26);
+        }
+
+        [Fact]
         public async Task AiPerKeyLimiterReturns429AfterTheWindowBudgetAndIsolatesKeys()
         {
             var tenant = fixture.Tenants[0];
@@ -508,6 +637,31 @@ namespace CafeHub.IntegrationTests
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(order => order.SubmittedAt, submittedAt)
                     .SetProperty(order => order.ResponseDeadline, responseDeadline));
+        }
+
+        private async Task SetCafeTimezoneAsync(string slug, string timezone)
+        {
+            using var scope = fixture.Services.CreateScope();
+            var db = await CreateTenantDbContextAsync(scope.ServiceProvider, slug);
+            await db.CafeSettings
+                .ExecuteUpdateAsync(setters => setters.SetProperty(settings => settings.Timezone, timezone));
+        }
+
+        private async Task SetOrderResponseTimesAsync(
+            string slug,
+            Guid orderId,
+            DateTimeOffset submittedAt,
+            DateTimeOffset respondedAt)
+        {
+            using var scope = fixture.Services.CreateScope();
+            var db = await CreateTenantDbContextAsync(scope.ServiceProvider, slug);
+            await db.Orders
+                .Where(order => order.Id == orderId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(order => order.SubmittedAt, submittedAt)
+                    .SetProperty(order => order.ResponseDeadline, submittedAt.AddMinutes(60))
+                    .SetProperty(order => order.RespondedAt, respondedAt)
+                    .SetProperty(order => order.UpdatedAt, respondedAt));
         }
 
         private async Task<string> ReadOrderStatusAsync(string slug, Guid orderId)

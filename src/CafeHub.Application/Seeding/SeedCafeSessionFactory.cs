@@ -38,8 +38,7 @@ namespace CafeHub.Application.Seeding
                     return Result.Failure<ISeedCafeSession>(schema.Error!);
                 }
 
-                var setter = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();
-                setter.Set(TenantContext.Create(
+                scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().Set(TenantContext.Create(
                     resolved.Value.TenantId,
                     resolved.Value.SecretReference,
                     isActive: true,

@@ -63,9 +63,7 @@ namespace CafeHub.Infrastructure.Ai
 
             if (request.From is { } from && request.To is { } to)
             {
-                var fromUtc = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-                var toUtc = new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
-                orders = orders.Where(order => order.SubmittedAt >= fromUtc && order.SubmittedAt < toUtc);
+                orders = orders.Where(order => order.SubmittedAt >= from && order.SubmittedAt < to);
             }
 
             var rows = await orders
@@ -79,6 +77,8 @@ namespace CafeHub.Infrastructure.Ai
                     order.BranchId,
                     order.Status,
                     order.SubmittedAt,
+                    order.RespondedAt,
+                    order.UpdatedAt,
                     Items = order.Items
                         .OrderBy(item => item.LineNumber)
                         .Select(item => new { item.ProductId, item.ProductName, item.Quantity })
@@ -87,15 +87,21 @@ namespace CafeHub.Infrastructure.Ai
                 .ToListAsync(cancellationToken);
 
             var items = rows
-                .Select(order => new AiOrderItem(
-                    order.Id,
-                    order.BranchId,
-                    order.Status.ToString(),
-                    order.SubmittedAt,
-                    Math.Max(0, (int)Math.Floor((now - order.SubmittedAt).TotalMinutes)),
-                    order.Items
-                        .Select(item => new AiOrderLine(item.ProductId, item.ProductName, item.Quantity))
-                        .ToArray()))
+                .Select(order =>
+                {
+                    var waitingEnd = order.Status == OrderStatus.Pending
+                        ? now
+                        : order.RespondedAt ?? order.UpdatedAt;
+                    return new AiOrderItem(
+                        order.Id,
+                        order.BranchId,
+                        order.Status.ToString(),
+                        order.SubmittedAt,
+                        Math.Max(0, (int)Math.Floor((waitingEnd - order.SubmittedAt).TotalMinutes)),
+                        order.Items
+                            .Select(item => new AiOrderLine(item.ProductId, item.ProductName, item.Quantity))
+                            .ToArray());
+                })
                 .ToArray();
 
             return OffsetPage<AiOrderItem>.Create(items, request.Page, request.PageSize, null);
@@ -141,9 +147,9 @@ namespace CafeHub.Infrastructure.Ai
                 .ToArray();
         }
 
-        private static string ResolvePrinterStatus(IReadOnlyCollection<PrinterStatus>? statuses)
+        private static string ResolvePrinterStatus(PrinterStatus[]? statuses)
         {
-            if (statuses is null || statuses.Count == 0)
+            if (statuses is null || statuses.Length == 0)
             {
                 return "NotConfigured";
             }
