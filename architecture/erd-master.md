@@ -176,6 +176,15 @@ erDiagram
         text last_error_code
         timestamptz next_retry_at
     }
+    ai_service_keys {
+        uuid id PK
+        uuid tenant_id FK
+        text name
+        text key_hash UK
+        text status
+        timestamptz revoked_at
+        uuid revoked_by FK
+    }
     platform_audit_records {
         uuid id PK
         uuid actor_platform_admin_id FK
@@ -216,6 +225,10 @@ erDiagram
     tenants ||--o{ tenant_schema_upgrade_runs : "schema upgrades"
     platform_admins |o--o{ tenant_schema_upgrade_runs : "requested by"
     tenants ||--o{ notification_attempts : "notification attempts"
+    tenants ||--o{ ai_service_keys : "AI service keys"
+    platform_admins |o--o{ ai_service_keys : "created by"
+    platform_admins |o--o{ ai_service_keys : "updated by"
+    platform_admins |o--o{ ai_service_keys : "revoked by"
     platform_admins |o--o{ platform_audit_records : "actor"
 ```
 
@@ -575,6 +588,19 @@ Purpose: the durable record of one critical notification event and its delivery 
 - `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`; no `created_by` or `updated_by`, because every writer is the system actor that raises the event.
 - `ix_notification_attempts_due` on `(state, next_retry_at)` serves the runner's due-retry claim; `ix_notification_attempts_state_created_at` on `(state, created_at)` serves the Super Admin listing filtered by state, newest first.
 - Retry policy (Proposed, pending owner confirmation): `MaxAttempts` 3 and retry delays of 1, 5, and 30 minutes, both options-based under `Notifications:Retry`. The delay after failure *n* is the *n*-th configured delay, so the default three attempts apply the 1 and 5 minute delays and the third configured delay stays available to a configuration with a higher `MaxAttempts`. The rejected alternative was four sends that use all three delays, because it contradicts the three-attempt bound.
+
+### ai_service_keys
+
+Purpose: per-tenant service keys that authenticate the external AI service to the read-only `/ai/` endpoints. A cafe may hold several active keys; only the SHA-256 hash of each 64-character key is stored, the raw key is returned once when created or rotated, and revocation is immediate. Keys live in the Master database because they identify the tenant before any tenant database is opened.
+
+- `id uuid NOT NULL` — app-generated UUIDv7; `pk_ai_service_keys`.
+- `tenant_id uuid NOT NULL FK tenants.id` — `fk_ai_service_keys_tenant_id` (ON DELETE RESTRICT); `ix_ai_service_keys_tenant_id`. The key is bound to this tenant and cannot read another cafe's data.
+- `name text NOT NULL` — `ck_ai_service_keys_name CHECK (char_length(name) BETWEEN 1 AND 64 AND name !~ '[[:cntrl:]]')`; operator label such as the AI consumer name.
+- `key_hash text NOT NULL` — `ck_ai_service_keys_key_hash CHECK (char_length(key_hash) = 64 AND key_hash ~ '^[0-9a-f]{64}$')`; `uq_ai_service_keys_key_hash` unique. Lowercase SHA-256 of the presented key; never logged or audited.
+- `status text NOT NULL` — `ck_ai_service_keys_status CHECK (status IN ('Active', 'Revoked'))`; `Active` keys authenticate, `Revoked` keys never do.
+- `revoked_at timestamptz NULL`, `revoked_by uuid NULL FK platform_admins.id` (`fk_ai_service_keys_revoked_by`, `ix_ai_service_keys_revoked_by`); set together when revoked.
+- `created_at timestamptz NOT NULL`, `updated_at timestamptz NOT NULL`, `created_by uuid NULL FK platform_admins.id`, `updated_by uuid NULL FK platform_admins.id` (`fk_ai_service_keys_created_by`/`updated_by`, indexed); standard audit columns with ON DELETE RESTRICT.
+- Creating, rotating, and revoking are recorded in `platform_audit_records` with `subject_type = 'ai_service_key'` and the key id as `subject_id`; no key material or hash is stored in the audit row.
 
 ### platform_audit_records
 

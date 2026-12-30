@@ -110,6 +110,8 @@ namespace CafeHub.WebApi
             services.AddSingleton<ConnectorRateLimiter>();
             services.AddScoped<ConnectorKeyAuthorizationFilter>();
             services.AddScoped<AttendanceDeviceKeyAuthorizationFilter>();
+            services.AddSingleton<AiRateLimiter>();
+            services.AddScoped<AiServiceKeyAuthorizationFilter>();
 
             return services;
         }

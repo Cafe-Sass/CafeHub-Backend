@@ -438,6 +438,27 @@ namespace CafeHub.UnitTests
                             "t/{slug}/api/v1/guest/receipts/{billReference}",
                             action.AttributeRouteInfo?.Template);
                     }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiBranchesController))
+                    {
+                        Assert.Equal(nameof(TenantAiBranchesController.List), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/branches",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiOrdersController))
+                    {
+                        Assert.Equal(nameof(TenantAiOrdersController.List), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/orders",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiMenuController))
+                    {
+                        Assert.Equal(nameof(TenantAiMenuController.List), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/menu/items",
+                            action.AttributeRouteInfo?.Template);
+                    }
                     else if (action.ControllerTypeInfo.AsType() == typeof(TenantPrintConnectorController))
                     {
                         var connectorTemplates = new Dictionary<string, string>

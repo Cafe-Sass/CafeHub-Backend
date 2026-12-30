@@ -36,6 +36,7 @@ namespace CafeHub.Infrastructure.Persistence.Master
         public DbSet<global::CafeHub.Domain.Provisioning.ProvisioningJobAttempt> ProvisioningJobAttempts => Set<global::CafeHub.Domain.Provisioning.ProvisioningJobAttempt>();
         public DbSet<global::CafeHub.Domain.Tenants.TenantSchemaUpgradeRun> TenantSchemaUpgradeRuns => Set<global::CafeHub.Domain.Tenants.TenantSchemaUpgradeRun>();
         public DbSet<NotificationAttempt> NotificationAttempts => Set<NotificationAttempt>();
+        public DbSet<AiServiceKey> AiServiceKeys => Set<AiServiceKey>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

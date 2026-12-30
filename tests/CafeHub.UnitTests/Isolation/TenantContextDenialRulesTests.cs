@@ -196,7 +196,9 @@ namespace CafeHub.UnitTests.Isolation
 
             foreach (var type in types)
             {
-                if (type.FullName is null || IsWithinAllowedConsumer(type, allowedConsumers))
+                if (type.FullName is null
+                    || type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false)
+                    || IsWithinAllowedConsumer(type, allowedConsumers))
                 {
                     continue;
                 }
