@@ -81,7 +81,7 @@ namespace CafeHub.Application.Ai.Queries
                 buckets));
         }
 
-        private static IReadOnlyList<AiSalesBucket> FillBuckets(
+        private static List<AiSalesBucket> FillBuckets(
             DateOnly from,
             DateOnly to,
             string groupBy,
