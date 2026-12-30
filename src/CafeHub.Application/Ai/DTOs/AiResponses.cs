@@ -58,4 +58,44 @@ namespace CafeHub.Application.Ai.DTOs
         DateTimeOffset SubmittedAt,
         int MinutesWaiting,
         IReadOnlyList<AiOrderLine> Items);
+
+    public sealed record AiSalesBucket(
+        string Bucket,
+        decimal Sales,
+        int Orders);
+
+    public sealed record AiSalesSummary(
+        DateOnly From,
+        DateOnly To,
+        Guid? BranchId,
+        string GroupBy,
+        decimal Sales,
+        decimal Collected,
+        int Orders,
+        IReadOnlyList<AiSalesBucket> Buckets);
+
+    public sealed record AiSalesItem(
+        Guid ProductId,
+        string ProductName,
+        int Quantity,
+        decimal Sales);
+
+    public sealed record AiPaymentExceptionItem(
+        string Status,
+        Guid Id,
+        Guid BranchId,
+        decimal Amount,
+        DateTimeOffset OccurredAt);
+
+    public sealed record AiWifiTokenCounts(
+        int Available,
+        int Assigned,
+        int Void,
+        int Total);
+
+    public sealed record AiWifiSummary(
+        int EligibleOrders,
+        int WifiOrders,
+        AiWifiTokenCounts Tokens,
+        string TokenScope);
 }

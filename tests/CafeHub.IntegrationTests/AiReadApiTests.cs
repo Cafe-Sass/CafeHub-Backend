@@ -16,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CafeHub.IntegrationTests
 {
     [Collection(IntegrationTestCollection.Name)]
-    public sealed class AiReadApiTests(CafeHubAppFixture fixture)
+    public sealed partial class AiReadApiTests(CafeHubAppFixture fixture)
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
@@ -621,7 +621,10 @@ namespace CafeHub.IntegrationTests
                 await db.MenuCategories.CountAsync(),
                 await db.CafeSettings.CountAsync(),
                 await db.TenantAuditRecords.CountAsync(),
-                await master.PlatformAuditRecords.CountAsync());
+                await master.PlatformAuditRecords.CountAsync(),
+                await db.Bills.CountAsync(),
+                await db.Payments.CountAsync(),
+                await db.WifiVouchers.CountAsync());
         }
 
         private async Task BackdateOrderAsync(
@@ -735,6 +738,9 @@ namespace CafeHub.IntegrationTests
             int MenuCategories,
             int CafeSettings,
             int TenantAudits,
-            int PlatformAudits);
+            int PlatformAudits,
+            int Bills,
+            int Payments,
+            int WifiVouchers);
     }
 }

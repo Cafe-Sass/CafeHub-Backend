@@ -1,9 +1,12 @@
 using CafeHub.Application.Ai.Contracts;
 using CafeHub.Application.Ai.DTOs;
+using CafeHub.Application.Dashboard;
 using CafeHub.Application.Pagination;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Persistence.Tenant;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace CafeHub.Infrastructure.Ai
 {
@@ -147,6 +150,229 @@ namespace CafeHub.Infrastructure.Ai
                 .ToArray();
         }
 
+        public async Task<AiSalesSummarySnapshot> GetSalesSummaryAsync(
+            AiSalesSummaryRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            const string bucketSql = """
+                SELECT
+                    to_char(timezone(@tz, COALESCE(responded_at, submitted_at)), @format) AS "Bucket",
+                    COALESCE(SUM(total_amount), 0) AS "Sales",
+                    COUNT(*)::integer AS "Orders"
+                FROM orders
+                WHERE status = 'Accepted'
+                  AND COALESCE(responded_at, submitted_at) >= @from
+                  AND COALESCE(responded_at, submitted_at) < @to
+                  AND (@branch_id IS NULL OR branch_id = @branch_id)
+                GROUP BY 1
+                """;
+
+            var bucketRows = await context.Database
+                .SqlQueryRaw<SalesBucketRow>(
+                    bucketSql,
+                    new NpgsqlParameter("tz", NpgsqlDbType.Text) { Value = request.TimeZoneId },
+                    new NpgsqlParameter("format", NpgsqlDbType.Text)
+                    {
+                        Value = string.Equals(request.GroupBy, "hour", StringComparison.OrdinalIgnoreCase)
+                            ? "HH24"
+                            : "YYYY-MM-DD",
+                    },
+                    new NpgsqlParameter("from", NpgsqlDbType.TimestampTz) { Value = request.From },
+                    new NpgsqlParameter("to", NpgsqlDbType.TimestampTz) { Value = request.To },
+                    new NpgsqlParameter("branch_id", NpgsqlDbType.Uuid)
+                    {
+                        Value = (object?)request.BranchId ?? DBNull.Value,
+                    })
+                .ToListAsync(cancellationToken);
+
+            var payments = context.Payments.AsNoTracking()
+                .Where(payment => payment.Status == PaymentStatus.Confirmed
+                    && payment.ConfirmedAt >= request.From
+                    && payment.ConfirmedAt < request.To);
+            if (request.BranchId is { } branchId)
+            {
+                payments = payments.Where(payment => context.Bills.Any(
+                    bill => bill.Id == payment.BillId && bill.BranchId == branchId));
+            }
+
+            var collected = await payments
+                .SumAsync(payment => (decimal?)payment.Amount, cancellationToken) ?? 0m;
+            var buckets = bucketRows
+                .Select(row => new AiSalesBucket(row.Bucket, row.Sales, row.Orders))
+                .ToArray();
+            return new AiSalesSummarySnapshot(buckets, collected);
+        }
+
+        public async Task<OffsetPage<AiSalesItem>> ListSalesItemsAsync(
+            AiSalesItemsRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var rows = await context.Orders.AsNoTracking()
+                .WhereAcceptedInRange(request.BranchId, request.From, request.To)
+                .SelectMany(order => order.Items)
+                .Where(item => item.ProductId != null)
+                .GroupBy(item => new { item.ProductId, item.ProductName })
+                .Select(group => new
+                {
+                    group.Key.ProductId,
+                    group.Key.ProductName,
+                    Quantity = group.Sum(item => item.Quantity),
+                    Sales = group.Sum(item => item.LineTotal),
+                })
+                .OrderByDescending(row => row.Sales)
+                .ThenBy(row => row.ProductName)
+                .ThenBy(row => row.ProductId)
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize + 1)
+                .ToListAsync(cancellationToken);
+
+            var items = rows
+                .Select(row => new AiSalesItem(
+                    row.ProductId!.Value,
+                    row.ProductName,
+                    row.Quantity,
+                    row.Sales))
+                .ToArray();
+            return OffsetPage<AiSalesItem>.Create(items, request.Page, request.PageSize, null);
+        }
+
+        public async Task<OffsetPage<AiPaymentExceptionItem>> ListPaymentExceptionsAsync(
+            AiPaymentExceptionsRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            const string sql = """
+                SELECT
+                    exceptions.status AS "Status",
+                    exceptions.id AS "Id",
+                    exceptions.branch_id AS "BranchId",
+                    exceptions.amount AS "Amount",
+                    exceptions.occurred_at AS "OccurredAt"
+                FROM (
+                    SELECT
+                        'OpenBill'::text AS status,
+                        b.id AS id,
+                        b.branch_id AS branch_id,
+                        GREATEST(
+                            COALESCE((
+                                SELECT SUM(o.total_amount)
+                                FROM orders o
+                                WHERE o.bill_id = b.id AND o.status = 'Accepted'
+                            ), 0) - COALESCE((
+                                SELECT SUM(p.amount)
+                                FROM payments p
+                                WHERE p.bill_id = b.id AND p.status = 'Confirmed'
+                            ), 0),
+                            0::numeric
+                        ) AS amount,
+                        b.opened_at AS occurred_at
+                    FROM bills b
+                    WHERE b.status = 'Open'
+                      AND b.opened_at >= @from
+                      AND b.opened_at < @to
+                      AND (@branch_id IS NULL OR b.branch_id = @branch_id)
+                      AND (@status IS NULL OR @status = 'OpenBill')
+
+                    UNION ALL
+
+                    SELECT
+                        CASE WHEN p.status = 'PendingReview' THEN 'PendingProof' ELSE 'RejectedProof' END AS status,
+                        p.id AS id,
+                        b.branch_id AS branch_id,
+                        COALESCE(p.claimed_amount, p.amount) AS amount,
+                        p.updated_at AS occurred_at
+                    FROM payments p
+                    INNER JOIN bills b ON b.id = p.bill_id
+                    WHERE p.status IN ('PendingReview', 'Rejected')
+                      AND p.updated_at >= @from
+                      AND p.updated_at < @to
+                      AND (@branch_id IS NULL OR b.branch_id = @branch_id)
+                      AND (@status IS NULL
+                          OR @status = CASE WHEN p.status = 'PendingReview' THEN 'PendingProof' ELSE 'RejectedProof' END)
+
+                    UNION ALL
+
+                    SELECT
+                        'RejectedOrder'::text AS status,
+                        o.id AS id,
+                        o.branch_id AS branch_id,
+                        o.total_amount AS amount,
+                        COALESCE(o.responded_at, o.updated_at) AS occurred_at
+                    FROM orders o
+                    WHERE o.status = 'Rejected'
+                      AND COALESCE(o.responded_at, o.updated_at) >= @from
+                      AND COALESCE(o.responded_at, o.updated_at) < @to
+                      AND (@branch_id IS NULL OR o.branch_id = @branch_id)
+                      AND (@status IS NULL OR @status = 'RejectedOrder')
+                ) AS exceptions
+                ORDER BY exceptions.occurred_at DESC, exceptions.id ASC, exceptions.status ASC
+                OFFSET @offset LIMIT @limit
+                """;
+
+            var rows = await context.Database
+                .SqlQueryRaw<PaymentExceptionRow>(
+                    sql,
+                    new NpgsqlParameter("from", NpgsqlDbType.TimestampTz) { Value = request.From },
+                    new NpgsqlParameter("to", NpgsqlDbType.TimestampTz) { Value = request.To },
+                    new NpgsqlParameter("branch_id", NpgsqlDbType.Uuid)
+                    {
+                        Value = (object?)request.BranchId ?? DBNull.Value,
+                    },
+                    new NpgsqlParameter("status", NpgsqlDbType.Text)
+                    {
+                        Value = (object?)request.Status ?? DBNull.Value,
+                    },
+                    new NpgsqlParameter("offset", NpgsqlDbType.Bigint)
+                    {
+                        Value = (long)(request.Page - 1) * request.PageSize,
+                    },
+                    new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = request.PageSize + 1 })
+                .ToListAsync(cancellationToken);
+
+            var items = rows
+                .Select(row => new AiPaymentExceptionItem(
+                    row.Status,
+                    row.Id,
+                    row.BranchId,
+                    row.Amount,
+                    row.OccurredAt))
+                .ToArray();
+            return OffsetPage<AiPaymentExceptionItem>.Create(items, request.Page, request.PageSize, null);
+        }
+
+        public async Task<AiWifiSummary> GetWifiSummaryAsync(
+            AiWifiSummaryRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var dineInOrders = context.Orders.AsNoTracking()
+                .WhereAcceptedInRange(request.BranchId, request.From, request.To)
+                .Where(order => order.ServiceType == OrderServiceType.DineIn);
+            var eligibleOrders = await dineInOrders.CountAsync(cancellationToken);
+            var wifiOrders = await dineInOrders
+                .Where(order => order.Items.Any(item => item.WifiPackageId != null))
+                .CountAsync(cancellationToken);
+
+            var counts = await context.WifiVouchers.AsNoTracking()
+                .GroupBy(voucher => voucher.Status)
+                .Select(group => new { Status = group.Key, Count = group.Count() })
+                .ToListAsync(cancellationToken);
+            var available = counts.FirstOrDefault(row => row.Status == WifiVoucherStatus.Available)?.Count ?? 0;
+            var assigned = counts.FirstOrDefault(row => row.Status == WifiVoucherStatus.Assigned)?.Count ?? 0;
+            var voided = counts.FirstOrDefault(row => row.Status == WifiVoucherStatus.Void)?.Count ?? 0;
+            return new AiWifiSummary(
+                eligibleOrders,
+                wifiOrders,
+                new AiWifiTokenCounts(available, assigned, voided, available + assigned + voided),
+                "CafeWide");
+        }
+
         private static string ResolvePrinterStatus(PrinterStatus[]? statuses)
         {
             if (statuses is null || statuses.Length == 0)
@@ -156,5 +382,14 @@ namespace CafeHub.Infrastructure.Ai
 
             return statuses.Contains(PrinterStatus.Active) ? "Active" : "Inactive";
         }
+
+        private sealed record SalesBucketRow(string Bucket, decimal Sales, int Orders);
+
+        private sealed record PaymentExceptionRow(
+            string Status,
+            Guid Id,
+            Guid BranchId,
+            decimal Amount,
+            DateTimeOffset OccurredAt);
     }
 }
