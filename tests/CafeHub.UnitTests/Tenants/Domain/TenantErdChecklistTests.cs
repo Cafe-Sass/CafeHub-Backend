@@ -77,7 +77,7 @@ namespace CafeHub.UnitTests.Tenants.Domain
                 .GetTypes()
                 .Where(t => t.Namespace == "CafeHub.Domain.Tenants" && t.IsClass && !t.IsAbstract && !t.IsEnum)
                 .Where(t => !t.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
-                .Where(t => t.Name is not nameof(Tenant) and not nameof(TenantDatabase) and not nameof(TenantSchemaUpgradeRun) and not nameof(PrinterProfileDefinition) and not nameof(InventoryAlertCondition) and not nameof(InventoryAlertPlan))
+                .Where(t => t.Name is not nameof(Tenant) and not nameof(TenantDatabase) and not nameof(TenantSchemaUpgradeRun) and not nameof(AiServiceKey) and not nameof(PrinterProfileDefinition) and not nameof(InventoryAlertCondition) and not nameof(InventoryAlertPlan))
                 .ToList();
 
             var entityNames = entityTypes

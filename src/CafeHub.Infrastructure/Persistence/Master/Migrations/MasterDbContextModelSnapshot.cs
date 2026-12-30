@@ -1027,6 +1027,84 @@ namespace CafeHub.Infrastructure.Persistence.Master.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Tenants.AiServiceKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("key_hash");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_service_keys");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_ai_service_keys_created_by");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ai_service_keys_key_hash");
+
+                    b.HasIndex("RevokedBy")
+                        .HasDatabaseName("ix_ai_service_keys_revoked_by");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_ai_service_keys_tenant_id");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_ai_service_keys_updated_by");
+
+                    b.ToTable("ai_service_keys", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_service_keys_key_hash", "char_length(key_hash) = 64 AND key_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_ai_service_keys_name", "char_length(name) BETWEEN 1 AND 64 AND name !~ '[[:cntrl:]]'");
+
+                            t.HasCheckConstraint("ck_ai_service_keys_status", "status IN ('Active', 'Revoked')");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Tenants.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1837,6 +1915,34 @@ namespace CafeHub.Infrastructure.Persistence.Master.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_subscription_renewal_requests_subscription_id");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.AiServiceKey", b =>
+                {
+                    b.HasOne("CafeHub.Infrastructure.Persistence.Master.Identity.PlatformAdminUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ai_service_keys_created_by");
+
+                    b.HasOne("CafeHub.Infrastructure.Persistence.Master.Identity.PlatformAdminUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ai_service_keys_revoked_by");
+
+                    b.HasOne("CafeHub.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_service_keys_tenant_id");
+
+                    b.HasOne("CafeHub.Infrastructure.Persistence.Master.Identity.PlatformAdminUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ai_service_keys_updated_by");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Tenants.Tenant", b =>
