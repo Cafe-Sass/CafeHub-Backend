@@ -38,6 +38,7 @@ namespace CafeHub.Application.Abstractions.Behaviors
 
             var changes = serviceProvider.GetService<IOrderChangeQueue>();
             var pushes = serviceProvider.GetService<IOrderPushQueue>();
+            var insightChanges = serviceProvider.GetService<CafeHub.Application.Insights.Contracts.IInsightChangeQueue>();
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
@@ -46,11 +47,13 @@ namespace CafeHub.Application.Abstractions.Behaviors
                 {
                     await unitOfWork.CommitTransactionAsync(cancellationToken);
                     await PublishAsync(changes, pushes, cancellationToken);
+                    await PublishInsightChangesAsync(insightChanges, cancellationToken);
                 }
                 else
                 {
                     changes?.Clear();
                     pushes?.Clear();
+                    insightChanges?.Clear();
                     await unitOfWork.RollbackTransactionAsync(cancellationToken);
                 }
 
@@ -60,8 +63,39 @@ namespace CafeHub.Application.Abstractions.Behaviors
             {
                 changes?.Clear();
                 pushes?.Clear();
+                insightChanges?.Clear();
                 await unitOfWork.RollbackTransactionAsync(cancellationToken);
                 throw;
+            }
+        }
+
+        private async Task PublishInsightChangesAsync(
+            CafeHub.Application.Insights.Contracts.IInsightChangeQueue? insightChanges,
+            CancellationToken cancellationToken)
+        {
+            if (insightChanges is null)
+            {
+                return;
+            }
+
+            var pending = insightChanges.Drain();
+            var publisher = serviceProvider.GetService<CafeHub.Application.Insights.Contracts.IInsightChangePublisher>();
+            if (publisher is null || pending.Count == 0)
+            {
+                return;
+            }
+
+            var logger = serviceProvider.GetService<ILogger<TenantTransactionBehavior<TRequest, TResponse>>>();
+            foreach (var change in pending)
+            {
+                try
+                {
+                    await publisher.PublishAsync(change, cancellationToken);
+                }
+                catch (Exception exception)
+                {
+                    logger?.LogWarning(exception, "Insight change notification failed after commit.");
+                }
             }
         }
 

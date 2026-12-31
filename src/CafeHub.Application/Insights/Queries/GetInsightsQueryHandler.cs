@@ -5,6 +5,7 @@ using CafeHub.Application.Dashboard;
 using CafeHub.Application.Dashboard.Contracts;
 using CafeHub.Application.Dashboard.DTOs;
 using CafeHub.Application.Identity;
+using CafeHub.Application.Insights.Contracts;
 using CafeHub.Application.Insights.DTOs;
 
 namespace CafeHub.Application.Insights.Queries
@@ -12,6 +13,7 @@ namespace CafeHub.Application.Insights.Queries
     public sealed class GetInsightsQueryHandler(
         IDashboardLeakageStore leakageStore,
         IDashboardInsightsStore insightsStore,
+        IAiInsightStore aiInsightStore,
         BusinessInsightGenerator generator,
         ICafeSettingsReader settingsReader,
         ICurrentTenantUser currentUser,
@@ -55,6 +57,44 @@ namespace CafeHub.Application.Insights.Queries
             }
 
             var branchId = scope.Value ?? query.BranchId;
+            var now = timeProvider.GetUtcNow();
+            var isOwner = currentUser.AccountAccess is { IsStaff: false };
+            var storedCards = await aiInsightStore.ListActiveAsync(
+                branchId,
+                isOwner,
+                now,
+                cancellationToken);
+            if (storedCards.Count > 0)
+            {
+                var stored = storedCards
+                    .Select(card => new InsightsCard(
+                        card.Title,
+                        card.Evidence
+                            .Select(evidence => new InsightsEvidence(evidence.Key, evidence.Value))
+                            .ToList(),
+                        card.SuggestedAction,
+                        InsightCardFields.ConfidenceOf(card.EvidenceStrength))
+                    {
+                        Id = card.Id,
+                        CardKey = card.CardKey,
+                        Severity = card.Severity,
+                        Observation = card.Observation,
+                        WhyItMatters = card.WhyItMatters,
+                        SuggestedAction = card.SuggestedAction,
+                        EvidenceStrength = card.EvidenceStrength,
+                        Link = card.LinkTarget,
+                        BranchId = card.BranchId,
+                        ValidUntil = card.ValidUntil,
+                        Status = card.Status,
+                    })
+                    .ToList();
+                return Result.Success(new InsightsResponse(
+                    BusinessInsightSources.Ai,
+                    now,
+                    stored,
+                    null));
+            }
+
             var leakage = await leakageStore.GetAsync(
                 new DashboardLeakageRequest(branchId, range.Value.From, range.Value.To),
                 cancellationToken);
@@ -88,7 +128,7 @@ namespace CafeHub.Application.Insights.Queries
 
             return Result.Success(new InsightsResponse(
                 generated.Source,
-                timeProvider.GetUtcNow(),
+                now,
                 cards,
                 cards.Count == 0 ? InsightsReasons.NoSignals : null));
         }

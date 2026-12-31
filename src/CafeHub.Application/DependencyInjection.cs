@@ -58,6 +58,7 @@ namespace CafeHub.Application
             services.AddScoped<ProductDiscoveryGenerator>();
             services.AddScoped<IOrderChangeQueue, OrderChangeQueue>();
             services.AddScoped<IOrderPushQueue, OrderPushQueue>();
+            services.AddScoped<CafeHub.Application.Insights.Contracts.IInsightChangeQueue, Insights.InsightChangeQueue>();
             services.AddSingleton<IOrderPushDispatcher, OrderPushDispatcher>();
 
             var applicationAssembly = typeof(DependencyInjection).Assembly;

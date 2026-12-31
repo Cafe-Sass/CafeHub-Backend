@@ -79,6 +79,10 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
 
         public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
+        public DbSet<AiInsightCard> AiInsightCards => Set<AiInsightCard>();
+
+        public DbSet<AiInsightRun> AiInsightRuns => Set<AiInsightRun>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
