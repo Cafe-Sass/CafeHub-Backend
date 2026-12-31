@@ -168,6 +168,25 @@ namespace CafeHub.UnitTests.Dashboard
             Assert.True(range.IsSuccess);
             Assert.Equal(new DateTimeOffset(2026, 3, 8, 5, 0, 0, TimeSpan.Zero), range.Value.From);
             Assert.Equal(new DateTimeOffset(2026, 3, 9, 4, 0, 0, TimeSpan.Zero), range.Value.To);
+            Assert.Equal(TimeSpan.Zero, range.Value.From.Offset);
+            Assert.Equal(TimeSpan.Zero, range.Value.To.Offset);
+        }
+
+        [Fact]
+        public void DateRange_ReturnsUtcInstantsAcrossAfricaCairoDstStart()
+        {
+            var cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
+
+            var range = DashboardDateRange.Resolve(
+                new DateOnly(2026, 4, 24),
+                new DateOnly(2026, 4, 25),
+                cairo);
+
+            Assert.True(range.IsSuccess);
+            Assert.Equal(new DateTimeOffset(2026, 4, 23, 22, 0, 0, TimeSpan.Zero), range.Value.From);
+            Assert.Equal(new DateTimeOffset(2026, 4, 24, 21, 0, 0, TimeSpan.Zero), range.Value.To);
+            Assert.Equal(TimeSpan.Zero, range.Value.From.Offset);
+            Assert.Equal(TimeSpan.Zero, range.Value.To.Offset);
         }
 
         [Fact]

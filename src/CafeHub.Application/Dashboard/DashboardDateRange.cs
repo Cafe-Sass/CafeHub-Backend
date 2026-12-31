@@ -35,7 +35,11 @@ namespace CafeHub.Application.Dashboard
         private static DateTimeOffset StartOfDay(DateOnly date, TimeZoneInfo timeZone)
         {
             var local = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-            return new DateTimeOffset(local, timeZone.GetUtcOffset(local));
+            var offset = timeZone.IsAmbiguousTime(local)
+                ? timeZone.GetAmbiguousTimeOffsets(local).Max()
+                : timeZone.GetUtcOffset(local);
+            // Npgsql only accepts zero-offset DateTimeOffset parameters.
+            return new DateTimeOffset(local, offset).ToUniversalTime();
         }
     }
 }
