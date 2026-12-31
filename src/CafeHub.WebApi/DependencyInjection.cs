@@ -332,6 +332,11 @@ namespace CafeHub.WebApi
                 options.AddOperationTransformer(new RequiredIdempotencyKeyHeaderTransformer());
                 options.AddOperationTransformer(new UploadLimitsOperationTransformer());
             });
+            services.AddOpenApi(AiOpenApiDocumentTransformer.DocumentName, options =>
+            {
+                options.AddDocumentTransformer(new AiOpenApiDocumentTransformer());
+                options.AddOperationTransformer(new AiOpenApiOperationTransformer());
+            });
 
             return services;
         }

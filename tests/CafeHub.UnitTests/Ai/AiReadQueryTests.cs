@@ -605,6 +605,21 @@ namespace CafeHub.UnitTests.Ai
                 LastWifiRequest = request;
                 return Task.FromResult(WifiSummary);
             }
+
+            public Task<OffsetPage<AiInventoryStockItem>> ListInventoryStockAsync(
+                AiInventoryStockRequest request,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(OffsetPage<AiInventoryStockItem>.Create([], request.Page, request.PageSize, null));
+
+            public Task<OffsetPage<AiInventoryMovement>> ListInventoryMovementsAsync(
+                AiInventoryMovementsRequest request,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(OffsetPage<AiInventoryMovement>.Create([], request.Page, request.PageSize, null));
+
+            public Task<OffsetPage<AiStaffAttendanceItem>> ListStaffAttendanceAsync(
+                AiStaffAttendanceRequest request,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(OffsetPage<AiStaffAttendanceItem>.Create([], request.Page, request.PageSize, null));
         }
     }
 }

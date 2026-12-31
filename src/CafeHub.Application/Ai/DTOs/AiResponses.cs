@@ -98,4 +98,44 @@ namespace CafeHub.Application.Ai.DTOs
         int WifiOrders,
         AiWifiTokenCounts Tokens,
         string TokenScope);
+
+    public sealed record AiInventoryBatch(
+        Guid BatchId,
+        decimal RemainingQuantity,
+        DateOnly ExpiryDate,
+        int DaysToExpiry);
+
+    public sealed record AiInventoryStockItem(
+        Guid ItemId,
+        string ItemName,
+        string Unit,
+        Guid BranchId,
+        decimal OnHand,
+        decimal ReorderLevel,
+        bool TracksExpiry,
+        int NearExpiryDays,
+        IReadOnlyList<AiInventoryBatch> Batches,
+        IReadOnlyList<AiInventoryBatch> ExpiredBatches,
+        IReadOnlyList<AiInventoryBatch> ExpiringBatches);
+
+    public sealed record AiInventoryMovement(
+        Guid Id,
+        Guid ItemId,
+        string ItemName,
+        Guid BranchId,
+        Guid BatchId,
+        string Type,
+        decimal Quantity,
+        DateTimeOffset CreatedAt);
+
+    public sealed record AiStaffAttendanceItem(
+        Guid Id,
+        Guid StaffId,
+        Guid BranchId,
+        IReadOnlyList<string> Roles,
+        bool Active,
+        bool OnShift,
+        DateTimeOffset CheckInAt,
+        DateTimeOffset? CheckOutAt,
+        string Source);
 }

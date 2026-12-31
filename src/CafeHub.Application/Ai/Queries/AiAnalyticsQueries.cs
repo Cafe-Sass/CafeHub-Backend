@@ -350,22 +350,13 @@ namespace CafeHub.Application.Ai.Queries
             DateOnly to,
             CancellationToken cancellationToken)
         {
-            var settings = await settingsReader.GetAsync(cancellationToken);
-            if (settings is null || string.IsNullOrWhiteSpace(settings.Timezone))
+            var resolved = await ResolveTimeZoneAsync(settingsReader, cancellationToken);
+            if (resolved.IsFailure)
             {
-                return Result.Failure<AiQueryRange>(DashboardErrors.TimeZoneUnavailable());
+                return Result.Failure<AiQueryRange>(resolved.Error!);
             }
 
-            TimeZoneInfo timeZone;
-            try
-            {
-                timeZone = TimeZoneInfo.FindSystemTimeZoneById(settings.Timezone);
-            }
-            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                return Result.Failure<AiQueryRange>(DashboardErrors.TimeZoneUnavailable());
-            }
-
+            var timeZone = resolved.Value;
             var range = DashboardDateRange.Resolve(from, to, timeZone);
             if (range.IsFailure)
             {
@@ -380,6 +371,43 @@ namespace CafeHub.Application.Ai.Queries
                 range.Value.From.ToUniversalTime(),
                 range.Value.To.ToUniversalTime(),
                 timeZoneId));
+        }
+
+        public static async Task<Result<DateOnly>> ResolveLocalDateAsync(
+            ICafeSettingsReader settingsReader,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(timeProvider);
+
+            var resolved = await ResolveTimeZoneAsync(settingsReader, cancellationToken);
+            if (resolved.IsFailure)
+            {
+                return Result.Failure<DateOnly>(resolved.Error!);
+            }
+
+            var local = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), resolved.Value);
+            return Result.Success(DateOnly.FromDateTime(local.DateTime));
+        }
+
+        private static async Task<Result<TimeZoneInfo>> ResolveTimeZoneAsync(
+            ICafeSettingsReader settingsReader,
+            CancellationToken cancellationToken)
+        {
+            var settings = await settingsReader.GetAsync(cancellationToken);
+            if (settings is null || string.IsNullOrWhiteSpace(settings.Timezone))
+            {
+                return Result.Failure<TimeZoneInfo>(DashboardErrors.TimeZoneUnavailable());
+            }
+
+            try
+            {
+                return Result.Success(TimeZoneInfo.FindSystemTimeZoneById(settings.Timezone));
+            }
+            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                return Result.Failure<TimeZoneInfo>(DashboardErrors.TimeZoneUnavailable());
+            }
         }
     }
 
