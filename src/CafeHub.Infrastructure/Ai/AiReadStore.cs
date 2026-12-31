@@ -373,6 +373,237 @@ namespace CafeHub.Infrastructure.Ai
                 "CafeWide");
         }
 
+        public async Task<OffsetPage<AiInventoryStockItem>> ListInventoryStockAsync(
+            AiInventoryStockRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var stockBatches = context.InventoryBatches.AsNoTracking();
+            if (request.BranchId is { } branchId)
+            {
+                stockBatches = stockBatches.Where(batch => batch.BranchId == branchId);
+            }
+
+            var levels = stockBatches
+                .GroupBy(batch => new { batch.ItemId, batch.BranchId })
+                .Select(group => new
+                {
+                    group.Key.ItemId,
+                    group.Key.BranchId,
+                    OnHand = group.Sum(batch => batch.RemainingQuantity),
+                });
+
+            var rows = await levels
+                .OrderBy(row => row.ItemId)
+                .ThenBy(row => row.BranchId)
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize + 1)
+                .ToListAsync(cancellationToken);
+            if (rows.Count == 0)
+            {
+                return OffsetPage<AiInventoryStockItem>.Create([], request.Page, request.PageSize, null);
+            }
+
+            var itemIds = rows.Select(row => row.ItemId).Distinct().ToArray();
+            var branchIds = rows.Select(row => row.BranchId).Distinct().ToArray();
+            var items = await context.InventoryItems.AsNoTracking()
+                .Where(item => itemIds.Contains(item.Id))
+                .Select(item => new
+                {
+                    item.Id,
+                    item.Name,
+                    item.Unit,
+                    item.LowStockThreshold,
+                    item.TracksExpiry,
+                    item.NearExpiryDays,
+                })
+                .ToDictionaryAsync(item => item.Id, cancellationToken);
+            var batchRows = await context.InventoryBatches.AsNoTracking()
+                .Where(batch => itemIds.Contains(batch.ItemId)
+                    && branchIds.Contains(batch.BranchId)
+                    && batch.RemainingQuantity > 0m
+                    && batch.ExpiryDate != null)
+                .OrderBy(batch => batch.ExpiryDate)
+                .ThenBy(batch => batch.Id)
+                .Select(batch => new
+                {
+                    batch.Id,
+                    batch.ItemId,
+                    batch.BranchId,
+                    batch.RemainingQuantity,
+                    batch.ExpiryDate,
+                })
+                .ToListAsync(cancellationToken);
+            var batchesByKey = batchRows
+                .GroupBy(batch => (batch.ItemId, batch.BranchId))
+                .ToDictionary(group => group.Key, group => group.ToArray());
+
+            var pageItems = new List<AiInventoryStockItem>(rows.Count);
+            foreach (var row in rows)
+            {
+                if (!items.TryGetValue(row.ItemId, out var item))
+                {
+                    continue;
+                }
+
+                var itemBatches = batchesByKey.GetValueOrDefault((row.ItemId, row.BranchId)) ?? [];
+                var detailed = itemBatches
+                    .Select(batch =>
+                    {
+                        var expiry = batch.ExpiryDate!.Value;
+                        return (
+                            Entry: new AiInventoryBatch(
+                                batch.Id,
+                                batch.RemainingQuantity,
+                                expiry,
+                                expiry.DayNumber - request.Today.DayNumber),
+                            Kind: InventoryAlertRule.ClassifyExpiry(
+                                expiry,
+                                request.Today,
+                                item.NearExpiryDays));
+                    })
+                    .ToArray();
+
+                pageItems.Add(new AiInventoryStockItem(
+                    row.ItemId,
+                    item.Name,
+                    item.Unit.ToString(),
+                    row.BranchId,
+                    row.OnHand,
+                    item.LowStockThreshold,
+                    item.TracksExpiry,
+                    item.NearExpiryDays,
+                    detailed.Select(entry => entry.Entry).ToArray(),
+                    detailed
+                        .Where(entry => entry.Kind == InventoryAlertKind.Expired)
+                        .Select(entry => entry.Entry)
+                        .ToArray(),
+                    detailed
+                        .Where(entry => entry.Kind == InventoryAlertKind.NearExpiry)
+                        .Select(entry => entry.Entry)
+                        .ToArray()));
+            }
+
+            return OffsetPage<AiInventoryStockItem>.Create(pageItems, request.Page, request.PageSize, null);
+        }
+
+        public async Task<OffsetPage<AiInventoryMovement>> ListInventoryMovementsAsync(
+            AiInventoryMovementsRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var query = context.StockMovements.AsNoTracking()
+                .Where(movement => movement.CreatedAt >= request.From
+                    && movement.CreatedAt < request.To);
+            if (request.BranchId is { } branchId)
+            {
+                query = query.Where(movement => movement.BranchId == branchId);
+            }
+
+            var rows = await query
+                .OrderByDescending(movement => movement.CreatedAt)
+                .ThenByDescending(movement => movement.Id)
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize + 1)
+                .Select(movement => new
+                {
+                    movement.Id,
+                    movement.ItemId,
+                    ItemName = context.InventoryItems
+                        .Where(item => item.Id == movement.ItemId)
+                        .Select(item => item.Name)
+                        .FirstOrDefault(),
+                    movement.BranchId,
+                    movement.BatchId,
+                    movement.Type,
+                    movement.Quantity,
+                    movement.CreatedAt,
+                })
+                .ToListAsync(cancellationToken);
+
+            var items = rows
+                .Select(row => new AiInventoryMovement(
+                    row.Id,
+                    row.ItemId,
+                    row.ItemName ?? string.Empty,
+                    row.BranchId,
+                    row.BatchId,
+                    row.Type.ToString(),
+                    row.Quantity,
+                    row.CreatedAt))
+                .ToArray();
+            return OffsetPage<AiInventoryMovement>.Create(items, request.Page, request.PageSize, null);
+        }
+
+        public async Task<OffsetPage<AiStaffAttendanceItem>> ListStaffAttendanceAsync(
+            AiStaffAttendanceRequest request,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var query = context.AttendanceRecords.AsNoTracking()
+                .Where(record => record.CheckInAt < request.To
+                    && (record.CheckOutAt == null || record.CheckOutAt >= request.From));
+            if (request.BranchId is { } branchId)
+            {
+                query = query.Where(record => record.BranchId == branchId);
+            }
+
+            var rows = await query
+                .OrderByDescending(record => record.CheckInAt)
+                .ThenByDescending(record => record.Id)
+                .Skip((request.Page - 1) * request.PageSize)
+                .Take(request.PageSize + 1)
+                .Select(record => new
+                {
+                    record.Id,
+                    record.StaffId,
+                    record.BranchId,
+                    record.CheckInAt,
+                    record.CheckOutAt,
+                    record.Source,
+                })
+                .ToListAsync(cancellationToken);
+            if (rows.Count == 0)
+            {
+                return OffsetPage<AiStaffAttendanceItem>.Create([], request.Page, request.PageSize, null);
+            }
+
+            var staffIds = rows.Select(row => row.StaffId).Distinct().ToArray();
+            var activeByStaff = await context.TenantUsers.AsNoTracking()
+                .Where(user => staffIds.Contains(user.Id))
+                .Select(user => new { user.Id, Active = user.DeletedAt == null })
+                .ToDictionaryAsync(user => user.Id, user => user.Active, cancellationToken);
+            var roleRows = await (
+                    from link in context.TenantUserRoles
+                    join role in context.TenantRoles on link.RoleId equals role.Id
+                    where staffIds.Contains(link.TenantUserId) && role.DeletedAt == null
+                    orderby role.Name
+                    select new { link.TenantUserId, role.Name })
+                .ToListAsync(cancellationToken);
+            var rolesByStaff = roleRows
+                .GroupBy(row => row.TenantUserId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(row => row.Name).Distinct(StringComparer.Ordinal).ToArray());
+
+            var items = rows
+                .Select(row => new AiStaffAttendanceItem(
+                    row.Id,
+                    row.StaffId,
+                    row.BranchId,
+                    rolesByStaff.GetValueOrDefault(row.StaffId) ?? [],
+                    activeByStaff.GetValueOrDefault(row.StaffId),
+                    row.CheckOutAt is null,
+                    row.CheckInAt,
+                    row.CheckOutAt,
+                    row.Source.ToString()))
+                .ToArray();
+            return OffsetPage<AiStaffAttendanceItem>.Create(items, request.Page, request.PageSize, null);
+        }
+
         private static string ResolvePrinterStatus(PrinterStatus[]? statuses)
         {
             if (statuses is null || statuses.Length == 0)

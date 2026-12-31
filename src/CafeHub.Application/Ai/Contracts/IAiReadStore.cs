@@ -43,6 +43,26 @@ namespace CafeHub.Application.Ai.Contracts
         DateTimeOffset From,
         DateTimeOffset To);
 
+    public sealed record AiInventoryStockRequest(
+        Guid? BranchId,
+        DateOnly Today,
+        int Page,
+        int PageSize);
+
+    public sealed record AiInventoryMovementsRequest(
+        Guid? BranchId,
+        DateTimeOffset From,
+        DateTimeOffset To,
+        int Page,
+        int PageSize);
+
+    public sealed record AiStaffAttendanceRequest(
+        Guid? BranchId,
+        DateTimeOffset From,
+        DateTimeOffset To,
+        int Page,
+        int PageSize);
+
     public interface IAiReadStore
     {
         Task<IReadOnlyList<AiBranchItem>> ListBranchesAsync(CancellationToken cancellationToken);
@@ -67,6 +87,18 @@ namespace CafeHub.Application.Ai.Contracts
 
         Task<AiWifiSummary> GetWifiSummaryAsync(
             AiWifiSummaryRequest request,
+            CancellationToken cancellationToken);
+
+        Task<OffsetPage<AiInventoryStockItem>> ListInventoryStockAsync(
+            AiInventoryStockRequest request,
+            CancellationToken cancellationToken);
+
+        Task<OffsetPage<AiInventoryMovement>> ListInventoryMovementsAsync(
+            AiInventoryMovementsRequest request,
+            CancellationToken cancellationToken);
+
+        Task<OffsetPage<AiStaffAttendanceItem>> ListStaffAttendanceAsync(
+            AiStaffAttendanceRequest request,
             CancellationToken cancellationToken);
     }
 }
