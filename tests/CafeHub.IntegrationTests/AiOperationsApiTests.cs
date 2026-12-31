@@ -10,6 +10,8 @@ namespace CafeHub.IntegrationTests
 {
     public sealed partial class AiReadApiTests
     {
+        private static readonly string[] RolePermissions = ["inventory.view"];
+
         [Fact]
         public async Task AiInventoryStockAndMovementsSeparateExpiredFromExpiringAndChangeNoRows()
         {
@@ -171,7 +173,7 @@ namespace CafeHub.IntegrationTests
                 var roleName = $"AI Role {label}";
                 using var roleResponse = await flow.PostAsync(
                     "/roles",
-                    new { name = roleName, permissionCodes = new[] { "inventory.view" } });
+                    new { name = roleName, permissionCodes = RolePermissions });
                 var role = await ReadAsync<AiRoleDto>(roleResponse, HttpStatusCode.Created);
 
                 var onShiftStaff = await CreateStaffAsync(flow, tenant.Slug, flow.BranchId, $"On Shift {label}");

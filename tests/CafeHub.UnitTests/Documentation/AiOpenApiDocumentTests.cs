@@ -36,8 +36,9 @@ namespace CafeHub.UnitTests.Documentation
                 Assert.StartsWith(AiOpenApiDocumentTransformer.AiPathPrefix, path, StringComparison.Ordinal));
             Assert.DoesNotContain("/t/{slug}/api/v1/branches", document.Paths!.Keys);
 
-            var scheme = Assert.IsAssignableFrom<OpenApiSecurityScheme>(
-                document.Components!.SecuritySchemes![AiOpenApiDocumentTransformer.SchemeName]);
+            var scheme = Assert.IsType<OpenApiSecurityScheme>(
+                document.Components!.SecuritySchemes![AiOpenApiDocumentTransformer.SchemeName],
+                exactMatch: false);
             Assert.Equal(SecuritySchemeType.ApiKey, scheme.Type);
             Assert.Equal(ParameterLocation.Header, scheme.In);
             Assert.Equal("X-AI-Key", scheme.Name);
