@@ -96,7 +96,7 @@ namespace CafeHub.IntegrationTests
             }
         }
 
-        private async Task AssertDashboardEndpointsAsync(
+        private static async Task AssertDashboardEndpointsAsync(
             HttpClient client,
             string slug,
             Guid branchId,
