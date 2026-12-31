@@ -459,6 +459,34 @@ namespace CafeHub.UnitTests
                             "t/{slug}/api/v1/ai/menu/items",
                             action.AttributeRouteInfo?.Template);
                     }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiSalesSummaryController))
+                    {
+                        Assert.Equal(nameof(TenantAiSalesSummaryController.Get), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/sales/summary",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiSalesItemsController))
+                    {
+                        Assert.Equal(nameof(TenantAiSalesItemsController.List), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/sales/items",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiPaymentExceptionsController))
+                    {
+                        Assert.Equal(nameof(TenantAiPaymentExceptionsController.List), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/payments/exceptions",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiWifiSummaryController))
+                    {
+                        Assert.Equal(nameof(TenantAiWifiSummaryController.Get), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/wifi/summary",
+                            action.AttributeRouteInfo?.Template);
+                    }
                     else if (action.ControllerTypeInfo.AsType() == typeof(TenantPrintConnectorController))
                     {
                         var connectorTemplates = new Dictionary<string, string>

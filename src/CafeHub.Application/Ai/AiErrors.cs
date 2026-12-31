@@ -9,6 +9,8 @@ namespace CafeHub.Application.Ai
         public const string KeyRevokedCode = "Ai.KeyRevoked";
         public const string ServiceKeyUnauthorizedCode = "Ai.ServiceKeyUnauthorized";
         public const string StatusInvalidCode = "Ai.StatusInvalid";
+        public const string GroupByInvalidCode = "Ai.GroupByInvalid";
+        public const string ExceptionStatusInvalidCode = "Ai.ExceptionStatusInvalid";
 
         public static Error TenantNotFound() =>
             Error.NotFound(TenantNotFoundCode, "The tenant was not found.");
@@ -26,5 +28,15 @@ namespace CafeHub.Application.Ai
             Error.Validation(
                 StatusInvalidCode,
                 "The status filter must be Pending, Accepted, Rejected, or Expired.");
+
+        public static Error GroupByInvalid() =>
+            Error.Validation(
+                GroupByInvalidCode,
+                "The group_by filter must be day or hour.");
+
+        public static Error ExceptionStatusInvalid() =>
+            Error.Validation(
+                ExceptionStatusInvalidCode,
+                "The status filter must be OpenBill, PendingProof, RejectedProof, or RejectedOrder.");
     }
 }

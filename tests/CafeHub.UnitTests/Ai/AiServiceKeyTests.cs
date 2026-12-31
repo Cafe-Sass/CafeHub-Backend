@@ -308,6 +308,26 @@ namespace CafeHub.UnitTests.Ai
             Assert.NotNull(menu.GetCustomAttribute<AllowAnonymousAttribute>());
             Assert.Equal(typeof(AiServiceKeyAuthorizationFilter), Assert.IsType<ServiceFilterAttribute>(menu.GetCustomAttribute<ServiceFilterAttribute>()).ServiceType);
 
+            var salesSummary = typeof(TenantAiSalesSummaryController);
+            Assert.Equal("t/{slug}/api/v1/ai/sales/summary", salesSummary.GetCustomAttribute<RouteAttribute>()!.Template);
+            Assert.NotNull(salesSummary.GetCustomAttribute<AllowAnonymousAttribute>());
+            Assert.Equal(typeof(AiServiceKeyAuthorizationFilter), Assert.IsType<ServiceFilterAttribute>(salesSummary.GetCustomAttribute<ServiceFilterAttribute>()).ServiceType);
+
+            var salesItems = typeof(TenantAiSalesItemsController);
+            Assert.Equal("t/{slug}/api/v1/ai/sales/items", salesItems.GetCustomAttribute<RouteAttribute>()!.Template);
+            Assert.NotNull(salesItems.GetCustomAttribute<AllowAnonymousAttribute>());
+            Assert.Equal(typeof(AiServiceKeyAuthorizationFilter), Assert.IsType<ServiceFilterAttribute>(salesItems.GetCustomAttribute<ServiceFilterAttribute>()).ServiceType);
+
+            var exceptions = typeof(TenantAiPaymentExceptionsController);
+            Assert.Equal("t/{slug}/api/v1/ai/payments/exceptions", exceptions.GetCustomAttribute<RouteAttribute>()!.Template);
+            Assert.NotNull(exceptions.GetCustomAttribute<AllowAnonymousAttribute>());
+            Assert.Equal(typeof(AiServiceKeyAuthorizationFilter), Assert.IsType<ServiceFilterAttribute>(exceptions.GetCustomAttribute<ServiceFilterAttribute>()).ServiceType);
+
+            var wifi = typeof(TenantAiWifiSummaryController);
+            Assert.Equal("t/{slug}/api/v1/ai/wifi/summary", wifi.GetCustomAttribute<RouteAttribute>()!.Template);
+            Assert.NotNull(wifi.GetCustomAttribute<AllowAnonymousAttribute>());
+            Assert.Equal(typeof(AiServiceKeyAuthorizationFilter), Assert.IsType<ServiceFilterAttribute>(wifi.GetCustomAttribute<ServiceFilterAttribute>()).ServiceType);
+
             Assert.Equal("X-AI-Key", AiServiceKeyAuthorizationFilter.HeaderName);
         }
 
