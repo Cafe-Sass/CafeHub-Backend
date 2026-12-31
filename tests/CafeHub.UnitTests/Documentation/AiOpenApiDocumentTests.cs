@@ -11,7 +11,7 @@ namespace CafeHub.UnitTests.Documentation
 {
     public sealed class AiOpenApiDocumentTests
     {
-        private static readonly string[] ExpectedPaths =
+        private static readonly string[] GetPaths =
         [
             "/t/{slug}/api/v1/ai/branches",
             "/t/{slug}/api/v1/ai/orders",
@@ -25,6 +25,12 @@ namespace CafeHub.UnitTests.Documentation
             "/t/{slug}/api/v1/ai/staff/attendance",
         ];
 
+        private const string IngestPath = "/t/{slug}/api/v1/ai/insights";
+        private const string DismissPath = "/t/{slug}/api/v1/insights/{id}/dismiss";
+
+        private static readonly string[] ExpectedPaths =
+            [.. GetPaths, IngestPath, DismissPath];
+
         [Fact]
         public async Task AiDocumentContainsOnlyAiRoutesWithOneExampleResponsePerEndpoint()
         {
@@ -32,9 +38,11 @@ namespace CafeHub.UnitTests.Documentation
             var document = await ReadAiDocumentAsync(application);
 
             Assert.Equal(ExpectedPaths.OrderBy(path => path, StringComparer.Ordinal), document.Paths!.Keys.OrderBy(path => path, StringComparer.Ordinal));
-            Assert.All(document.Paths!.Keys, path =>
-                Assert.StartsWith(AiOpenApiDocumentTransformer.AiPathPrefix, path, StringComparison.Ordinal));
+            Assert.All(
+                document.Paths!.Keys.Where(path => path != DismissPath),
+                path => Assert.StartsWith(AiOpenApiDocumentTransformer.AiPathPrefix, path, StringComparison.Ordinal));
             Assert.DoesNotContain("/t/{slug}/api/v1/branches", document.Paths!.Keys);
+            Assert.DoesNotContain("/t/{slug}/api/v1/insights", document.Paths!.Keys.Select(path => path.ToString()).ToArray());
 
             var scheme = Assert.IsType<OpenApiSecurityScheme>(
                 document.Components!.SecuritySchemes![AiOpenApiDocumentTransformer.SchemeName],
@@ -43,19 +51,42 @@ namespace CafeHub.UnitTests.Documentation
             Assert.Equal(ParameterLocation.Header, scheme.In);
             Assert.Equal("X-AI-Key", scheme.Name);
 
-            foreach (var path in ExpectedPaths)
+            Assert.Contains(BearerSecurityTransformer.SchemeName, document.Components!.SecuritySchemes!.Keys);
+
+            foreach (var path in GetPaths)
             {
                 var operation = document.Paths![path].Operations![HttpMethod.Get];
                 var response = operation.Responses!["200"];
                 var mediaType = response.Content!["application/json"];
                 Assert.NotNull(mediaType.Example);
-                Assert.NotNull(operation.Security);
-                Assert.Contains(
-                    operation.Security!,
-                    requirement => requirement.Keys.Any(key =>
-                        key is OpenApiSecuritySchemeReference reference
-                        && reference.Reference.Id == AiOpenApiDocumentTransformer.SchemeName));
+                AssertHasScheme(operation, AiOpenApiDocumentTransformer.SchemeName);
             }
+
+            var ingest = document.Paths![IngestPath].Operations![HttpMethod.Post];
+            var requestExample = ingest.RequestBody!.Content!["application/json"].Example;
+            Assert.NotNull(requestExample);
+            var requestJson = requestExample!.ToJsonString();
+            Assert.Contains("\"validUntil\"", requestJson, StringComparison.Ordinal);
+            Assert.Contains("\"link\"", requestJson, StringComparison.Ordinal);
+            Assert.DoesNotContain("linkTarget", requestJson, StringComparison.Ordinal);
+            Assert.NotNull(ingest.Responses!["200"].Content!["application/json"].Example);
+            AssertHasScheme(ingest, AiOpenApiDocumentTransformer.SchemeName);
+            Assert.Contains("InsightCardsChanged", document.Info!.Description, StringComparison.Ordinal);
+            Assert.Contains("hubs/insights", document.Info.Description, StringComparison.Ordinal);
+
+            var dismiss = document.Paths![DismissPath].Operations![HttpMethod.Post];
+            Assert.NotNull(dismiss.Responses!["200"].Content!["application/json"].Example);
+            AssertHasScheme(dismiss, BearerSecurityTransformer.SchemeName);
+        }
+
+        private static void AssertHasScheme(OpenApiOperation operation, string schemeName)
+        {
+            Assert.NotNull(operation.Security);
+            Assert.Contains(
+                operation.Security!,
+                requirement => requirement.Keys.Any(key =>
+                    key is OpenApiSecuritySchemeReference reference
+                    && reference.Reference.Id == schemeName));
         }
 
         [Fact]

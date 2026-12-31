@@ -6,6 +6,7 @@ using CafeHub.Application.Dashboard.Contracts;
 using CafeHub.Application.Dashboard.DTOs;
 using CafeHub.Application.Identity;
 using CafeHub.Application.Insights;
+using CafeHub.Application.Insights.Contracts;
 using CafeHub.Application.Insights.Queries;
 using CafeHub.Infrastructure.Insights;
 using FluentValidation.TestHelper;
@@ -161,6 +162,7 @@ namespace CafeHub.UnitTests.Insights
             var handler = new GetInsightsQueryHandler(
                 leakage,
                 new FakeInsightsStore(new DashboardInsightsSnapshot([], [], 0, 0, [])),
+                new FakeAiInsightStore(),
                 Generator(new NotConfiguredBusinessInsightProvider()),
                 new FakeSettingsReader(null),
                 new FakeCurrentTenantUser(new TenantAccountAccess(false, "1", false)),
@@ -187,6 +189,98 @@ namespace CafeHub.UnitTests.Insights
 
             Assert.True(result.IsFailure);
             Assert.Equal(DashboardErrors.InvalidRangeCode, result.Error!.Code);
+        }
+
+        [Fact]
+        public async Task Handle_ActiveStoredCards_ReturnOnlyStoredCardsWithMappedFields()
+        {
+            var cardId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+            var validUntil = Now.AddHours(5);
+            var aiStore = new FakeAiInsightStore
+            {
+                Cards =
+                [
+                    new StoredAiInsightCard(
+                        cardId,
+                        "sales-collected-gap",
+                        BranchA,
+                        "Stored title",
+                        "Stored observation",
+                        "Stored why",
+                        "Stored action",
+                        [new AiInsightEvidence("salesCollectedGap", 40m)],
+                        "High",
+                        "Critical",
+                        "orders?status=Rejected",
+                        "Open",
+                        validUntil,
+                        Now),
+                ],
+            };
+            var handler = Handler(
+                PopulatedLeakageStore(),
+                new FakeInsightsStore(new DashboardInsightsSnapshot([], [], 0, 0, [])),
+                new NotConfiguredBusinessInsightProvider(),
+                aiInsightStore: aiStore);
+
+            var result = await handler.Handle(Query(), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(BusinessInsightSources.Ai, result.Value.Source);
+            Assert.Equal(Now, result.Value.GeneratedAt);
+            Assert.Null(result.Value.Reason);
+            var card = Assert.Single(result.Value.Cards);
+            Assert.Equal(cardId, card.Id);
+            Assert.Equal("sales-collected-gap", card.CardKey);
+            Assert.Equal("Stored title", card.Title);
+            Assert.Equal("Stored action", card.Recommendation);
+            Assert.Equal("Stored action", card.SuggestedAction);
+            Assert.Equal(0.9, card.Confidence);
+            Assert.Equal("High", card.EvidenceStrength);
+            Assert.Equal("Critical", card.Severity);
+            Assert.Equal("Stored observation", card.Observation);
+            Assert.Equal("Stored why", card.WhyItMatters);
+            Assert.Equal("orders?status=Rejected", card.Link);
+            Assert.Equal(BranchA, card.BranchId);
+            Assert.Equal(validUntil, card.ValidUntil);
+            Assert.Equal("Open", card.Status);
+            var evidence = Assert.Single(card.Evidence);
+            Assert.Equal("salesCollectedGap", evidence.Key);
+            Assert.Equal(40m, evidence.Value);
+        }
+
+        [Fact]
+        public async Task Handle_StoredCards_UseTheCallerScope()
+        {
+            var staffStore = new FakeAiInsightStore();
+            var staffHandler = Handler(
+                PopulatedLeakageStore(),
+                new FakeInsightsStore(new DashboardInsightsSnapshot([], [], 0, 0, [])),
+                new NotConfiguredBusinessInsightProvider(),
+                new TenantAccountAccess(true, "1", true) { BranchId = BranchB },
+                staffStore);
+
+            await staffHandler.Handle(Query(), CancellationToken.None);
+
+            Assert.Equal(BranchB, staffStore.LastScopeBranchId);
+            Assert.False(staffStore.LastIsOwner);
+
+            var ownerStore = new FakeAiInsightStore();
+            var ownerHandler = Handler(
+                PopulatedLeakageStore(),
+                new FakeInsightsStore(new DashboardInsightsSnapshot([], [], 0, 0, [])),
+                new NotConfiguredBusinessInsightProvider(),
+                new TenantAccountAccess(false, "1", false),
+                ownerStore);
+
+            await ownerHandler.Handle(Query() with { BranchId = BranchA }, CancellationToken.None);
+
+            Assert.Equal(BranchA, ownerStore.LastScopeBranchId);
+            Assert.True(ownerStore.LastIsOwner);
+
+            await ownerHandler.Handle(Query(), CancellationToken.None);
+
+            Assert.Null(ownerStore.LastScopeBranchId);
         }
 
         [Fact]
@@ -230,10 +324,12 @@ namespace CafeHub.UnitTests.Insights
             FakeLeakageStore leakage,
             FakeInsightsStore insights,
             IBusinessInsightProvider provider,
-            TenantAccountAccess? access = null) =>
+            TenantAccountAccess? access = null,
+            FakeAiInsightStore? aiInsightStore = null) =>
             new(
                 leakage,
                 insights,
+                aiInsightStore ?? new FakeAiInsightStore(),
                 Generator(provider),
                 new FakeSettingsReader("UTC"),
                 new FakeCurrentTenantUser(access ?? new TenantAccountAccess(false, "1", false)),
@@ -263,6 +359,44 @@ namespace CafeHub.UnitTests.Insights
                 LastRequest = request;
                 return Task.FromResult(snapshot);
             }
+        }
+
+        private sealed class FakeAiInsightStore : IAiInsightStore
+        {
+            public IReadOnlyList<StoredAiInsightCard> Cards { get; set; } = [];
+
+            public Guid? LastScopeBranchId { get; private set; }
+
+            public bool LastIsOwner { get; private set; }
+
+            public Task<IReadOnlyList<Guid>> ListBranchIdsAsync(CancellationToken cancellationToken) =>
+                Task.FromResult<IReadOnlyList<Guid>>([]);
+
+            public Task<AiInsightIngestOutcome> IngestAsync(
+                AiInsightIngestData data,
+                DateTimeOffset now,
+                CancellationToken cancellationToken) =>
+                throw new NotSupportedException();
+
+            public Task<IReadOnlyList<StoredAiInsightCard>> ListActiveAsync(
+                Guid? scopeBranchId,
+                bool isOwner,
+                DateTimeOffset now,
+                CancellationToken cancellationToken)
+            {
+                LastScopeBranchId = scopeBranchId;
+                LastIsOwner = isOwner;
+                return Task.FromResult(Cards);
+            }
+
+            public Task<AiInsightDismissal> DismissAsync(
+                Guid id,
+                Guid? scopeBranchId,
+                bool isOwner,
+                Guid userId,
+                DateTimeOffset now,
+                CancellationToken cancellationToken) =>
+                throw new NotSupportedException();
         }
 
         private sealed class FakeProvider(Result<IReadOnlyList<BusinessInsightCard>> result)

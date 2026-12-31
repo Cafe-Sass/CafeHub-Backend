@@ -127,7 +127,7 @@ namespace CafeHub.UnitTests
         {
             var properties = typeof(TenantAuditEntry).GetProperties().Select(property => property.Name).Order().ToArray();
 
-            Assert.Equal(new[] { "Action", "ActorUserId", "Changes", "Reason", "TargetId", "TargetType" }.Order(), properties);
+            Assert.Equal(new[] { "Action", "ActorUserId", "Changes", "Reason", "SystemActor", "TargetId", "TargetType" }.Order(), properties);
             Assert.DoesNotContain(properties, property => property.Contains("email", StringComparison.OrdinalIgnoreCase)
                 || property.Contains("password", StringComparison.OrdinalIgnoreCase)
                 || property.Contains("hash", StringComparison.OrdinalIgnoreCase)
