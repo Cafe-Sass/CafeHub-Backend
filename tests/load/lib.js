@@ -14,7 +14,8 @@ export function env(name, fallback) {
 }
 
 export function baseUrl() {
-  const url = env('BASE_URL', 'http://localhost:5000').replace(/\/+$/, '');
+  let url = env('BASE_URL', 'http://localhost:5000');
+  while (url.endsWith('/')) url = url.slice(0, -1);
   const host = url.replace(/^https?:\/\//, '').split(/[/:]/)[0].toLowerCase();
   const allowed =
     host === 'localhost' ||
