@@ -187,3 +187,32 @@ previous steps or errors appear; throughput (requests/sec) usually flattens
 at the same step. Report per step: VUs, requests/sec, p50/p95/p99, error
 rate, `429` count, and API/database CPU and memory. Local single-host numbers
 are a conservative floor, not a production capacity claim.
+
+## Realistic one-year seed
+
+`seed-realistic.sql` grows a demo tenant to one year of an active cafe,
+generated inside the database. Run it against a local or staging tenant
+database only, after the normal demo seed created branches, tables,
+products, and sizes:
+
+```bash
+psql "$TENANT_DB_URL" -v orders=65700 -v open_bills=2000 \
+  -f tests/load/seed-realistic.sql
+```
+
+Defaults model ~180 orders/day for 365 days across the existing branches:
+65,700 orders, ~131k order items, and one closed bill, payment, and receipt
+per accepted order (~55.8k each), plus 2,000 open bills for bill-close runs.
+Open bills carry no `table_id` because `uq_bills_table_open` allows one open
+bill per table, which would cap the pool at the table count. The script is
+re-runnable: previous `loadseed` rows are deleted first, and
+`order_number_counters` is re-synced to the seeded history so live orders do
+not collide with seeded order numbers. No real customer data, no secrets.
+
+Use it before capacity runs so dashboard/report queries scan realistic
+history instead of the small demo seed, and measure the dashboard explicitly
+at 7, 30, and 365-day ranges: on year-scale data its aggregate queries, not
+the guest paths, set the latency floor. Record the seeded volumes, database
+size, `TenantDatabases:MaxPoolSize`, and the slowest statements from
+`pg_stat_statements` (reset it in the tenant database before the run) with
+every result.
