@@ -6,14 +6,46 @@ namespace CafeHub.Infrastructure.Tenancy
 {
     internal sealed class TenantRegistryReader(MasterDbContext context) : ITenantRegistryReader
     {
-        public Task<TenantRegistration?> FindBySlugAsync(string normalizedSlug, CancellationToken cancellationToken)
+        private readonly Dictionary<string, TenantRegistration?> bySlug = new(StringComparer.Ordinal);
+        private readonly Dictionary<Guid, TenantRegistration?> byId = new();
+
+        public async Task<TenantRegistration?> FindBySlugAsync(string normalizedSlug, CancellationToken cancellationToken)
         {
-            return FindAsync(context.Tenants.Where(tenant => tenant.Slug == normalizedSlug), cancellationToken);
+            if (bySlug.TryGetValue(normalizedSlug, out var cached))
+            {
+                return cached;
+            }
+
+            var registration = await FindAsync(
+                context.Tenants.Where(tenant => tenant.Slug == normalizedSlug), cancellationToken);
+            Remember(registration);
+            bySlug[normalizedSlug] = registration;
+            return registration;
         }
 
-        public Task<TenantRegistration?> FindByIdAsync(Guid tenantId, CancellationToken cancellationToken)
+        public async Task<TenantRegistration?> FindByIdAsync(Guid tenantId, CancellationToken cancellationToken)
         {
-            return FindAsync(context.Tenants.Where(tenant => tenant.Id == tenantId), cancellationToken);
+            if (byId.TryGetValue(tenantId, out var cached))
+            {
+                return cached;
+            }
+
+            var registration = await FindAsync(
+                context.Tenants.Where(tenant => tenant.Id == tenantId), cancellationToken);
+            Remember(registration);
+            byId[tenantId] = registration;
+            return registration;
+        }
+
+        private void Remember(TenantRegistration? registration)
+        {
+            if (registration is null)
+            {
+                return;
+            }
+
+            bySlug[registration.Slug] = registration;
+            byId[registration.TenantId] = registration;
         }
 
         private Task<TenantRegistration?> FindAsync(
