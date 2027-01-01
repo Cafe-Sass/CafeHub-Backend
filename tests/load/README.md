@@ -148,3 +148,42 @@ requirement:
 
 Replace them once TBD-17 is decided and a first baseline on representative
 hardware exists.
+
+## Capacity profiles (mixed traffic)
+
+`capacity-mixed.js` drives realistic mixed traffic in one scenario
+(~70% guest menu, ~20% order submit, ~5% bill close, ~5% dashboard) and
+selects the load shape with `PROFILE`:
+
+| Profile | Shape | Question it answers |
+| --- | --- | --- |
+| `ramp` | steps 10/50/100/200/350/500 VUs, 15s climb + 45s hold each | at which step does latency bend (the knee)? |
+| `stress` | steps 100/200/350/500/700/900 VUs | where does it break, and what fails first? |
+| `spike` | 20 VUs, jump to 300 in 10s, hold 1m | sudden peak-hour burst |
+
+Override with `STEPS=10,100,300`, `STEP_CLIMB`, `STEP_HOLD`,
+`BASE_VUS`/`SPIKE_VUS`/`SPIKE_RAMP`/`SPIKE_HOLD`, or a full
+`STAGES=30s:50,1m:50,15s:0` list. `THINK_TIME_S` defaults to 1s, so
+requests/sec is roughly VUs / (think time + response time); state the think
+time whenever translating VUs into concurrent users.
+
+Bill close consumes one seeded open bill per hit from `BILL_IDS`; when the
+pool is exhausted those iterations fall back to guest menu, so seed at least
+as many open bills as planned iterations (one open bill per table) or accept
+that the bill-close share shrinks late in the run and say so in the report.
+
+Raise the local rate limit for capacity runs (for example
+`RateLimiting__Global__PermitLimit`) so `429` responses do not mask the real
+ceiling, and record the setting. Also record `TenantDatabases:MaxPoolSize`:
+the per-tenant connection pool is a first-class capacity knob, and a small
+pool shows up as latency cliffs and pool-exhaustion 500s long before CPU or
+SQL saturate.
+
+### Reading the knee
+
+Export points (`--out json=points.json.gz`) and bucket `http_req_duration`
+by time. The knee is the first step where p95 leaves the flat band of the
+previous steps or errors appear; throughput (requests/sec) usually flattens
+at the same step. Report per step: VUs, requests/sec, p50/p95/p99, error
+rate, `429` count, and API/database CPU and memory. Local single-host numbers
+are a conservative floor, not a production capacity claim.
