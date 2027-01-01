@@ -42,7 +42,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" "/d:sonar.coverage.exclusions=tests/CafeHub.E2E/**" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
+        run: dotnet sonarscanner begin /k:"Cafe-Sass_CafeHub-Backend" /o:"cafe-sass" "/d:sonar.coverage.exclusions=tests/CafeHub.E2E/**,tests/load/**" /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/coverage.xml
 
       - name: Build
         run: dotnet build -c Release
