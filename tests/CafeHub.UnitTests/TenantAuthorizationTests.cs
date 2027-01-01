@@ -508,6 +508,13 @@ namespace CafeHub.UnitTests
                             "t/{slug}/api/v1/ai/staff/attendance",
                             action.AttributeRouteInfo?.Template);
                     }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantAiInsightsController))
+                    {
+                        Assert.Equal(nameof(TenantAiInsightsController.Ingest), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/ai/insights",
+                            action.AttributeRouteInfo?.Template);
+                    }
                     else if (action.ControllerTypeInfo.AsType() == typeof(TenantPrintConnectorController))
                     {
                         var connectorTemplates = new Dictionary<string, string>

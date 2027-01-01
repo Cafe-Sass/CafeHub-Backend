@@ -138,4 +138,12 @@ namespace CafeHub.Application.Ai.DTOs
         DateTimeOffset CheckInAt,
         DateTimeOffset? CheckOutAt,
         string Source);
+
+    public sealed record AiInsightIngestResponse(
+        string RunId,
+        int Received,
+        int Created,
+        int Updated,
+        int SkippedDismissed,
+        int Expired);
 }

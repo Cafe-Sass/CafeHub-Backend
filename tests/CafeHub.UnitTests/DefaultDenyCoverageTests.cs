@@ -19,6 +19,7 @@ namespace CafeHub.UnitTests
             "OnboardingRequests.Pay",
             "OnboardingRequests.Post",
             "TenantAiBranches.List",
+            "TenantAiInsights.Ingest",
             "TenantAiInventoryMovements.List",
             "TenantAiInventoryStock.List",
             "TenantAiMenu.List",

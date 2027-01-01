@@ -63,7 +63,8 @@ namespace CafeHub.Infrastructure.Audit
             }
 
             var tenantContext = tenantContextAccessor.GetRequired();
-            var actorId = tenantContext.IsActive
+            var actorId = !entry.SystemActor
+                && tenantContext.IsActive
                 && currentTenantUser.IsAuthenticated
                 && currentTenantUser.TenantId == tenantContext.TenantId
                 && currentTenantUser.UserId is { } authenticatedUserId

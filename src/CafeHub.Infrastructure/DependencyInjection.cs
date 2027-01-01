@@ -243,6 +243,7 @@ namespace CafeHub.Infrastructure
             services.AddScoped<IAiServiceKeyStore, AiServiceKeyStore>();
             services.AddScoped<AiServiceKeyAuthenticator>();
             services.AddScoped<IAiReadStore, AiReadStore>();
+            services.AddScoped<CafeHub.Application.Insights.Contracts.IAiInsightStore, AiInsightStore>();
             services.AddScoped<IOrderNumberCounterStore, OrderNumberCounterStore>();
             services.AddScoped<ICafeBusinessDateProvider, CafeBusinessDateProvider>();
             services.AddScoped<IStationScope, StationScope>();

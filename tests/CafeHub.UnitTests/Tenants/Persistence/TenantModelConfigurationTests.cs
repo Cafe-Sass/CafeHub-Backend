@@ -28,6 +28,8 @@ namespace CafeHub.UnitTests.Tenants.Persistence
             "tenant_user_claims",
             "tenant_role_claims",
             "branches",
+            "ai_insight_cards",
+            "ai_insight_runs",
             "branch_tables",
             "stations",
             "tenant_user_stations",

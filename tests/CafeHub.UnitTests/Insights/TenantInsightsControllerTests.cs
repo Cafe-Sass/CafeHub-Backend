@@ -4,6 +4,7 @@ using CafeHub.Application.Abstractions.Results;
 using CafeHub.Application.Dashboard;
 using CafeHub.Application.Identity;
 using CafeHub.Application.Insights;
+using CafeHub.Application.Insights.Commands;
 using CafeHub.Application.Insights.DTOs;
 using CafeHub.Application.Insights.Queries;
 using CafeHub.WebApi.Authentication;
@@ -88,6 +89,33 @@ namespace CafeHub.UnitTests.Insights
             Assert.Equal(From, query.From);
             Assert.Equal(To, query.To);
             Assert.Equal(BranchId, query.BranchId);
+        }
+
+        [Fact]
+        public void Dismiss_IsAPostRequiringInsightsView()
+        {
+            var action = Action(nameof(TenantInsightsController.Dismiss));
+
+            Assert.Equal("{id:guid}/dismiss", action.GetCustomAttribute<HttpPostAttribute>()!.Template);
+            var authorize = Assert.IsType<TenantAuthorizeAttribute>(
+                action.GetCustomAttribute<TenantAuthorizeAttribute>());
+            Assert.Equal(TenantPermissions.InsightsView, authorize.Policy);
+            Assert.Equal(TenantAuthenticationSchemes.Bearer, authorize.AuthenticationSchemes);
+        }
+
+        [Fact]
+        public async Task Dismiss_SendsTheCardIdAndReturnsTheDismissedStatus()
+        {
+            var cardId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+            var response = new DismissInsightResponse(cardId, "Dismissed");
+            var sender = new RecordingSender { Response = Result.Success(response) };
+            var controller = CreateController(sender);
+
+            var actionResult = await controller.Dismiss(cardId, CancellationToken.None);
+
+            var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
+            Assert.Same(response, okResult.Value);
+            Assert.Equal(cardId, Assert.IsType<DismissInsightCommand>(sender.LastRequest).Id);
         }
 
         [Fact]

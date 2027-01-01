@@ -22,6 +22,189 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CafeHub.Domain.Tenants.AiInsightCard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<string>("CardKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("card_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DismissedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("dismissed_at");
+
+                    b.Property<Guid?>("DismissedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dismissed_by_user_id");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence");
+
+                    b.Property<string>("EvidenceStrength")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence_strength");
+
+                    b.Property<string>("LastRunId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("last_run_id");
+
+                    b.Property<string>("LinkTarget")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("link_target");
+
+                    b.Property<string>("Observation")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("observation");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SuggestedAction")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("suggested_action");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateTimeOffset>("ValidUntil")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("valid_until");
+
+                    b.Property<string>("WhyItMatters")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("why_it_matters");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_insight_cards");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("ix_ai_insight_cards_branch_id");
+
+                    b.HasIndex("CardKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ai_insight_cards_card_key");
+
+                    b.HasIndex("DismissedByUserId")
+                        .HasDatabaseName("ix_ai_insight_cards_dismissed_by_user_id");
+
+                    b.HasIndex("Status", "ValidUntil")
+                        .HasDatabaseName("ix_ai_insight_cards_status_valid_until");
+
+                    b.ToTable("ai_insight_cards", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_insight_cards_card_key_length", "char_length(card_key) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_evidence_strength", "evidence_strength IN ('Low', 'Medium', 'High')");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_last_run_id_length", "char_length(last_run_id) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_link_target_length", "char_length(link_target) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_observation_length", "char_length(observation) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_severity", "severity IN ('Low', 'Medium', 'High', 'Critical')");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_status", "status IN ('Open', 'Dismissed', 'Expired')");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_suggested_action_length", "char_length(suggested_action) BETWEEN 1 AND 600");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_title_length", "char_length(title) BETWEEN 1 AND 160");
+
+                            t.HasCheckConstraint("ck_ai_insight_cards_why_it_matters_length", "char_length(why_it_matters) BETWEEN 1 AND 600");
+                        });
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.AiInsightRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("integer")
+                        .HasColumnName("created");
+
+                    b.Property<int>("Expired")
+                        .HasColumnType("integer")
+                        .HasColumnName("expired");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("processed_at");
+
+                    b.Property<int>("Received")
+                        .HasColumnType("integer")
+                        .HasColumnName("received");
+
+                    b.Property<string>("RunId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("SkippedDismissed")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped_dismissed");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_insight_runs");
+
+                    b.HasIndex("RunId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_ai_insight_runs_run_id");
+
+                    b.ToTable("ai_insight_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_insight_runs_created_non_negative", "created >= 0");
+
+                            t.HasCheckConstraint("ck_ai_insight_runs_expired_non_negative", "expired >= 0");
+
+                            t.HasCheckConstraint("ck_ai_insight_runs_received_non_negative", "received >= 0");
+
+                            t.HasCheckConstraint("ck_ai_insight_runs_run_id_length", "char_length(run_id) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_ai_insight_runs_skipped_dismissed_non_negative", "skipped_dismissed >= 0");
+
+                            t.HasCheckConstraint("ck_ai_insight_runs_updated_non_negative", "updated >= 0");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Tenants.AttendanceDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4398,6 +4581,21 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
 
                             t.HasCheckConstraint("ck_wifi_vouchers_status", "status IN ('Available', 'Assigned', 'Void')");
                         });
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.AiInsightCard", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ai_insight_cards_branch_id");
+
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("DismissedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ai_insight_cards_dismissed_by_user_id");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Tenants.AttendanceDevice", b =>
