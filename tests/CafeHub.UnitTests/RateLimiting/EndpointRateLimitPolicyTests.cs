@@ -77,6 +77,24 @@ namespace CafeHub.UnitTests.RateLimiting
                 data => data.Policy == CafeHub.Application.Identity.TenantPermissions.OrdersView);
         }
 
+        [Fact]
+        public async Task InsightsHubRequiresInsightsViewAndTheGlobalPolicy()
+        {
+            await using var app = CreateApp();
+
+            var endpoint = ((IEndpointRouteBuilder)app).DataSources
+                .SelectMany(source => source.Endpoints)
+                .OfType<RouteEndpoint>()
+                .Single(candidate => candidate.RoutePattern.RawText?.TrimStart('/') == "t/{slug}/hubs/insights");
+
+            Assert.Equal(
+                GlobalRateLimiting.PolicyName,
+                endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName);
+            Assert.Contains(
+                endpoint.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>(),
+                data => data.Policy == CafeHub.Application.Identity.TenantPermissions.InsightsView);
+        }
+
         private static WebApplication CreateApp()
         {
             var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions

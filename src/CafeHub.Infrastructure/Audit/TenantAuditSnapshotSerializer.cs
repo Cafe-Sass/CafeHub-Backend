@@ -248,6 +248,23 @@ namespace CafeHub.Infrastructure.Audit
                     "PackageId",
                     "OrderId",
                 },
+                ["ai_insight_runs"] = new(StringComparer.Ordinal)
+                {
+                    "RunId",
+                    "ServiceKeyId",
+                    "Received",
+                    "Created",
+                    "Updated",
+                    "SkippedDismissed",
+                    "Expired",
+                    "CardIds",
+                },
+                ["ai_insight_cards"] = new(StringComparer.Ordinal)
+                {
+                    "CardKey",
+                    "Status",
+                    "BranchId",
+                },
                 [ProductsTarget] = new(StringComparer.Ordinal)
                 {
                     "Name",

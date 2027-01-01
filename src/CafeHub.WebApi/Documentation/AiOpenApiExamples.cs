@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CafeHub.Application.Ai.DTOs;
+using CafeHub.Application.Insights.DTOs;
 using CafeHub.Application.Pagination;
 
 namespace CafeHub.WebApi.Documentation
@@ -16,6 +17,7 @@ namespace CafeHub.WebApi.Documentation
         private static readonly Guid MovementId = Guid.Parse("88888888-8888-8888-8888-888888888888");
         private static readonly Guid StaffId = Guid.Parse("99999999-9999-9999-9999-999999999999");
         private static readonly Guid AttendanceId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        private static readonly Guid CardId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
         private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
@@ -143,6 +145,36 @@ namespace CafeHub.WebApi.Documentation
                         1,
                         20,
                         null)),
+                ["/t/{slug}/api/v1/ai/insights"] = Serialize(
+                    new AiInsightIngestResponse("run-2026-12-31-001", 1, 1, 0, 0, 0)),
+                [AiOpenApiDocumentTransformer.DismissPath] = Serialize(
+                    new DismissInsightResponse(CardId, "Dismissed")),
+            };
+
+        public static IReadOnlyDictionary<string, string> RequestByPath { get; } =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["/t/{slug}/api/v1/ai/insights"] = Serialize(new
+                {
+                    runId = "run-2026-12-31-001",
+                    validUntil = "2027-01-01T00:00:00Z",
+                    cards = new[]
+                    {
+                        new
+                        {
+                            cardKey = "sales-collected-gap-2026-12-31",
+                            branchId = BranchId,
+                            title = "Sales and collected amounts do not match",
+                            observation = "Sales exceed collected payments by 40 over the last 7 days.",
+                            whyItMatters = "The gap may be an unpaid bill or a missing payment confirmation.",
+                            suggestedAction = "Compare the closed bills with the confirmed payments.",
+                            evidence = new[] { new { key = "salesCollectedGap", value = 40m } },
+                            evidenceStrength = "High",
+                            severity = "High",
+                            link = "dashboard",
+                        },
+                    },
+                }),
             };
 
         private static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);

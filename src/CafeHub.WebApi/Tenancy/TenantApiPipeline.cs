@@ -29,6 +29,9 @@ namespace CafeHub.WebApi.Tenancy
             app.MapHub<OrderHub>("/t/{slug}/hubs/orders")
                 .RequireAuthorization(TenantPermissions.OrdersView)
                 .RequireRateLimiting(GlobalRateLimiting.PolicyName);
+            app.MapHub<InsightsHub>("/t/{slug}/hubs/insights")
+                .RequireAuthorization(TenantPermissions.InsightsView)
+                .RequireRateLimiting(GlobalRateLimiting.PolicyName);
         }
     }
 }
