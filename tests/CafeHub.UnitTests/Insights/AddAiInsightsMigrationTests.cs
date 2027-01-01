@@ -62,7 +62,7 @@ namespace CafeHub.UnitTests.Insights
             Assert.Contains(dropped, operation => operation.Name == "ai_insight_runs");
         }
 
-        private static IReadOnlyList<MigrationOperation> Operations(string methodName)
+        private static List<MigrationOperation> Operations(string methodName)
         {
             var builder = new MigrationBuilder("Npgsql.EntityFrameworkCore.PostgreSQL");
             var method = typeof(Migration).GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic)!;

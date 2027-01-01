@@ -307,10 +307,7 @@ namespace CafeHub.WebApi
 
         public static IServiceCollection AddInsightsHub(this IServiceCollection services)
         {
-            if (services is null)
-            {
-                throw new ArgumentNullException(nameof(services));
-            }
+            ArgumentNullException.ThrowIfNull(services);
 
             services.AddScoped<
                 CafeHub.Application.Insights.Contracts.IInsightChangePublisher,
@@ -321,10 +318,7 @@ namespace CafeHub.WebApi
 
         public static IServiceCollection AddApiDocumentation(this IServiceCollection services)
         {
-            if (services is null)
-            {
-                throw new ArgumentNullException(nameof(services));
-            }
+            ArgumentNullException.ThrowIfNull(services);
 
             services.AddSingleton<OpenApiExposurePolicy>();
             var bearerSecurityTransformer = new BearerSecurityTransformer();

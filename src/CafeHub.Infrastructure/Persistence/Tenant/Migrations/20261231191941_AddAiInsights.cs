@@ -8,6 +8,8 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
     /// <inheritdoc />
     public partial class AddAiInsights : Migration
     {
+        private static readonly string[] StatusValidUntilColumns = ["status", "valid_until"];
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -98,7 +100,7 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
             migrationBuilder.CreateIndex(
                 name: "ix_ai_insight_cards_status_valid_until",
                 table: "ai_insight_cards",
-                columns: new[] { "status", "valid_until" });
+                columns: StatusValidUntilColumns);
 
             migrationBuilder.CreateIndex(
                 name: "uq_ai_insight_cards_card_key",

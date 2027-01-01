@@ -659,7 +659,7 @@ namespace CafeHub.UnitTests.Insights
 
                 public IClientProxy Users(IReadOnlyList<string> userIds) => Proxy("users");
 
-                private IClientProxy Proxy(string kind, string? group = null) =>
+                private FakeClientProxy Proxy(string kind, string? group = null) =>
                     new FakeClientProxy(owner, group);
             }
 

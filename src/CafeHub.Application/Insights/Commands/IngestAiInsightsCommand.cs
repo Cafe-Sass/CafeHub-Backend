@@ -51,7 +51,7 @@ namespace CafeHub.Application.Insights.Commands
         public Guid ServiceKeyId { get; init; }
     }
 
-    public sealed class IngestAiInsightsCommandValidator : AbstractValidator<IngestAiInsightsCommand>
+    public sealed partial class IngestAiInsightsCommandValidator : AbstractValidator<IngestAiInsightsCommand>
     {
         public const int MaximumCards = 20;
         public const int MaximumEvidenceRows = 10;
@@ -63,9 +63,8 @@ namespace CafeHub.Application.Insights.Commands
         public const int MaximumSuggestedActionLength = 600;
         public const int MaximumEvidenceKeyLength = 64;
 
-        private static readonly Regex CardKeyPattern = new(
-            "^[a-z0-9._-]{1,64}$",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        [GeneratedRegex("^[a-z0-9._-]{1,64}$", RegexOptions.CultureInvariant, 250)]
+        private static partial Regex CardKeyPattern();
 
         private readonly TimeProvider timeProvider;
 
@@ -162,7 +161,7 @@ namespace CafeHub.Application.Insights.Commands
             }
 
             var trimmed = key.Trim();
-            return trimmed.Length is >= 1 and <= MaximumCardKeyLength && CardKeyPattern.IsMatch(trimmed);
+            return trimmed.Length is >= 1 and <= MaximumCardKeyLength && CardKeyPattern().IsMatch(trimmed);
         }
 
         private static bool HaveDistinctCardKeys(IReadOnlyList<AiInsightCardInput>? cards)

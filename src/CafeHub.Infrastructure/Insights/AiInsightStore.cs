@@ -239,7 +239,7 @@ namespace CafeHub.Infrastructure.Insights
                 [],
                 IsReplay: true);
 
-        private static IReadOnlyList<AiInsightEvidence> DeserializeEvidence(string evidence)
+        private static List<AiInsightEvidence> DeserializeEvidence(string evidence)
         {
             try
             {

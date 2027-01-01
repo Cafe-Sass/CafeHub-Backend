@@ -4,16 +4,15 @@ using Microsoft.OpenApi;
 
 namespace CafeHub.WebApi.Documentation
 {
-    public sealed class AiOpenApiDocumentTransformer : IOpenApiDocumentTransformer
+    public sealed partial class AiOpenApiDocumentTransformer : IOpenApiDocumentTransformer
     {
         public const string DocumentName = "ai";
         public const string SchemeName = "AiServiceKey";
         public const string AiPathPrefix = "/t/{slug}/api/v1/ai/";
         public const string DismissPath = "/t/{slug}/api/v1/insights/{id}/dismiss";
 
-        private static readonly Regex RouteConstraintPattern = new(
-            @"\{([^}:]+):[^}]+\}",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        [GeneratedRegex(@"\{([^}:]+):[^}]+\}", RegexOptions.CultureInvariant, 250)]
+        private static partial Regex RouteConstraintPattern();
 
         public Task TransformAsync(
             OpenApiDocument document,
@@ -66,7 +65,7 @@ namespace CafeHub.WebApi.Documentation
         internal static string Normalize(string relativePath)
         {
             var withSlash = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
-            return RouteConstraintPattern.Replace(withSlash, "{$1}");
+            return RouteConstraintPattern().Replace(withSlash, "{$1}");
         }
 
         private static bool IsAiDocumentPath(string key) =>
