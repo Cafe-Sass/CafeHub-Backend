@@ -190,19 +190,20 @@ namespace CafeHub.IntegrationTests
 
                 var now = DateTimeOffset.UtcNow;
                 var dayRange = DashboardDayRange(todayCairo);
+                var elapsedToday = now - dayRange.From;
                 var openRecord = AttendanceRecord.CheckInFromDevice(
                     Guid.CreateVersion7(),
                     flow.BranchId,
                     onShiftStaff.Id,
-                    now.AddHours(-2),
+                    dayRange.From + (elapsedToday * 3 / 4),
                     now);
                 var closedRecord = AttendanceRecord.CheckInFromDevice(
                     Guid.CreateVersion7(),
                     flow.BranchId,
                     inactiveStaff.Id,
-                    now.AddHours(-4),
+                    dayRange.From + (elapsedToday / 4),
                     now);
-                closedRecord.CheckOutFromDevice(now.AddHours(-3), now);
+                closedRecord.CheckOutFromDevice(dayRange.From + (elapsedToday / 2), now);
                 var overnightRecord = AttendanceRecord.CheckInFromDevice(
                     Guid.CreateVersion7(),
                     flow.BranchId,
