@@ -160,6 +160,7 @@ selects the load shape with `PROFILE`:
 | `ramp` | steps 10/50/100/200/350/500 VUs, 15s climb + 45s hold each | at which step does latency bend (the knee)? |
 | `stress` | steps 100/200/350/500/700/900 VUs | where does it break, and what fails first? |
 | `spike` | 20 VUs, jump to 300 in 10s, hold 1m | sudden peak-hour burst |
+| `max` | steps 400/600/800/1000/1200 VUs, 15s climb + 45s hold each | highest load before sustained errors or throughput collapse |
 
 Override with `STEPS=10,100,300`, `STEP_CLIMB`, `STEP_HOLD`,
 `BASE_VUS`/`SPIKE_VUS`/`SPIKE_RAMP`/`SPIKE_HOLD`, or a full
@@ -245,6 +246,7 @@ Production adds network latency, shared-hosting limits, and real tenant mix.
 | Realistic one-year seed | mixed steps to 400 VUs | ceiling ~65 req/s, knee 50-100 VUs, 0% errors to 400 | dashboard aggregates + order-number counter row |
 | Spike (one-year seed) | 20 to 300 VUs in 10s | p95 3.2s during jump, 0% errors | dashboard aggregates |
 | Soak (one-year seed) | 45 VUs, 60m hold | 140,762 iterations, 37.2 req/s avg, p95 499ms overall, 99.53% checks passed | see below |
+| Max / collapse (one-year seed) | mixed steps 400-2400 VUs | 0% errors to 1200 VUs, 0.36% at 1600, 7.84% at 2000 (dashboard client timeouts) | order-number counter row + dashboard aggregates queueing on the tenant pool |
 
 Soak detail (45 VUs mixed, dashboard range 30 days, pool 30): throughput
 held 34-43 req/s per 5-minute bucket with no downward trend; API RSS stayed
@@ -283,3 +285,46 @@ with headroom (or put PgBouncer in front before tenant count grows). The
 next code-level wins, in order, are aggregating the dashboard queries and
 reducing order-number counter contention; both move the ceiling more than
 larger hardware at this scale.
+
+### Max / collapse run (one-year seed)
+
+`PROFILE=max` steps past the known ceiling until sustained errors appear
+(stop criterion: errors above ~1% for a full hold, or throughput falling
+while VUs rise). Two runs on the same host and seed, pool 30, think time
+1s, dashboard range 30 days, local PostgreSQL `max_connections=200` so the
+connection budget (master 30 + tenant 30) did not contaminate the result.
+Per-step figures are bucketed by completion time inside each 45s hold, so
+they lag the VU step that produced them; read them as bands, not instants.
+
+| Step | req/s | p50 | p95 | p99 | Errors |
+| --- | --- | --- | --- | --- | --- |
+| 400 VUs | 55.9 | 5.29s | 18.93s | 22.93s | 0% |
+| 600 VUs | 67.9 | 7.88s | 22.28s | 26.81s | 0% |
+| 800 VUs | 72.8 | 9.59s | 12.83s | 35.50s | 0% |
+| 1000 VUs | 64.5 | 13.81s | 37.63s | 45.82s | 0% |
+| 1200 VUs | 79.2 | 15.08s | 16.91s | 50.10s | 0% |
+| 1600 VUs | 61.9 | 19.18s | 28.50s | 28.90s | 0.36% |
+| 2000 VUs | 83.9 | 24.91s | 60.00s | 60.01s | 7.84% |
+| 2400 VUs | 93.6 | 28.62s | 60.00s | 60.00s | 5.15% |
+
+Collapse point: between 1600 and 2000 VUs on this host. Every error was a
+dashboard request hitting the 60s client timeout (880 timeouts in the
+1600-2400 run, dashboard success 6%); guest menu, order submit, and bill
+close stayed at 100%, and there were no 500, 401, or 429 responses.
+Throughput did not collapse (it kept rising to ~94 req/s in completion
+buckets); latency queueing is what breaks first, which is graceful
+degradation, not a crash. At a realistic 10s think time the same request
+rates are roughly 620-940 concurrent browsing users on one tenant, but at
+multi-second latency long before that, so the usable ceiling remains the
+~65 req/s knee from the realistic-seed stage, not the collapse point.
+
+First saturated resource: the order-number counter row. In
+`pg_stat_statements` for the 1600-2400 run its upsert averaged 1.42s over
+3,586 calls and 5,110s total, an order of magnitude above every dashboard
+aggregate (105-172ms mean each). Requests queue on that row and on the
+30-connection tenant pool (DB connections pinned at ~57-60, pool-rent
+waits in the API log), so dashboard requests, the heaviest per request,
+time out first. Measurement-host caveat: k6 itself held ~4.2 GiB RSS at
+2400 VUs and host available RAM dipped under 100 MB during VU
+preallocation, so part of the queueing at the top steps is the shared
+host, and these VUs are an upper-bound demonstration, not a sizing claim.
