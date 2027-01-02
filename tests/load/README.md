@@ -14,6 +14,8 @@ not `localhost`, `127.0.0.1`, `::1`, `*.local`, or a host containing
 | `order-submit.js` | `POST /t/{slug}/api/v1/guest/orders` | none, unique `Idempotency-Key` and `X-Guest-Device` per iteration |
 | `bill-close.js` | `POST /t/{slug}/api/v1/bills/{billId}/close` | `Bearer ACCESS_TOKEN`, one seeded bill per iteration |
 | `dashboard.js` | `GET /t/{slug}/api/v1/dashboard` | `Bearer ACCESS_TOKEN` |
+| `capacity-mixed.js` | mixed 70/20/5/5 across the four paths, one tenant | token + login refresh |
+| `multi-tenant.js` | same mix across hot + quiet tenant groups | one login per tenant in `setup()` |
 
 ## Required seeded data
 
@@ -328,3 +330,76 @@ time out first. Measurement-host caveat: k6 itself held ~4.2 GiB RSS at
 2400 VUs and host available RAM dipped under 100 MB during VU
 preallocation, so part of the queueing at the top steps is the shared
 host, and these VUs are an upper-bound demonstration, not a sizing claim.
+
+### Multi-tenant capacity (50 tenants)
+
+`multi-tenant.js` runs the same 70/20/5/5 mix across many tenants at once:
+hot tenants and quiet tenants are separate k6 scenarios in the same run, so
+quiet-tenant p95 next to a hot neighbor is the noisy-neighbor check. Tenants
+come from `TENANTS_FILE` (JSON: slug, group, QR code, product/size/price,
+open-bill pool per tenant); `setup()` logs in once per tenant with
+`LOGIN_EMAIL`/`LOGIN_PASSWORD`, which must work for every seeded tenant.
+`HOT_VUS`/`QUIET_VUS` spread round-robin over their group; `DURATION` sets
+the hold. The production guard from `lib.js` applies unchanged.
+
+Local setup for these numbers: 50 tenants, each its own database cloned from
+the demo seed. 5 hot tenants seeded with `seed-realistic.sql` at one year
+(65,700 orders, 2,000 open bills each); 45 quiet tenants at 10,000 orders
+and 300 open bills each; 3.3 GiB of tenant databases total. Pool 30 per
+tenant, think time 1s, dashboard range 30 days, 90s holds, same shared
+4 vCPU / 7.8 GiB host (API + PostgreSQL + k6). Auth rate limit raised
+locally so 50 setup logins are not throttled.
+
+Tenant-count scaling at fixed total load (95 VUs: 50 over 5 hot tenants,
+45 over the quiet group):
+
+| Tenants | req/s | Hot p50/p95 | Quiet p50/p95 | Errors |
+| --- | --- | --- | --- | --- |
+| 10 | 86.0 | 25ms / 375ms | 26ms / 205ms | 0% |
+| 25 | 84.4 | 20ms / 395ms | 21ms / 186ms | 0% |
+| 50 | 80.6 | 24ms / 314ms | 27ms / 217ms | 0% |
+
+Going from 10 to 50 tenants at the same total load costs about 6% of
+throughput; tenant count itself is not the bottleneck at this scale. Total
+request rate is: the platform ceiling measured single-tenant (~65 req/s
+usable, ~80-100 req/s pushed) is shared across all tenants, it does not
+multiply per tenant. At 10s think time, ~80 req/s is roughly 800 concurrent
+browsing users across the whole platform on this host, however they split
+between cafes.
+
+Noisy neighbor and shared bottlenecks (50 tenants):
+
+| Run | Load | req/s | Hot p95 | Quiet p95 | Errors |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 5 hot + 45 quiet VUs | 45.7 | 151ms | 55ms | 0% |
+| Hot neighbor, `max_connections=200` | 150 hot + 45 quiet VUs | 73.3 | 7.35s | 1.81s | 12.19% (all 5xx) |
+| Same, `max_connections=1600` | 150 hot + 45 quiet VUs | 72.1 | 6.11s | 2.39s | 0% |
+| Pushed | 250 hot + 225 quiet VUs | 100.0 | 28.9s | 3.92s | 0.86% (order-submit 5xx) |
+
+First shared bottleneck: the PostgreSQL connection budget. With
+`max_connections=200`, total connections pinned at 199 (151 tenant + 97
+master at peak samples) and the database refused new connections
+("remaining connection slots are reserved for superusers", 1,838 log
+lines), turning 12% of requests into 500s across hot and quiet tenants
+alike. The budget is tenants x pool (50 x 30 = 1,500 potential) plus the
+master pool; it must stay under `max_connections` with headroom, or
+PgBouncer must sit in front, before tenant count grows. Raising the local
+limit to 1600 removed every error at the same load.
+
+Second shared bottleneck: the master pool. Master connections pinned at
+100 (the Npgsql default; the master connection string sets no pool size)
+in both pushed runs, so per-request tenant-registry lookups queue on the
+master pool while tenant connections were 208-384 of 1,500 potential.
+Sizing the master pool explicitly, and caching the registry lookup, are
+the multi-tenant follow-ups; tenant pools were never the limit here.
+
+Noisy-neighbor verdict: isolation is partial. Quiet tenants keep working
+with zero errors in every run once the connection budget is sized, but
+their p95 rises from 55ms baseline to 2.39s beside a 150-VU hot group and
+3.92s at 475 total VUs, because backend CPU, the master pool, and
+PostgreSQL itself are shared. Per-tenant databases and pools protect
+correctness and keep one cafe's order counter from blocking another's;
+they do not protect latency. API memory stayed 341-542 MB across runs;
+host load average spiked to 40 during the connection-refusal run (retry
+storm) and 18 in the clean hot-neighbor run, so part of the top-end
+queueing is the shared measurement host, as before.
