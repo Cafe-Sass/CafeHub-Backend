@@ -5,6 +5,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
 using CafeHub.Application.Identity.DTOs;
 using CafeHub.Application.Onboarding;
 using CafeHub.Application.Onboarding.Commands;
@@ -18,6 +21,8 @@ using CafeHub.Domain.Onboarding;
 using CafeHub.Domain.Tenants;
 using CafeHub.Infrastructure.Persistence.Tenant;
 using CafeHub.WebApi.RateLimiting;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -40,6 +45,10 @@ namespace CafeHub.IntegrationTests
         public const int GlobalPermitLimit = 100000;
         public const int GlobalWindowSeconds = 60;
         public const string TestVapidSubject = "mailto:push-tests@cafehub.test";
+        public const int MediaMaxBytes = 1048576;
+        public const string S3Bucket = "cafehub-media-tests";
+        public const string S3AccessKey = "cafehub-test-access";
+        public const string S3SecretKey = "cafehub-test-secret-key";
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
         {
@@ -61,10 +70,20 @@ namespace CafeHub.IntegrationTests
             .WithPassword("cafehub-integration-test-password")
             .Build();
 
+        private readonly IContainer seaweedFs = new ContainerBuilder("chrislusf/seaweedfs:4.60")
+            .WithCommand("server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/config/s3.json")
+            .WithResourceMapping(
+                Encoding.UTF8.GetBytes(BuildSeaweedS3Configuration()),
+                FilePath.Of("/config/s3.json"))
+            .WithPortBinding(8333, true)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(8333))
+            .Build();
+
         private readonly List<ProvisionedTenant> tenants = new();
         private readonly Dictionary<string, string?> previousEnvironment = new(StringComparer.OrdinalIgnoreCase);
         private string masterConnectionString = string.Empty;
         private string adminConnectionString = string.Empty;
+        private string s3Endpoint = string.Empty;
 
         public IReadOnlyList<ProvisionedTenant> Tenants => tenants;
 
@@ -87,6 +106,9 @@ namespace CafeHub.IntegrationTests
         public async Task InitializeAsync()
         {
             await postgres.StartAsync();
+            await seaweedFs.StartAsync();
+            s3Endpoint = $"http://{seaweedFs.Hostname}:{seaweedFs.GetMappedPublicPort(8333)}";
+            await CreateMediaBucketAsync();
             masterConnectionString = postgres.GetConnectionString();
             adminConnectionString = new NpgsqlConnectionStringBuilder(masterConnectionString)
             {
@@ -106,12 +128,44 @@ namespace CafeHub.IntegrationTests
         async Task IAsyncLifetime.DisposeAsync()
         {
             await base.DisposeAsync();
+            await seaweedFs.DisposeAsync();
             await postgres.DisposeAsync();
             foreach (var setting in previousEnvironment)
             {
                 Environment.SetEnvironmentVariable(setting.Key, setting.Value);
             }
         }
+
+        private async Task CreateMediaBucketAsync()
+        {
+            var config = new AmazonS3Config
+            {
+                ServiceURL = s3Endpoint,
+                ForcePathStyle = true,
+                UseHttp = true,
+                AuthenticationRegion = "us-east-1",
+            };
+            using var client = new AmazonS3Client(
+                new BasicAWSCredentials(S3AccessKey, S3SecretKey), config);
+            await client.PutBucketAsync(new PutBucketRequest { BucketName = S3Bucket });
+        }
+
+        private static string BuildSeaweedS3Configuration() =>
+            JsonSerializer.Serialize(new
+            {
+                identities = new[]
+                {
+                    new
+                    {
+                        name = "cafehub-tests",
+                        credentials = new[]
+                        {
+                            new { accessKey = S3AccessKey, secretKey = S3SecretKey },
+                        },
+                        actions = new[] { "Admin", "Read", "List", "Tagging", "Write" },
+                    },
+                },
+            });
 
         private void SetEnvironmentOverride(string name, string? value)
         {
@@ -156,7 +210,7 @@ namespace CafeHub.IntegrationTests
                 .ExecuteDeleteAsync();
         }
 
-        private static async Task<TenantDbContext> CreateTenantDbContextAsync(IServiceProvider services, string slug)
+        public static async Task<TenantDbContext> CreateTenantDbContextAsync(IServiceProvider services, string slug)
         {
             var resolved = await services.GetRequiredService<ITenantResolver>()
                 .ResolveAsync(slug, CancellationToken.None);
@@ -218,6 +272,17 @@ namespace CafeHub.IntegrationTests
                 ["WebPush:Vapid:Subject"] = TestVapidSubject,
                 ["WebPush:Vapid:PublicKey"] = TestVapidPublicKey,
                 ["WebPush:Vapid:PrivateKey"] = TestVapidPrivateKey,
+                ["Media:Provider"] = "S3",
+                ["Media:MaxBytes"] = MediaMaxBytes.ToString(CultureInfo.InvariantCulture),
+                ["Media:UploadUrlLifetimeSeconds"] = "300",
+                ["Media:CleanupIntervalSeconds"] = "3600",
+                ["Media:Local:SigningKey"] = "integration-tests-only-local-signing-key-0123456789",
+                ["Media:S3:Endpoint"] = s3Endpoint,
+                ["Media:S3:Bucket"] = S3Bucket,
+                ["Media:S3:Region"] = "us-east-1",
+                ["Media:S3:AccessKey"] = S3AccessKey,
+                ["Media:S3:SecretKey"] = S3SecretKey,
+                ["Media:S3:ForcePathStyle"] = "true",
             };
         }
 

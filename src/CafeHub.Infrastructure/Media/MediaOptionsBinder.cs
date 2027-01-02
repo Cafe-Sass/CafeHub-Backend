@@ -3,10 +3,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace CafeHub.Infrastructure.Media
 {
-    /// <summary>
-    /// Binds the media settings and fails closed: a missing, relative, or web-served root path aborts
-    /// startup instead of writing uploads inside the application or a served folder.
-    /// </summary>
     public static class MediaOptionsBinder
     {
         public static MediaOptions Bind(IConfiguration? configuration, string contentRootPath)
@@ -15,23 +11,43 @@ namespace CafeHub.Infrastructure.Media
             var options = new MediaOptions
             {
                 RootPath = section?[MediaConfigurationKeys.RootPathKey] ?? string.Empty,
+                Local = new MediaLocalOptions
+                {
+                    SigningKey = section?.GetSection(MediaConfigurationKeys.LocalSectionName)?[MediaConfigurationKeys.LocalSigningKeyKey] ?? string.Empty,
+                },
+                S3 = new MediaS3Options
+                {
+                    Endpoint = section?.GetSection(MediaConfigurationKeys.S3SectionName)?[MediaConfigurationKeys.S3EndpointKey] ?? string.Empty,
+                    Bucket = section?.GetSection(MediaConfigurationKeys.S3SectionName)?[MediaConfigurationKeys.S3BucketKey] ?? string.Empty,
+                    Region = section?.GetSection(MediaConfigurationKeys.S3SectionName)?[MediaConfigurationKeys.S3RegionKey] ?? string.Empty,
+                    AccessKey = section?.GetSection(MediaConfigurationKeys.S3SectionName)?[MediaConfigurationKeys.S3AccessKeyKey] ?? string.Empty,
+                    SecretKey = section?.GetSection(MediaConfigurationKeys.S3SectionName)?[MediaConfigurationKeys.S3SecretKeyKey] ?? string.Empty,
+                },
             };
 
             var problems = new List<string>();
-            var maxBytes = section?[MediaConfigurationKeys.MaxBytesKey];
-            if (!string.IsNullOrWhiteSpace(maxBytes))
+            var provider = section?[MediaConfigurationKeys.ProviderKey];
+            if (!string.IsNullOrWhiteSpace(provider))
             {
-                if (int.TryParse(maxBytes, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMaxBytes))
+                if (Enum.TryParse<MediaProvider>(provider, ignoreCase: true, out var parsedProvider))
                 {
-                    options.MaxBytes = parsedMaxBytes;
+                    options.Provider = parsedProvider;
                 }
                 else
                 {
-                    problems.Add($"{MediaConfigurationKeys.MaxBytesPath} is not a valid 32-bit integer.");
+                    problems.Add($"{MediaConfigurationKeys.ProviderPath} must be Local or S3.");
                 }
             }
 
-            problems.AddRange(options.Validate(contentRootPath));
+            ReadInt32(section, MediaConfigurationKeys.MaxBytesKey, MediaConfigurationKeys.MaxBytesPath, problems, value => options.MaxBytes = value);
+            ReadInt32(section, MediaConfigurationKeys.UploadUrlLifetimeSecondsKey, MediaConfigurationKeys.UploadUrlLifetimeSecondsPath, problems, value => options.UploadUrlLifetimeSeconds = value);
+            ReadInt32(section, MediaConfigurationKeys.CleanupIntervalSecondsKey, MediaConfigurationKeys.CleanupIntervalSecondsPath, problems, value => options.CleanupIntervalSeconds = value);
+            ReadBoolean(section?.GetSection(MediaConfigurationKeys.S3SectionName), MediaConfigurationKeys.S3ForcePathStyleKey, MediaConfigurationKeys.S3ForcePathStylePath, problems, value => options.S3.ForcePathStyle = value);
+
+            if (Enum.IsDefined(options.Provider))
+            {
+                problems.AddRange(options.Validate(contentRootPath));
+            }
 
             if (problems.Count > 0)
             {
@@ -39,6 +55,52 @@ namespace CafeHub.Infrastructure.Media
             }
 
             return options;
+        }
+
+        private static void ReadInt32(
+            IConfigurationSection? section,
+            string key,
+            string path,
+            List<string> problems,
+            Action<int> assign)
+        {
+            var raw = section?[key];
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                assign(value);
+            }
+            else
+            {
+                problems.Add($"{path} is not a valid 32-bit integer.");
+            }
+        }
+
+        private static void ReadBoolean(
+            IConfigurationSection? section,
+            string key,
+            string path,
+            List<string> problems,
+            Action<bool> assign)
+        {
+            var raw = section?[key];
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            if (bool.TryParse(raw, out var value))
+            {
+                assign(value);
+            }
+            else
+            {
+                problems.Add($"{path} must be true or false.");
+            }
         }
     }
 }

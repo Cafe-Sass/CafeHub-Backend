@@ -249,6 +249,10 @@ namespace CafeHub.UnitTests
                 [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.RemoveItem))] = TenantPermissions.CafeMenuImport,
                 [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Discard))] = TenantPermissions.CafeMenuImport,
                 [(typeof(TenantMenuImportsController), nameof(TenantMenuImportsController.Apply))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantCafeLogoUploadsController), nameof(TenantCafeLogoUploadsController.Initiate))] = TenantPermissions.CafeProfileManage,
+                [(typeof(TenantCafeLogoUploadsController), nameof(TenantCafeLogoUploadsController.Confirm))] = TenantPermissions.CafeProfileManage,
+                [(typeof(TenantMenuImportUploadsController), nameof(TenantMenuImportUploadsController.Initiate))] = TenantPermissions.CafeMenuImport,
+                [(typeof(TenantMenuImportUploadsController), nameof(TenantMenuImportUploadsController.Confirm))] = TenantPermissions.CafeMenuImport,
                 [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.List))] = TenantPermissions.CafePromotionsManage,
                 [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Get))] = TenantPermissions.CafePromotionsManage,
                 [(typeof(TenantPromoBannersController), nameof(TenantPromoBannersController.Create))] = TenantPermissions.CafePromotionsManage,
@@ -398,6 +402,13 @@ namespace CafeHub.UnitTests
                         Assert.Equal(nameof(TenantGuestMediaController.Get), action.MethodInfo.Name);
                         Assert.Equal(
                             "t/{slug}/api/v1/guest/media/{**key}",
+                            action.AttributeRouteInfo?.Template);
+                    }
+                    else if (action.ControllerTypeInfo.AsType() == typeof(TenantSignedMediaUploadsController))
+                    {
+                        Assert.Equal(nameof(TenantSignedMediaUploadsController.Put), action.MethodInfo.Name);
+                        Assert.Equal(
+                            "t/{slug}/api/v1/media/uploads/{uploadId:guid}/content",
                             action.AttributeRouteInfo?.Template);
                     }
                     else if (action.ControllerTypeInfo.AsType() == typeof(TenantGuestOrdersController))

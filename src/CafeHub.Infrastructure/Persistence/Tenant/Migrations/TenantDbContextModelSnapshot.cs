@@ -1543,6 +1543,104 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MediaUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<string>("ConfirmedSha256")
+                        .HasColumnType("text")
+                        .HasColumnName("confirmed_sha256");
+
+                    b.Property<long?>("ConfirmedSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("confirmed_size_bytes");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("FinalMediaKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("final_media_key");
+
+                    b.Property<long>("MaxBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_bytes");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TemporaryMediaKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("temporary_media_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_media_uploads");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_media_uploads_created_by_user_id");
+
+                    b.HasIndex("FinalMediaKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_media_uploads_final_media_key");
+
+                    b.HasIndex("TemporaryMediaKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_media_uploads_temporary_media_key");
+
+                    b.HasIndex("Status", "ExpiresAt")
+                        .HasDatabaseName("ix_media_uploads_status_expires_at");
+
+                    b.ToTable("media_uploads", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_media_uploads_confirmation_fields", "(status = 'Confirmed' AND confirmed_at IS NOT NULL AND confirmed_size_bytes IS NOT NULL AND confirmed_size_bytes > 0 AND confirmed_sha256 ~ '^[0-9a-f]{64}$') OR (status <> 'Confirmed' AND confirmed_at IS NULL AND confirmed_size_bytes IS NULL AND confirmed_sha256 IS NULL)");
+
+                            t.HasCheckConstraint("ck_media_uploads_content_type_length", "char_length(content_type) BETWEEN 1 AND 128");
+
+                            t.HasCheckConstraint("ck_media_uploads_distinct_keys", "temporary_media_key <> final_media_key");
+
+                            t.HasCheckConstraint("ck_media_uploads_expiry_after_creation", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_media_uploads_final_media_key_length", "char_length(final_media_key) BETWEEN 1 AND 512");
+
+                            t.HasCheckConstraint("ck_media_uploads_max_bytes_positive", "max_bytes > 0");
+
+                            t.HasCheckConstraint("ck_media_uploads_purpose_length", "char_length(purpose) BETWEEN 1 AND 64");
+
+                            t.HasCheckConstraint("ck_media_uploads_status", "status IN ('Pending', 'Confirmed', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_media_uploads_temporary_media_key_length", "char_length(temporary_media_key) BETWEEN 1 AND 512");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Tenants.MenuCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5026,6 +5124,16 @@ namespace CafeHub.Infrastructure.Persistence.Tenant.Migrations
                         .HasForeignKey("UpdatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_inventory_items_updated_by");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Tenants.MediaUpload", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Tenants.TenantUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_media_uploads_created_by_user_id");
                 });
 
             modelBuilder.Entity("CafeHub.Domain.Tenants.MenuCategory", b =>

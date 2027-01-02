@@ -6,12 +6,12 @@ The current MonsterASP deployment is our shared pre-launch/demo environment. It 
 
 ## Inventory summary
 
-- **86 configuration settings** were identified from code (85 ASP.NET Core configuration keys plus `ASPNETCORE_ENVIRONMENT`).
-- **9 are always required** for the current deployment to start and authenticate.
-- **17 are conditional**, needed only when a specific feature is enabled (provisioning, workers, payments, forwarded headers, the development seed).
-- **57 are optional** and already have safe defaults in code.
-- **3 of the 86 must not be configured** on MonsterASP (`Media:RootPath`, `ConnectionStrings:TenantDesignTime`, `TenantConnections:<secretReference>`).
-- **7 secrets** must be supplied manually; none is stored in the repository.
+- **96 configuration settings** were identified from code (95 ASP.NET Core configuration keys plus `ASPNETCORE_ENVIRONMENT`).
+- **10 are always required** for the current deployment to start and authenticate (including `Media:Local:SigningKey` while the default provider is `Local`).
+- **21 are conditional**, needed only when a specific feature is enabled (provisioning, workers, payments, forwarded headers, the development seed, or object storage via `Media:Provider=S3`).
+- **62 are optional** and already have safe defaults in code.
+- **3 of the 96 must not be configured** on MonsterASP (`Media:RootPath`, `ConnectionStrings:TenantDesignTime`, `TenantConnections:<secretReference>`).
+- **10 secrets** must be supplied manually; none is stored in the repository.
 
 Counts are for the unique keys in sections 1-9; section 10 repeats the prohibitions instead of adding new keys.
 
@@ -75,10 +75,22 @@ Tenant connection strings are assembled at runtime from the tenant registry row 
 
 | Configuration Key | Environment Variable | Required? | Default | Purpose | Failure Impact | MonsterASP Value | Secret? |
 |---|---|---|---|---|---|---|---|
-| `Media:RootPath` | `Media__RootPath` | Do not set | Computed | Upload directory. `Program.cs` overwrites this key at startup with `Path.GetFullPath("{ContentRoot}/../private/media")`. | The configured value is ignored. Startup validation runs against the computed path: it must be absolute, outside the content root, and not inside `wwwroot`. | **Do not configure.** Confirm the computed sibling `private/media` directory is writable by the app pool. | No |
+| `Media:RootPath` | `Media__RootPath` | Do not set | Computed | Upload directory. `Program.cs` overwrites this key at startup with `Path.GetFullPath("{ContentRoot}/../private/media")`. | The configured value is ignored. Startup validation for the Local provider runs against the computed path: it must be absolute, outside the content root, and not inside `wwwroot`. | **Do not configure.** Confirm the computed sibling `private/media` directory is writable by the app pool. | No |
+| `Media:Provider` | `Media__Provider` | Optional | `Local` | Media provider: `Local` disk or `S3` S3-compatible object storage. Any other value stops startup. | Startup fails on an unknown provider. S3 settings are validated only when this is `S3`. | Default `Local` unless an object store is configured | No |
 | `Media:MaxBytes` | `Media__MaxBytes` | Optional | `5242880` (5 MiB) | Maximum accepted upload size (1024–20971520). | Startup fails when the value is outside the range. | Default, unless payment proofs/branding need larger files | No |
+| `Media:UploadUrlLifetimeSeconds` | `Media__UploadUrlLifetimeSeconds` | Optional | `300` | Pre-signed upload URL lifetime in seconds (30–900). | Startup fails when the value is outside the range. | Default | No |
+| `Media:CleanupIntervalSeconds` | `Media__CleanupIntervalSeconds` | Optional | `60` | Temporary upload cleanup sweep interval in seconds (1–3600). | Startup fails when the value is outside the range. | Default | No |
+| `Media:Local:SigningKey` | `Media__Local__SigningKey` | Required while `Media:Provider=Local` | None | Secret HMAC-SHA256 key (at least 32 characters) used to sign Local upload URLs. | Startup fails when missing or shorter than 32 characters; the value is never echoed or logged. | Generate and store as a secret, or switch to `S3` | Yes |
+| `Media:S3:Endpoint` | `Media__S3__Endpoint` | Optional for AWS; required for S3-compatible stores | None (AWS endpoint) | Absolute `http` or `https` endpoint for S3-compatible storage (for example SeaweedFS). | Startup fails when set and not an absolute HTTP(S) URL. | Leave empty for AWS S3, or set the object-store endpoint | No |
+| `Media:S3:Bucket` | `Media__S3__Bucket` | Required when `Media:Provider=S3` | None | Private bucket name. | Startup fails when empty under `S3`. | Private media bucket | No |
+| `Media:S3:Region` | `Media__S3__Region` | Required when `Media:Provider=S3` | None | Signing region. | Startup fails when empty under `S3`. | Bucket region (for example `us-east-1`) | No |
+| `Media:S3:AccessKey` | `Media__S3__AccessKey` | Required when `Media:Provider=S3` | None | Object-store access key id. | Startup fails when empty under `S3`. | Store as a secret | Yes |
+| `Media:S3:SecretKey` | `Media__S3__SecretKey` | Required when `Media:Provider=S3` | None | Object-store secret access key. | Startup fails when empty under `S3`. | Store as a secret | Yes |
+| `Media:S3:ForcePathStyle` | `Media__S3__ForcePathStyle` | Optional | `false` | Use path-style bucket URLs; set `true` for SeaweedFS, MinIO, and most S3-compatible servers. | Startup fails when not a boolean. | `false` for AWS S3; `true` for S3-compatible stores | No |
 
-Filesystem requirements: the application writes under the computed `private/media` sibling of the content root, creating subdirectories on demand. The app pool identity needs create/write/delete permission on that tree. It must also be included in backups. Shared-hosting disk quotas apply.
+Local filesystem requirements (when `Media:Provider=Local`): the application writes under the computed `private/media` sibling of the content root, creating subdirectories on demand. The app pool identity needs create/write/delete permission on that tree. It must also be included in backups. Shared-hosting disk quotas apply.
+
+S3 requirements (when `Media:Provider=S3`): keep the bucket private (Block Public Access on, no public ACLs). Guest media remains API-streamed through tenant-scoped logo/banner checks. Browser pre-signed PUTs need bucket CORS allowing only the deployed frontend origin(s), `PUT`, and `Content-Type`; the JSON policy and AWS CLI command are in `docs/media-storage.md`. The background cleanup worker removes expired and re-uploaded temporary objects; confirm copies temporary objects to new final keys, validates size/magic bytes/SHA-256, and deletes the temporary object. Full env-var reference: `docs/media-storage.md`.
 
 ## 6. Required for background workers and provisioning
 
@@ -206,9 +218,11 @@ The seed never runs automatically at startup. It runs only through `POST /api/v1
    - whether environment variables are supported and where they are entered
    - whether the site is behind a proxy and which proxy IPs/CIDRs to trust for `Transport__ForwardedHeaders__*`
    - the runtime version (.NET 10) and whether the app runs in-process or out-of-process
-   - which directory is the content root after publish, and that its sibling `private/media` is writable
+   - which directory is the content root after publish, and that its sibling `private/media` is writable (Local provider)
+   - whether to use `Local` or S3, and if S3, the private bucket name, region, endpoint, and credentials (plus bucket CORS from `docs/media-storage.md`)
 4. Set the remaining required values:
    - `Jwt__Issuer`, `Jwt__Audience`, `Jwt__SigningKey`, `Jwt__Tenant__Audience`
+   - `Media__Local__SigningKey` while `Media__Provider=Local` (secret, at least 32 characters)
    - `PlatformSeed__SuperAdminEmail`, `PlatformSeed__SuperAdminPassword` (only if the Master database is fresh)
    - `Cors__AllowedOrigins__0=https://cafehub-eight.vercel.app` (the deployed frontend origin)
    - `Payments__Mock__AllowOutsideDevelopment=true` for this demo environment

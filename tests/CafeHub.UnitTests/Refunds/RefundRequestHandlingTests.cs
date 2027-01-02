@@ -532,6 +532,15 @@ namespace CafeHub.UnitTests.Refunds
             public Task<bool> DeleteAsync(
                 CafeHub.Application.Media.MediaKey key,
                 CancellationToken cancellationToken) => throw new NotSupportedException();
+
+            public Task<Result<CafeHub.Application.Media.Contracts.MediaUploadUrl>> CreateUploadUrlAsync(
+                CafeHub.Application.Media.Contracts.MediaUploadUrlRequest request,
+                CancellationToken cancellationToken) => throw new NotSupportedException();
+
+            public Task<Result> CopyAsync(
+                CafeHub.Application.Media.MediaKey sourceKey,
+                CafeHub.Application.Media.MediaKey destinationKey,
+                CancellationToken cancellationToken) => throw new NotSupportedException();
         }
 
         private sealed class FakeRefundRequestStore : IRefundRequestStore

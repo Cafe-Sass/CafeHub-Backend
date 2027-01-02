@@ -10,6 +10,7 @@ namespace CafeHub.UnitTests.Security
         [InlineData("POST", "/t/cafe-one/api/v1/guest/bills/BILL-REF/payment-proofs")]
         [InlineData("POST", "/t/cafe-one/api/v1/guest/bills/BILL-REF/refund-requests")]
         [InlineData("POST", "/t/cafe-one/api/v1/menu/imports")]
+        [InlineData("PUT", "/t/cafe-one/api/v1/media/uploads/0199f3b0-0000-7000-8000-000000000001/content")]
         [InlineData("post", "/T/CAFE-ONE/API/V1/MENU/IMPORTS/")]
         public void UsesUploadBodyLimit_ForUploadEndpoints_ReturnsTrue(string method, string path)
         {
