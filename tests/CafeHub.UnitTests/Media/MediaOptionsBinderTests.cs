@@ -7,8 +7,13 @@ namespace CafeHub.UnitTests.Media
     {
         private static IConfiguration CreateConfiguration(Dictionary<string, string?> settings)
         {
+            var merged = new Dictionary<string, string?>(settings);
+            merged.TryAdd(
+                MediaConfigurationKeys.LocalSigningKeyPath,
+                "0123456789abcdef0123456789abcdef");
+
             return new ConfigurationBuilder()
-                .AddInMemoryCollection(settings)
+                .AddInMemoryCollection(merged)
                 .Build();
         }
 
@@ -157,6 +162,91 @@ namespace CafeHub.UnitTests.Media
                 CreateRoot("app"));
 
             Assert.Contains(exception.Problems, problem => problem.Contains("not a valid 32-bit integer", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Bind_WithoutALocalSigningKey_Fails()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [MediaConfigurationKeys.RootPathPath] = CreateRoot("media"),
+                })
+                .Build();
+
+            var exception = Assert.Throws<InvalidMediaConfigurationException>(
+                () => MediaOptionsBinder.Bind(configuration, CreateRoot("app")));
+
+            Assert.Contains(
+                exception.Problems,
+                problem => problem.Contains("Media:Local:SigningKey", StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData("29")]
+        [InlineData("901")]
+        public void Bind_WithAnOutOfRangeUploadLifetime_Fails(string lifetime)
+        {
+            var exception = BindInvalid(
+                new Dictionary<string, string?>
+                {
+                    [MediaConfigurationKeys.RootPathPath] = CreateRoot("media"),
+                    [MediaConfigurationKeys.UploadUrlLifetimeSecondsPath] = lifetime,
+                },
+                CreateRoot("app"));
+
+            Assert.Contains(
+                exception.Problems,
+                problem => problem.Contains("Media:UploadUrlLifetimeSeconds must be between", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Bind_WithAValidS3Configuration_DoesNotRequireALocalRootOrSigningKey()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [MediaConfigurationKeys.ProviderPath] = "S3",
+                    [MediaConfigurationKeys.S3EndpointPath] = "http://localhost:8333",
+                    [MediaConfigurationKeys.S3BucketPath] = "cafehub-media",
+                    [MediaConfigurationKeys.S3RegionPath] = "us-east-1",
+                    [MediaConfigurationKeys.S3AccessKeyPath] = "access",
+                    [MediaConfigurationKeys.S3SecretKeyPath] = "secret",
+                    [MediaConfigurationKeys.S3ForcePathStylePath] = "true",
+                })
+                .Build();
+
+            var options = MediaOptionsBinder.Bind(configuration, CreateRoot("app"));
+
+            Assert.Equal(MediaProvider.S3, options.Provider);
+            Assert.Equal("http://localhost:8333", options.S3.Endpoint);
+            Assert.Equal("cafehub-media", options.S3.Bucket);
+            Assert.True(options.S3.ForcePathStyle);
+            Assert.Equal(300, options.UploadUrlLifetimeSeconds);
+            Assert.Equal(60, options.CleanupIntervalSeconds);
+        }
+
+        [Fact]
+        public void Bind_WithS3MissingRequiredValues_FailsWithEveryProblem()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [MediaConfigurationKeys.ProviderPath] = "S3",
+                    [MediaConfigurationKeys.S3EndpointPath] = "ftp://localhost:8333",
+                    [MediaConfigurationKeys.S3ForcePathStylePath] = "sometimes",
+                })
+                .Build();
+
+            var exception = Assert.Throws<InvalidMediaConfigurationException>(
+                () => MediaOptionsBinder.Bind(configuration, CreateRoot("app")));
+
+            Assert.Contains(exception.Problems, problem => problem.Contains("Media:S3:Bucket", StringComparison.Ordinal));
+            Assert.Contains(exception.Problems, problem => problem.Contains("Media:S3:Region", StringComparison.Ordinal));
+            Assert.Contains(exception.Problems, problem => problem.Contains("Media:S3:AccessKey", StringComparison.Ordinal));
+            Assert.Contains(exception.Problems, problem => problem.Contains("Media:S3:SecretKey", StringComparison.Ordinal));
+            Assert.Contains(exception.Problems, problem => problem.Contains("absolute HTTP or HTTPS URL", StringComparison.Ordinal));
+            Assert.Contains(exception.Problems, problem => problem.Contains("must be true or false", StringComparison.Ordinal));
         }
     }
 }

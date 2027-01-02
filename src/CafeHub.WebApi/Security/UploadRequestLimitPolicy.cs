@@ -11,6 +11,7 @@ namespace CafeHub.WebApi.Security
             ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/payment-proofs/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
             ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/refund-requests/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
             ("POST", new Regex(@"^/t/[^/]+/api/v1/menu/imports/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+            ("PUT", new Regex(@"^/t/[^/]+/api/v1/media/uploads/[^/]+/content/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
         ];
 
         public static bool UsesUploadBodyLimit(string? method, string? path)

@@ -26,5 +26,13 @@ namespace CafeHub.UnitTests.Menu.Infrastructure
 
         public Task<bool> DeleteAsync(MediaKey key, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<Result<MediaUploadUrl>> CreateUploadUrlAsync(
+            MediaUploadUrlRequest request, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<Result> CopyAsync(
+            MediaKey sourceKey, MediaKey destinationKey, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

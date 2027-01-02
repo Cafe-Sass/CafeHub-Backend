@@ -51,6 +51,7 @@ namespace CafeHub.UnitTests
             "TenantPrintConnector.Claim",
             "TenantPrintConnector.Failed",
             "TenantPrintConnector.Succeeded",
+            "TenantSignedMediaUploads.Put",
         ];
 
         [Fact]

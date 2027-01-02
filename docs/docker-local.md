@@ -261,7 +261,9 @@ Test and demo accounts are not environment settings. They live in the restored M
 
 ## Media volume
 
-`Program.cs` computes the media root as `<content root>/../private/media` (inside the container, `/private/media`) and overwrites `Media:RootPath`, so `Media__RootPath` is intentionally not set in `.env.example`. The `api` service mounts the named `media_data` volume there. The image base was verified as Ubuntu 24.04.5 LTS (`mcr.microsoft.com/dotnet/aspnet:10.0`, not Debian), with full globalization (`libicu74`) and timezone UTC.
+`Program.cs` computes the media root as `<content root>/../private/media` (inside the container, `/private/media`) and overwrites `Media:RootPath`, so `Media__RootPath` is intentionally not set in `.env.example`. The `api` service mounts the named `media_data` volume there for the default `Local` provider. The image base was verified as Ubuntu 24.04.5 LTS (`mcr.microsoft.com/dotnet/aspnet:10.0`, not Debian), with full globalization (`libicu74`) and timezone UTC.
+
+Local upload URLs require `Media__Local__SigningKey` (secret, at least 32 characters); generate a local-only value with `openssl rand -base64 32` or the PowerShell random-bytes snippet above and place it in `.env`. To use an S3-compatible provider instead, set `Media__Provider=S3` and the `Media__S3__*` variables documented in `docs/media-storage.md`; the local media volume is then unused.
 
 Copy files in or out through the running `api` container (back up and inspect; media files use opaque storage keys):
 

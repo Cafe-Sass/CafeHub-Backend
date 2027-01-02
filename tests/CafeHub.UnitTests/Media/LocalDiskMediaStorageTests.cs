@@ -25,9 +25,20 @@ namespace CafeHub.UnitTests.Media
 
         private LocalDiskMediaStorage CreateStorage(int maxBytes = MediaOptions.DefaultMaxBytes)
         {
-            var options = new MediaOptions { RootPath = rootPath, MaxBytes = maxBytes };
+            var options = new MediaOptions
+            {
+                RootPath = rootPath,
+                MaxBytes = maxBytes,
+                Local = new MediaLocalOptions
+                {
+                    SigningKey = "0123456789abcdef0123456789abcdef",
+                },
+            };
 
-            return new LocalDiskMediaStorage(options, NullLogger<LocalDiskMediaStorage>.Instance);
+            return new LocalDiskMediaStorage(
+                options,
+                NullLogger<LocalDiskMediaStorage>.Instance,
+                new HmacLocalMediaUploadSignature(options));
         }
 
         private static MemoryStream Content(string value)
@@ -162,6 +173,66 @@ namespace CafeHub.UnitTests.Media
             Assert.True(result.IsFailure);
             Assert.Equal(MediaErrors.StorageFailedCode, result.Error!.Code);
             Assert.Empty(StoredFiles());
+        }
+
+        [Fact]
+        public async Task CopyAsync_CopiesServerSideWithoutOverwritingTheDestination()
+        {
+            var storage = CreateStorage();
+            var source = MediaKey.Create(MediaScope.Platform);
+            var destination = MediaKey.Create(MediaScope.Platform);
+            await storage.SaveAsync(source, Content("first"), CancellationToken.None);
+
+            var copied = await storage.CopyAsync(source, destination, CancellationToken.None);
+
+            Assert.True(copied.IsSuccess);
+            Assert.Equal(
+                await File.ReadAllBytesAsync(Path.Combine(rootPath, "platform", source.Id)),
+                await File.ReadAllBytesAsync(Path.Combine(rootPath, "platform", destination.Id)));
+
+            var overwrite = await storage.CopyAsync(source, destination, CancellationToken.None);
+
+            Assert.Equal(MediaErrors.KeyExists(), overwrite.Error);
+            await using var stream = await storage.OpenAsync(destination, CancellationToken.None);
+            using var reader = new StreamReader(stream!);
+            Assert.Equal("first", await reader.ReadToEndAsync());
+        }
+
+        [Fact]
+        public async Task CopyAsync_WithAMissingSource_IsNotReady()
+        {
+            var storage = CreateStorage();
+
+            var result = await storage.CopyAsync(
+                MediaKey.Create(MediaScope.Platform),
+                MediaKey.Create(MediaScope.Platform),
+                CancellationToken.None);
+
+            Assert.Equal(MediaErrors.UploadNotReady(), result.Error);
+            Assert.Empty(StoredFiles());
+        }
+
+        [Fact]
+        public async Task CreateUploadUrlAsync_ReturnsASignedTenantPathWithTheRequiredHeader()
+        {
+            var storage = CreateStorage();
+            var tenantId = Guid.NewGuid();
+            var key = MediaKey.Create(MediaScope.ForTenant(tenantId));
+            var uploadId = Guid.NewGuid();
+            var expiresAt = new DateTimeOffset(2027, 1, 2, 10, 5, 0, TimeSpan.Zero);
+
+            var result = await storage.CreateUploadUrlAsync(
+                new CafeHub.Application.Media.Contracts.MediaUploadUrlRequest(
+                    key, uploadId, tenantId, "cafe-one", "PUT", "image/png", 1024, expiresAt),
+                CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.StartsWith(
+                $"/t/cafe-one/api/v1/media/uploads/{uploadId:D}/content?expires={expiresAt.ToUnixTimeSeconds()}&signature=",
+                result.Value.Url,
+                StringComparison.Ordinal);
+            Assert.Equal("PUT", result.Value.Method);
+            Assert.Equal("image/png", result.Value.Headers["Content-Type"]);
         }
 
         private sealed class FailingStream : Stream

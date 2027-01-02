@@ -14,5 +14,14 @@ namespace CafeHub.Application.Media.Contracts
         Task<bool> ExistsAsync(MediaKey key, CancellationToken cancellationToken);
 
         Task<bool> DeleteAsync(MediaKey key, CancellationToken cancellationToken);
+
+        Task<Result<MediaUploadUrl>> CreateUploadUrlAsync(
+            MediaUploadUrlRequest request,
+            CancellationToken cancellationToken);
+
+        Task<Result> CopyAsync(
+            MediaKey sourceKey,
+            MediaKey destinationKey,
+            CancellationToken cancellationToken);
     }
 }

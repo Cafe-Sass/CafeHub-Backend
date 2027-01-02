@@ -68,9 +68,47 @@ namespace CafeHub.UnitTests.Media
             return Task.FromResult(files.Remove(key.Value));
         }
 
+        public Task<Result<MediaUploadUrl>> CreateUploadUrlAsync(
+            MediaUploadUrlRequest request, CancellationToken cancellationToken)
+        {
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Content-Type"] = request.ContentType,
+            };
+            var url = new MediaUploadUrl(
+                $"/uploads/{request.UploadId:D}?expires={request.ExpiresAt.ToUnixTimeSeconds()}",
+                request.Method,
+                headers);
+            return Task.FromResult(Result.Success(url));
+        }
+
+        public Task<Result> CopyAsync(
+            MediaKey sourceKey, MediaKey destinationKey, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!files.TryGetValue(sourceKey.Value, out var source))
+            {
+                return Task.FromResult(Result.Failure(MediaErrors.UploadNotReady()));
+            }
+
+            if (files.ContainsKey(destinationKey.Value))
+            {
+                return Task.FromResult(Result.Failure(MediaErrors.KeyExists()));
+            }
+
+            files[destinationKey.Value] = source.ToArray();
+            return Task.FromResult(Result.Success());
+        }
+
         public byte[] ContentOf(MediaKey key)
         {
             return files[key.Value];
+        }
+
+        public void Put(MediaKey key, byte[] content)
+        {
+            files[key.Value] = content.ToArray();
         }
     }
 }

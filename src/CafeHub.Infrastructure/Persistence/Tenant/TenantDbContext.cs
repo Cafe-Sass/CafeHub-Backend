@@ -83,6 +83,8 @@ namespace CafeHub.Infrastructure.Persistence.Tenant
 
         public DbSet<AiInsightRun> AiInsightRuns => Set<AiInsightRun>();
 
+        public DbSet<MediaUpload> MediaUploads => Set<MediaUpload>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
