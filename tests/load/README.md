@@ -216,3 +216,70 @@ the guest paths, set the latency floor. Record the seeded volumes, database
 size, `TenantDatabases:MaxPoolSize`, and the slowest statements from
 `pg_stat_statements` (reset it in the tenant database before the run) with
 every result.
+
+## Soak profile
+
+`PROFILE=soak` holds a steady moderate load for a long window to surface
+memory leaks and gradual degradation: `SOAK_RAMP` (default `2m`) up to
+`SOAK_VUS` (default 45), `SOAK_HOLD` (default `60m`) steady, then 1m down.
+Pick `SOAK_VUS` below the measured knee. For long runs pass the bill pool
+with `BILL_IDS_FILE` (a path to a comma/newline list) instead of `BILL_IDS`,
+because thousands of GUIDs exceed OS argument limits, and set
+`EXPECTED_VUS` to the peak VU count so each VU walks its own pool slice.
+Access tokens live at most 60 minutes; provide `LOGIN_EMAIL` and
+`LOGIN_PASSWORD` so the script refreshes on `401` the way a real client
+would, and record that auth rate limits can throttle a mass refresh.
+
+## Capacity report (local measurement series)
+
+All numbers below are from one local host (4 vCPU, 7.8 GiB RAM) running the
+API, PostgreSQL, and k6 together on loopback, think time 1s unless stated.
+They are a conservative floor for comparison, not a production claim.
+Production adds network latency, shared-hosting limits, and real tenant mix.
+
+| Stage | Load | Result | First saturated resource |
+| --- | --- | --- | --- |
+| Baseline (small seed) | 10 VUs per scenario | p95 18-59ms, 0% errors | none |
+| Ramp/stress (small seed) | mixed, steps to 500 VUs | knee 100-200 VUs (~100 req/s healthy), collapse at 200 | per-tenant connection pool (size 10) |
+| After connection-hold fix | mixed 200-300 VUs | 105-160 req/s, 0% errors at pool 10 and 30 | measurement host queueing |
+| Realistic one-year seed | mixed steps to 400 VUs | ceiling ~65 req/s, knee 50-100 VUs, 0% errors to 400 | dashboard aggregates + order-number counter row |
+| Spike (one-year seed) | 20 to 300 VUs in 10s | p95 3.2s during jump, 0% errors | dashboard aggregates |
+| Soak (one-year seed) | 45 VUs, 60m hold | 140,762 iterations, 37.2 req/s avg, p95 499ms overall, 99.53% checks passed | see below |
+
+Soak detail (45 VUs mixed, dashboard range 30 days, pool 30): throughput
+held 34-43 req/s per 5-minute bucket with no downward trend; API RSS stayed
+in a 203-287 MB band (avg 227 MB, no growth trend, so no leak signal);
+API CPU averaged ~20% of one core after warm-up. Latency p95 per bucket
+rose from ~250ms early to ~1.0-1.5s mid-run and recovered to ~400ms late,
+tracking host memory pressure (available RAM fell to ~200-400 MB) rather
+than a monotonic degradation. 317 responses were `500` (0.22%): the local
+PostgreSQL `max_connections=50` was below the summed pool sizes
+(master 30 + tenant 30), so connection slots ran out under bursts. Size
+pools so their sum stays below the database limit. A further 358 `401`s at
+the end were the 60-minute token expiry; refresh logins were throttled by
+the auth rate limit (331 `429`s), which is a client-refresh artifact to
+plan around, not a capacity ceiling.
+
+Per-scenario soak p95: guest menu 118ms, order submit 505ms, bill close
+239ms, dashboard (30-day range) 7,990ms. Against the proposed TBD-17
+targets (menu 500ms, order 800ms, bill 800ms, dashboard 1000ms, errors
+<1%): menu, order, and bill meet them at this load; dashboard does not on
+year-scale data, and total error rate (0.46% failed checks) stays under 1%.
+TBD-17 remains unapproved; these are measurements against a proposal.
+
+Translating to concurrent users: at 1s think time, 45 VUs is ~37 req/s
+sustained for an hour on one tenant with year-scale data. With a realistic
+10s think time the same request rate is roughly 370 concurrent browsing
+users per tenant, and the measured ~65 req/s ceiling is roughly 650. These
+are single-tenant numbers; multi-tenant capacity shares API CPU, the master
+database, and the PostgreSQL connection budget across tenants and needs its
+own measurement.
+
+Production sizing guidance from this floor: start with at least 2-4 vCPU
+and 4-8 GiB RAM for the API separate from the database host, keep
+`TenantDatabases:MaxPoolSize` near 30, and budget total connections as
+tenants x pool size plus master pool against PostgreSQL `max_connections`
+with headroom (or put PgBouncer in front before tenant count grows). The
+next code-level wins, in order, are aggregating the dashboard queries and
+reducing order-number counter contention; both move the ceiling more than
+larger hardware at this scale.
