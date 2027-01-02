@@ -9,6 +9,10 @@ import { baseUrl, env, record, tenantSlug, uniqueId } from './lib.js';
 //   stress continue past the knee until errors or sharp degradation
 //   spike  sudden jump, hold, drop (peak-hour burst)
 //   soak   steady moderate load for a long hold (leak / degradation check)
+//   max    steps past the known ceiling until sustained errors appear or
+//          throughput collapses (the breaking point); stop reading further
+//          steps once errors exceed ~1% for a full hold or req/s falls
+//          sharply while VUs rise, and report that step as collapse
 // Bill close consumes one seeded open bill per hit; when the BILL_IDS pool is
 // exhausted those iterations fall back to guest menu so the mix stays honest
 // about total load instead of failing on already-closed bills.
@@ -46,9 +50,11 @@ function stages() {
       { duration: '15s', target: 0 },
     ];
   }
-  const steps = (PROFILE === 'stress'
-    ? env('STEPS', '100,200,350,500,700,900')
-    : env('STEPS', '10,50,100,200,350,500')
+  const steps = (PROFILE === 'max'
+    ? env('STEPS', '400,600,800,1000,1200')
+    : PROFILE === 'stress'
+      ? env('STEPS', '100,200,350,500,700,900')
+      : env('STEPS', '10,50,100,200,350,500')
   )
     .split(',')
     .map((n) => Number(n.trim()));
