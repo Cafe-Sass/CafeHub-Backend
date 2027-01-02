@@ -1,58 +1,27 @@
 # Route and Versioning Conventions
 
-> **Status: Proposed, pending owner confirmation.** The owner confirms this document in the PR
-> conversation (Feature/250_SA_ApiVersioningAndRouteConventions). Until that confirmation nothing
-> below is active or agreed; this sub-task adds documentation only — no code, middleware,
-> attribute, or route changes of any kind.
-
-## Owner confirmation
-
-- Status: Proposed, pending owner confirmation until the owner confirms in the PR conversation.
-- On confirmation the status line above is updated in a follow-up commit and the same decision
-  text is mirrored in `architecture/architecture-decisions.md` and the TBD register in
-  `architecture/database-schema-decisions.md`.
+> **Status: Confirmed.** The owner approved the route and versioning design for
+> `Feature/SA_ApiVersioning` on 2027-01-02. This document records the agreed HTTP contract; no
+> existing URL or response body changed.
 
 ## Purpose
 
-This document proposes the single route and versioning shape for the CafeHub HTTP surface. The
-PRD leaves the final route naming open ("PRD section 10.4 API Behavior" requires a defined
-versioning strategy and tenant and branch resolution behavior before production sign-off, and
-explicitly does not lock the final endpoint route naming — verified against the local PRD on
-2026-10-23). Every specific convention below is therefore a proposal for the owner to confirm,
-with its rejected alternative stated alongside.
+This document records the single route and versioning shape for the CafeHub HTTP surface. The
+PRD requires a defined versioning strategy and tenant and branch resolution behavior before
+production sign-off (PRD section 10.4 "API Behavior") and explicitly does not lock the final
+endpoint route naming. Every rule below is the agreed convention for this repository.
 
-## Proposed route template
+## Route templates
 
 - Platform endpoints (tenant-independent): `/api/v1/{resource}`
 - Tenant-scoped endpoints (one cafe business): `/t/{slug}/api/v1/{resource}`
 
 The version segment `v1` is a path segment in both families. Platform routes carry it directly
 after `/api`; tenant-scoped routes carry the tenant prefix first, then the version, e.g.
-`/t/{slug}/api/v1/{resource}`.
-
-*Proposed, pending owner confirmation* — reason: the PRD requires a versioning strategy but
-does not lock route naming, and the MVP owning decision for the tenant path prefix is fixed
-(owner decision of 2026-10-19); the placement of `/api` and the exact spelling of `v1` above
-were chosen to keep versions visible in shared URLs. Rejected alternative: carrying the version
-outside the path (header or query string) — see "Rejected alternatives".
-
-## Examples (placeholder resource names only)
-
-The resource names below are placeholders for shape examples; they are illustrative only and
-approve no endpoint and no module surface (PRD section 10.4: example endpoint paths in
-engineering notes are not final route naming).
-
-| Family | Template | Example |
-|---|---|---|
-| Platform (tenant-independent) | `/api/v1/{resource}` | `/api/v1/plans` |
-| Platform (tenant-independent) | `/api/v1/{resource}/{id}` | `/api/v1/provisioning-requests/7f3b` |
-| Tenant-scoped (one cafe) | `/t/{slug}/api/v1/{resource}` | `/t/acme/api/v1/orders` |
-| Tenant-scoped (one cafe) | `/t/{slug}/api/v1/{resource}/{id}` | `/t/acme/api/v1/tables/2a9f` |
+`/t/{slug}/api/v1/{resource}`. Controllers declare these explicit route templates; there is no
+versioning package, header negotiation, or query-string negotiation.
 
 ## Version segment rules
-
-*Proposed, pending owner confirmation* — reason: the AC requires documenting when a new major
-version is created; the concrete rule is a convention choice.
 
 - The version is exactly one path segment in the form `v{major}` (`v1` today).
 - A new major version is created only for breaking contract changes: removed or renamed members,
@@ -60,29 +29,42 @@ version is created; the concrete rule is a convention choice.
   requirements. The old version stays available side by side (`/api/v1/...` next to
   `/api/v2/...`) during a transition window decided later.
 - Non-breaking additions (new optional members, new endpoints) stay inside `v1`.
-- There is no unversioned surface: every route contains a version segment. Rejected alternative:
-  defaulting unversioned routes to the latest version — invisible tracking of version drift.
+- Unknown versions are not mapped and return `404`; there is no fallback to `v1` or to the
+  latest version.
+- Every controller action belongs to a versioned family. The guard test
+  `tests/CafeHub.UnitTests/RouteVersioningCoverageTests.cs` inspects each controller action's
+  effective route template (including action-level and absolute templates) and allows only the
+  supported versions listed there.
+- When a new major version is added, update the guard test's supported versions and every
+  hardcoded path allowlist or transformer that matches versioned paths, including upload body
+  limits, OpenAPI operation samplers/filters, idempotency and required-query header metadata,
+  and security/tenant path handling. Existing `v1` routes and responses must stay unchanged.
+
+## Unversioned operational endpoints
+
+The following routes are deliberately outside the versioned API controller families:
+
+| Category | Routes | Rule |
+|---|---|---|
+| SignalR hubs | `/t/{slug}/hubs/orders`, `/t/{slug}/hubs/insights` | Unversioned and tenant-scoped through `/t/{slug}`. A breaking hub contract change uses a new hub path while the old path remains until retirement. |
+| Health checks | `/health/live`, `/health/ready` | Unversioned operational probes; excluded from OpenAPI and rate limiting. |
+| API documentation | `/`, `/swagger`, `/swagger/*`, `/openapi/v1.json`, `/openapi/ai.json` | Documentation/tooling routes, mapped only when `OpenApiExposurePolicy` exposes documentation. The `v1` in `/openapi/v1.json` is the built-in default OpenAPI document name, not API version negotiation. |
+
+No other controller action or HTTP API route may be added outside the `/api/v1/...` or
+`/t/{slug}/api/v1/...` families; the route versioning guard test enforces this.
 
 ## `{slug}` handling
 
-*Proposed, pending owner confirmation* — reason: the AC fixes that this document describes no
-resolution code; the failure mode here records existing rules, not new decisions.
-
 - `/t/{slug}` marks a request as tenant-scoped; `{slug}` is a placeholder for the per-tenant
-  slug verified against the tenant registry at request time (expected in the future
-  tenant-resolution sub-task).
-- **This document describes no resolution code.** No middleware, attribute, or resolution logic
-  is added here; the MVP tenant identifier source decision is recorded in
-  `architecture/architecture-decisions.md`.
-- Until validated, `{slug}` is an untrusted path value: an unknown, inactive, or unmatched slug
-  must fail closed with the documented safe error (PRD section 10.2: a caller-supplied tenant
-  identifier alone is never proof of authorization), and logged correlation must never leak
-  secret values.
+  slug resolved against the tenant registry at request time by `TenantResolutionMiddleware` and
+  `TenantRouteSlugParser`.
+- An unknown, inactive, malformed, or unmatched slug fails closed with the uniform
+  `404 Tenant.Unavailable` response; a tenant bearer token presented on a route for a different
+  tenant is treated the same way. A caller-supplied slug alone is never proof of authorization.
+- Tenant identification stays in the path prefix. Header-based and subdomain tenant
+  identification were not chosen for the MVP by owner decision of 2026-10-19.
 
 ## Reserved prefix rule
-
-*Proposed, pending owner confirmation* — reason: required by the story AC; the specific reserved
-token is a convention choice.
 
 - `/t/` is reserved for the tenant prefix only. Platform routes must never begin with `/t/`.
 - Rejected alternative: allowing platform resources under `/t/` — collides structurally with
@@ -90,39 +72,42 @@ token is a convention choice.
 
 ## Resource naming rules
 
-*Proposed, pending owner confirmation* — reason: the AC requires naming rules; the exact word
-form is a convention choice.
-
 - Collection resources are plural, lowercase, kebab-case nouns: `orders`, `provisioning-requests`.
 - No verbs in collection paths; actions that are not CRUD-able as resources are sub-resources
-  (for example `/orders/{id}/events`) — naming examples stay placeholders.
+  (for example `/orders/{id}/events`).
 - Rejected alternative: singular camelCase resources (`/api/v1/orderList`) — inconsistent with
   kebab-case URL readability and upgrades wording asymmetry.
 
 ## OpenAPI grouping
 
-*Proposed, pending owner confirmation* — reason: how the two families appear in the document is
-a convention choice; the document-level facts are verified behavior of CFMD-249.
+- The built-in OpenAPI document is mapped at `/openapi/{documentName}.json`. The default
+  document is `/openapi/v1.json`; the named AI document is `/openapi/ai.json`. Both follow
+  `OpenApiExposurePolicy` (Development or `OpenApi:ExposeOutsideDevelopment=true`).
+- Swagger UI is mapped at `/swagger` and points at `/openapi/v1.json`; `/` redirects to
+  `/swagger`. These are tooling routes, not versioned API routes.
+- Platform and tenant-scoped controller routes share the default document; the AI document
+  filters to the AI paths and reports document version `v1` in its info metadata.
+- Tenant paths are templated with `{slug}` as a documented parameter; no tenant value is baked
+  into the document.
+- Rejected alternative: splitting platform and tenant-scoped controller routes into two
+  OpenAPI documents — two URLs to publish and align when one contract document is enough.
 
-- The built-in OpenAPI document (`/openapi/v1.json`, Development-only per CFMD-249) is a single
-  document; it currently reports `"paths": { }` because no endpoint exists.
-- When endpoints arrive, both families share this one document; callers distinguish them by the
-  documented path prefixes (`/api/v1/...` platform, `/t/{slug}/api/v1/...` tenant-scoped).
-- Rejected alternative: splitting platform and tenant-scoped routes into two OpenAPI documents —
-  two URLs to publish and align; a single contract document is easier to review now. A later
-  owner decision may still split documents if shapes diverge.
-- How `{slug}` examples appear in OpenAPI: tenant paths are templated with `{slug}` as both a
-  documented parameter and a validation obligation; no tenant value is ever baked into the
-  document.
+## Adding a future major version
+
+1. Add new controller actions with explicit route templates under `/api/v2/...` or
+   `/t/{slug}/api/v2/...`; reuse Application handlers and keep existing `v1` controllers and
+   responses untouched.
+2. Keep `v1` live alongside `v2` through the agreed transition window, then retire `v1` only by
+   a separate owner decision.
+3. Update the route versioning guard's supported versions and every version-sensitive path
+   allowlist/OpenAPI transformer listed under "Version segment rules".
 
 ## Rejected alternatives
 
 | Alternative | Status | Reason |
 |---|---|---|
-| Header-based API version (`X-Version: 2`) | Proposed, rejected | Versions leave the URL; deep links, caches, and shared snippets lose the version they pin. |
-| Query-string API version (`?api-version=2`) | Proposed, rejected | Same discovery problem: URLs of differing versions collide on the same path and cache keys fragment. |
-| Subdomain tenant identification (`{slug}.api.example.com`) | Not chosen for the MVP by owner decision of 2026-10-19 (not a new decision) | Recorded here so the route template and the MVP decision read consistently; TLS/wildcard/certificate concerns ruled it out. |
-| Header-based tenant identification (`X-Tenant-Slug`) | Not chosen for the MVP by owner decision of 2026-10-19 (not a new decision) | Same: the MVP owns the path prefix; headers keep tenants invisible in URLs and logs. |
-
-- For header and subdomain tenant identification: described only as "not chosen for the MVP by
-  owner decision of 2026-10-19"; this document decides nothing about them.
+| Header-based API version (`X-Version: 2`) | Rejected | Versions leave the URL; deep links, caches, and shared snippets lose the version they pin. |
+| Query-string API version (`?api-version=2`) | Rejected | Same discovery problem: URLs of differing versions collide on the same path and cache keys fragment. |
+| Unversioned routes defaulting to the latest version | Rejected | Invisible version drift; unknown versions would silently succeed. |
+| Subdomain tenant identification (`{slug}.api.example.com`) | Not chosen for the MVP by owner decision of 2026-10-19 | TLS/wildcard/certificate concerns ruled it out. |
+| Header-based tenant identification (`X-Tenant-Slug`) | Not chosen for the MVP by owner decision of 2026-10-19 | The MVP owns the path prefix; headers keep tenants invisible in URLs and logs. |
