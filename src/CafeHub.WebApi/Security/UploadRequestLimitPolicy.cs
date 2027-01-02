@@ -6,12 +6,12 @@ namespace CafeHub.WebApi.Security
     {
         private static readonly (string Method, Regex Path)[] Rules =
         [
-            ("PUT", new Regex(@"^/t/[^/]+/api/v1/cafe-profile/logo/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
-            ("POST", new Regex(@"^/t/[^/]+/api/v1/promotions/banners/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
-            ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/payment-proofs/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
-            ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/refund-requests/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
-            ("POST", new Regex(@"^/t/[^/]+/api/v1/menu/imports/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
-            ("PUT", new Regex(@"^/t/[^/]+/api/v1/media/uploads/[^/]+/content/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)),
+            ("PUT", new Regex(@"^/t/[^/]+/api/v1/cafe-profile/logo/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
+            ("POST", new Regex(@"^/t/[^/]+/api/v1/promotions/banners/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
+            ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/payment-proofs/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
+            ("POST", new Regex(@"^/t/[^/]+/api/v1/guest/bills/[^/]+/refund-requests/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
+            ("POST", new Regex(@"^/t/[^/]+/api/v1/menu/imports/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
+            ("PUT", new Regex(@"^/t/[^/]+/api/v1/media/uploads/[^/]+/content/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))),
         ];
 
         public static bool UsesUploadBodyLimit(string? method, string? path)
